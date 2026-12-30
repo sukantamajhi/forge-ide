@@ -544,6 +544,7 @@ impl Workspace {
             OverlayKind::AddWatch => "Expression to watch (evaluated at every stop)",
             OverlayKind::BreakpointCondition { .. } => "Condition (x > 5), or log: message with {expressions}; empty removes it",
             OverlayKind::Symbols => "Go to symbol in editor",
+            OverlayKind::Tasks => "Select the task to run",
             OverlayKind::WorkspaceSymbols => "Search symbols in the whole project (needs a running language server)",
             OverlayKind::OpenRecent => "Select a folder to open (Ctrl+Enter: in a new window)",
             OverlayKind::SnippetFiles => "Select a language for the snippets file, or a global one",
@@ -675,6 +676,7 @@ impl Workspace {
                 overlay.note = Some(format!("Current line: {}. Type a line number between 1 and {total}.", current + 1));
                 Vec::new()
             }
+            OverlayKind::Tasks => self.task_items(&mut overlay.note, &text),
             OverlayKind::WorkspaceSymbols => {
                 if self.ws_symbols.is_empty() {
                     overlay.note = Some(if text.is_empty() { "Type a name; the language server searches the project" } else { "No symbols (or the server is still loading)" }.to_owned());
@@ -1259,6 +1261,7 @@ impl Workspace {
                     self.open_file(&location.path, Some((location.range.start.line, location.range.start.character)), cx);
                 }
             }
+            ItemAction::RunTask(label) => self.run_task(&label),
             ItemAction::Symbol(line, col) => self.place_caret_utf16(line, col),
             ItemAction::WorkspaceSymbol(i) => {
                 if let Some(l) = self.ws_symbols.get(i).map(|s| s.location.clone()) {

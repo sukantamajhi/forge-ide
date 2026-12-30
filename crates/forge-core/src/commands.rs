@@ -169,6 +169,8 @@ commands! {
     EditBreakpoint, "editor.debug.action.editBreakpoint", "Debug: Edit Breakpoint Condition or Logpoint...", [];
     AddWatch, "workbench.debug.viewlet.action.addWatchExpression", "Debug: Add Watch Expression...", [];
     RemoveWatches, "workbench.debug.viewlet.action.removeAllWatchExpressions", "Debug: Remove All Watch Expressions", [];
+    RunTask, "workbench.action.tasks.runTask", "Tasks: Run Task...", [];
+    RunBuildTask, "workbench.action.tasks.build", "Tasks: Run Build Task", ["ctrl+shift+b"];
     ClearBreakpoints, "workbench.debug.viewlet.action.removeAllBreakpoints", "Debug: Remove All Breakpoints", [];
     TriggerSuggest, "editor.action.triggerSuggest", "Trigger Suggest", ["ctrl+space"];
     TriggerParameterHints, "editor.action.triggerParameterHints", "Trigger Parameter Hints", ["ctrl+shift+space"];

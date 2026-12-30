@@ -237,6 +237,8 @@ impl Workspace {
             DebugInstallRust => self.install_debug_adapter(true),
             ToggleBreakpoint => self.toggle_breakpoint_at_caret(),
             EditBreakpoint => self.edit_breakpoint_at_caret(),
+            RunTask => self.open_overlay(OverlayKind::Tasks, ""),
+            RunBuildTask => self.run_build_task(),
             AddWatch => self.open_overlay(OverlayKind::AddWatch, ""),
             RemoveWatches => self.remove_watches(),
             ClearBreakpoints => self.clear_all_breakpoints(),

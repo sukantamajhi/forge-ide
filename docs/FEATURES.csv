@@ -95,3 +95,7 @@ F-093,Highlighting,29 languages,Done,,App,Skipped above 4 MiB,,2026-10-30
 F-094,Highlighting,Embedded code (script / style in HTML; fenced Markdown),Partial,Low,App,Not above 512 KiB; not in template strings or style attributes,,2026-10-30
 F-095,Packaging,Windows installer,Partial,High,App,dist\Forge-Setup-0.1.0.exe was built before the latest changes; rebuild it,,2026-10-30
 F-096,Packaging,Commit the work to git,Done,,Git,72 commits,,2026-12-30
+F-097,Debugging,Conditional breakpoints and logpoints,Partial,Medium,Tests,Debug: Edit Breakpoint Condition or Logpoint... sends DAP condition/logMessage; request shape unit-tested; not run against a live adapter,,2026-12-30
+F-098,Debugging,Watch expressions,Partial,Medium,Tests,Debug: Add Watch Expression...; evaluated per stop and per selected frame; not run against a live adapter,,2026-12-30
+F-099,Navigation,Go to Symbol in Workspace (Ctrl+T),Partial,Medium,Tests,workspace/symbol parser unit-tested; picker not driven against a running server,,2026-12-30
+F-100,Workbench,tasks.json runner (Run Task / Run Build Task),Partial,High,Tests,Parsing / variables / dependsOn / shell quoting unit-tested; terminal launch not driven in a window; no problem matchers or input variables,,2026-12-30

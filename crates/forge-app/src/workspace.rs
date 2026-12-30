@@ -497,6 +497,8 @@ pub(crate) enum OverlayKind {
     Palette,
     QuickOpen,
     GoToLine,
+    /// The tasks of `.vscode/tasks.json`.
+    Tasks,
     /// Symbols from every file the language server knows (Ctrl+T).
     WorkspaceSymbols,
     /// The condition (or `log: message`) of the breakpoint on this line.
@@ -581,6 +583,8 @@ pub(crate) enum ItemAction {
     CodeAction(usize),
     Definition(usize),
     Symbol(usize, usize),
+    /// Run the task with this label from `.vscode/tasks.json`.
+    RunTask(String),
     /// An entry of `ws_symbols`.
     WorkspaceSymbol(usize),
     GitBranch(usize),

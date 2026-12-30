@@ -228,6 +228,9 @@ impl Workspace {
                 c("Add Watch Expression...", AddWatch),
                 c("Remove All Watch Expressions", RemoveWatches),
                 c("Remove All Breakpoints", ClearBreakpoints),
+                sep(),
+                c("Run Task...", RunTask),
+                c("Run Build Task", RunBuildTask),
             ],
             6 => vec![
                 c("New Terminal", NewTerminal),
