@@ -85,7 +85,7 @@ impl Provider {
         }
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(any(test, not(target_os = "linux")))]
     fn key_file(self) -> &'static str {
         match self {
             // The name OpenAI keys have always been saved under, so an existing key keeps working.
