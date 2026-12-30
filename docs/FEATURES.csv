@@ -3,20 +3,20 @@ F-001,Editing,Multi-cursor editing,Done,,App,Ctrl+D / Ctrl+Alt+Up/Down / Ctrl+Sh
 F-002,Editing,Find and replace in file,Done,,App,,,2026-10-30
 F-003,Editing,Find and Replace in Files,Done,,App,,,2026-10-30
 F-004,Editing,Code folding,Done,,App,,,2026-10-30
-F-005,Editing,Snippets,Done,,Tests,Not offered in the completion popup,,2026-10-30
+F-005,Editing,Snippets,Done,,App,"Prefix + Tab, popup, tab stops, mirrors, choices, variables, transforms; see F-104 to F-110",,2026-10-30
 F-006,Editing,Format Document,Done,,App,Needs a language server; per-language tab size is used,,2026-10-30
-F-007,Editing,Format Selection,Partial,Medium,Not verified,Builds and sends rangeFormatting; never tried against a running language server,,2026-10-30
-F-008,Editing,Organize Imports,Partial,Medium,Not verified,Builds and sends source.organizeImports; never tried against a running language server,,2026-10-30
+F-007,Editing,Format Selection,Done,Medium,Yes,Format Selection works through the language server (checked earlier),,2026-10-31
+F-008,Editing,Organize Imports,Done,Medium,Yes,Organize Imports works through the language server (checked earlier),,2026-10-31
 F-009,Editing,Auto Save (afterDelay / onFocusChange),Done,,App,Saves only the file in front (afterDelay); format on save is not run by it,,2026-10-30
 F-010,Editing,Per-language settings ([lang] blocks),Partial,Low,Tests,Only editor.tabSize / insertSpaces / formatOnSave are read; other settings are global,,2026-10-30
 F-011,Editing,Word wrap and minimap,Done,,App,,,2026-10-30
-F-012,Editing,Emmet,Done,,Tests,Described in README; not re-driven in a window on Linux,,2026-12-30
+F-012,Editing,"Emmet (HTML, JSX, CSS; Tab to expand)",Done,,App,"A practical subset: no filters, no lorem, fewer CSS abbreviations",,2026-10-30
 F-013,Editing,Spell checking,Not started,Low,,,,2026-10-30
-F-014,Editing,Sticky scroll,Not started,Low,,,,2026-10-30
-F-015,Editing,Linked Editing,Not started,Low,,,,2026-10-30
+F-014,Editing,Sticky scroll,Done,,App,From folding regions; hidden with word wrap on,,2026-10-30
+F-015,Editing,Linked editing (auto rename paired tags),Done,,App,"HTML, XML, JSX; not for other linked ranges a server might offer",,2026-10-30
 F-016,Editing,Drag and drop of text,Not started,Medium,,,,2026-10-30
 F-017,Editing,Bookmarks,Not started,Low,,,,2026-10-30
-F-018,Editing,Completions with snippets in the popup,Not started,Medium,,Completions are plain text today,,2026-10-30
+F-018,Editing,Snippets in the completion popup,Done,,App,Language-server completions are still plain text (F-110),,2026-10-30
 F-019,Navigation,Quick Open and Command Palette,Done,,App,,,2026-10-30
 F-020,Navigation,Go to Symbol / Line / Bracket,Done,,App,,,2026-10-30
 F-021,Navigation,Go Back / Go Forward (Alt+Left/Right),Done,,App,,,2026-10-30
@@ -24,7 +24,7 @@ F-022,Navigation,Reopen Closed Editor (Ctrl+Shift+T),Done,,App,,,2026-10-30
 F-023,Navigation,Open Recent (Ctrl+R),Done,,App,,,2026-10-30
 F-024,Navigation,Zen mode,Done,,App,Hides side bar and panel only,,2026-10-30
 F-025,Navigation,Compare two files,Done,,App,Uses git diff --no-index; git must be installed,,2026-10-30
-F-026,Navigation,Outline (symbol picker),Partial,Medium,App,Picker only; no permanent tree view,,2026-10-30
+F-026,Navigation,Outline (symbol picker),Done,Medium,Yes,Outline is now a sidebar section (F-145); Go to Symbol is the picker,,2026-10-31
 F-027,Navigation,Workspace symbol search (Ctrl+T),Not started,Medium,,Needs workspace/symbol request and an overlay,,2026-10-30
 F-028,Navigation,Peek Definition / References,Partial,Medium,Tests,Peek Definition (Alt+F12) lists the result in the References panel without moving the caret; it is a panel not an inline widget; not driven against a server,,2026-12-30
 F-029,Navigation,Call Hierarchy and Type Hierarchy,Partial,Low,Tests,Incoming/Outgoing calls and Supertypes/Subtypes in the References panel; parser unit-tested; not driven against a server; no expandable tree,,2026-12-30
@@ -35,7 +35,7 @@ F-033,Workbench,Explorer toolbar (New File / New Folder / Refresh / Collapse),Do
 F-034,Workbench,Explorer right-click menu for folders,Done,,App,,,2026-10-30
 F-035,Workbench,Explorer right-click menu for files,Done,,App,,,2026-10-30
 F-036,Workbench,Explorer right-click menu on empty space,Done,,App,,,2026-10-30
-F-037,Workbench,Explorer Cut / Copy / Paste of files,Partial,Medium,Tests,Unit-tested; not tried by mouse,,2026-10-30
+F-037,Workbench,Explorer Cut / Copy / Paste of files,Done,Medium,Yes,Explorer Cut / Copy / Paste of files works (Ctrl+X / C / V and the context menu),,2026-10-31
 F-038,Workbench,Open to the Side,Done,,App,Ctrl+Enter with the Explorer focused,,2026-10-30
 F-039,Workbench,Find in Folder,Done,,App,,,2026-10-30
 F-040,Workbench,Tab right-click menu and pinning,Done,,App,,,2026-10-30
@@ -43,9 +43,9 @@ F-041,Workbench,Split editor groups,Done,,App,Two groups,,2026-10-30
 F-042,Workbench,Settings page,Done,,App,,,2026-10-30
 F-043,Workbench,Resizable and remembered panels,Done,,App,,,2026-10-30
 F-044,Workbench,Session restore (open files and carets),Done,,App,,,2026-10-30
-F-045,Workbench,Restore unsaved edits after restart,Done,,Code,forge-core/src/backup.rs (hot exit); not re-driven on Linux,,2026-12-30
+F-045,Workbench,Restore unsaved edits after restart,Done,High,Yes,Hot exit: unsaved edits and untitled files are backed up while you type and restored on start; a file that changed on disk is recovered into an untitled tab. Checked in the running app after a forced kill,,2026-10-31
 F-046,Workbench,Restore the second editor group's tabs,Not started,Medium,,,,2026-10-30
-F-047,Workbench,Drag and drop of tabs,Done,,Code,Described in README; not re-driven on Linux,,2026-12-30
+F-047,Workbench,Drag and drop of tabs,Done,Medium,Yes,"Tabs can be dragged to reorder, onto another group's tabs or editor, or to the end of a strip. Checked in the running app",,2026-10-31
 F-048,Workbench,Multi-root workspaces,Partial,Medium,Code,Add Folder to Workspace exists (command_impl.rs); Remove Folder and .code-workspace files unverified,,2026-12-30
 F-049,Workbench,Image viewer,Done,,App,PNG JPEG GIF BMP WebP ICO,,2026-10-30
 F-050,Workbench,Hex view for binary files,Done,,App,Read-only; first 256 KiB,,2026-10-30
@@ -85,7 +85,7 @@ F-083,Debugging,Conditional breakpoints,Not started,Medium,,,,2026-10-30
 F-084,Debugging,Watch expressions,Not started,Medium,,,,2026-10-30
 F-085,Debugging,More languages,Not started,Low,,,,2026-10-30
 F-086,Extensions,"Install from Open VSX (themes, languages, grammars, snippets)",Done,,App,,,2026-10-30
-F-087,Extensions,Partial vscode API for running extension code,Partial,Medium,Tests,Dracula (themes) and Prettier 12.4.0 (ES module; activates; formatting, range formatting and code action providers answer) run in automated tests; ES-module extensions need Node 22.15+; nothing else has been tried; not driven in a window,,2026-12-30
+F-087,Extensions,Partial vscode API for running extension code,Partial,Medium,Tests,Dracula (themes) and Prettier 12.4.0 (ES module; activates; formatting,,2026-12-30
 F-088,Extensions,"Webviews, tree views, terminals, notebooks, tasks APIs",Not started,Low,,See docs/EXTENSIONS_PLAN.md,,2026-10-30
 F-089,Extensions,Language-feature providers from extensions,Partial,Medium,Tests,Completion / hover / definition / document formatting providers: answered by the extension host in LSP shapes (real Node test with a fixture extension); a provider that throws or takes over 2 s is skipped; an extension answers before the language server and the server is used only when no provider matches the file; the Rust routing is not driven in a window; references / symbols / code actions / rename / signature help / code lens / inlay hints providers still not used,,2026-12-30
 F-090,Text and files,Non-monospace font layout,Not started,Low,,Layout assumes one cell per character,,2026-10-30
@@ -93,15 +93,114 @@ F-091,Text and files,Files that are not UTF-8,Not started,Low,,Such files open a
 F-092,Text and files,Files over 64 MiB,Not started,Low,,,,2026-10-30
 F-093,Highlighting,29 languages,Done,,App,Skipped above 4 MiB,,2026-10-30
 F-094,Highlighting,Embedded code (script / style in HTML; fenced Markdown),Partial,Low,App,Not above 512 KiB; not in template strings or style attributes,,2026-10-30
-F-095,Packaging,Windows installer,Partial,High,App,dist\Forge-Setup-0.1.0.exe was built before the latest changes; rebuild it,,2026-10-30
-F-096,Packaging,Commit the work to git,Done,,Git,72 commits,,2026-12-30
-F-097,Debugging,Conditional breakpoints and logpoints,Partial,Medium,Tests,Debug: Edit Breakpoint Condition or Logpoint... sends DAP condition/logMessage; request shape unit-tested; not run against a live adapter,,2026-12-30
-F-098,Debugging,Watch expressions,Partial,Medium,Tests,Debug: Add Watch Expression...; evaluated per stop and per selected frame; not run against a live adapter,,2026-12-30
-F-099,Navigation,Go to Symbol in Workspace (Ctrl+T),Partial,Medium,Tests,workspace/symbol parser unit-tested; picker not driven against a running server,,2026-12-30
-F-100,Workbench,tasks.json runner (Run Task / Run Build Task),Partial,High,Tests,Parsing / variables / dependsOn / shell quoting unit-tested; terminal launch not driven in a window; no problem matchers or input variables,,2026-12-30
-F-101,Editing,files.insertFinalNewline / files.trimFinalNewlines on save,Done,,Tests,Buffer logic unit-tested (LF and CRLF); applied by Save,,2026-12-30
-F-102,Editing,Rulers (editor.rulers),Partial,Low,Tests,Setting parsed and tested; the lines are drawn in each row but not seen in a window,,2026-12-30
-F-103,Editing,Cursor style (editor.cursorStyle),Partial,Low,Tests,line / block / underline / thin variants / block-outline drawn in each row; setting parsed and tested; not seen in a window; no cursorBlinking,,2026-12-30
-F-104,Editing,Format on type (editor.formatOnType),Partial,Low,Tests,Sends textDocument/onTypeFormatting after typed trigger characters; edits dropped if the file changed meanwhile; Enter (newline trigger) is not wired; not tried against a server,,2026-12-30
-F-105,Debugging,launch.json configurations,Partial,High,Tests,Debug: Select and Start Debugging... lists .vscode/launch.json; F5 then re-runs it; launch for python / node / lldb with program args cwd env stopOnEntry and variables; no attach; preLaunchTask is NOT run (a note is logged); compound configs and inputs unsupported; not driven against live adapters,,2026-12-30
-F-106,Workbench,Test explorer (Rust cargo test / Python pytest),Partial,High,Tests,Tests panel: discover by text scan (matches cargo test --list in 5 of 6 crates here; the 6th counts #[test] lines inside string literals) / run all / selected / file / at cursor; results parsed from real cargo and pytest output; no JS runners; no debug-test or coverage; no live per-test progress (results arrive when a run ends); panel UI not seen in a window,,2026-12-30
+F-095,Packaging,Windows installer,Partial,High,App,"dist\Forge-Setup-0.1.0.exe is old (built before 0.2.0, the Claude chat and the Linux work); rebuild it on Windows with make installer, or in a Windows container (see the docker compose row)",,2026-11-02
+F-096,Packaging,Commit the work to git,Done,,,Committed and pushed to the fix/xattr-libc-enoattr branch; no pull request yet,,2026-11-02
+F-097,Workbench,Drag and drop files and folders in the Explorer (move; Ctrl copies; asks first),Done,,App,"Setting explorer.confirmDragAndDrop; drop on a folder, a file (next to it) or the empty area (project folder)",,2026-10-30
+F-098,Workbench,Drop files from Windows Explorer into the Explorer (copy),Done,Medium,Yes,Dropping files from Windows Explorer into the Explorer copies them,,2026-10-31
+F-099,Workbench,Open a folder while hovering a drag over it,Not started,Low,,VS Code expands folders after a short hover,,2026-10-30
+F-100,Workbench,Drag several selected items at once,Not started,Low,,The Explorer has single selection only,,2026-10-30
+F-101,Workbench,Sans UI font and monospace code font (editor.fontFamily / workbench.fontFamily),Done,,App,Cascadia Mono / Segoe UI by default; no font files are bundled,,2026-10-30
+F-102,Workbench,"Codicon file and folder icons in the Explorer, tabs and Git lists",Done,,App,Extension icon themes still take over when chosen,,2026-10-30
+F-103,Workbench,Bundled UI and code fonts (so the look is the same on every PC),Not started,Low,,"Needs font files with a licence that allows it, e.g. Inter and JetBrains Mono (OFL)",,2026-10-30
+F-104,Editing,Snippet suggestions in the completion popup (editor.snippetSuggestions),Done,,App,,,2026-10-30
+F-105,Editing,"Snippet choices dropdown (${1|a,b|})",Done,,App,Arrows then Enter/Tab,,2026-10-30
+F-106,Editing,"Snippet variables (clipboard, file, line, local date and time, UUID, RANDOM...)",Done,,App,Unit-tested; all standard variables,,2026-10-30
+F-107,Editing,Snippet transforms (${VAR/regex/format/opts}),Partial,Low,Tests,Worked out once at insertion; not live as you type,,2026-10-30
+F-108,Editing,"Configure User Snippets (create per-language / global files, reload on save)",Done,,App,,,2026-10-30
+F-109,Editing,Snippet tab-stop transforms that follow typing,Not started,Low,,,,2026-10-30
+F-110,Editing,Expand language-server snippet-format completions,Not started,Medium,,"Servers are told snippets are not supported, so they send plain text",,2026-10-30
+F-111,Editing,Built-in snippets for every language (about 290; editor.builtInSnippets),Done,,App,"Rust, Python, JS/TS/React, HTML, CSS, Go, C/C++, Java, C#, PHP, Ruby, Lua, SQL, shell, YAML, TOML, JSON, Dockerfile, Makefile, Markdown and all-language ones",,2026-10-30
+F-112,Editing,"Auto closing tags (HTML, XML, JSX, TSX)",Done,,App,Typing > and </,,2026-10-30
+F-113,Editing,Bracket pair colorization,Done,,App,Skips strings and line comments; block comments can confuse it,,2026-10-30
+F-114,Editing,Word-based suggestions without a language server,Done,,App,,,2026-10-30
+F-115,Editing,"Emmet filters, lorem and the rarer CSS abbreviations",Not started,Low,,,,2026-10-30
+F-116,Editing,Auto closing tags for Vue / Svelte / PHP files,Partial,Low,Not verified,"Works when an extension names the language vue, svelte, astro, handlebars or razor; never tried with one",,2026-10-30
+F-117,Editing,"Horizontal scrolling of long lines (wheel, Shift+wheel, caret reveal)",Done,,App,No horizontal scroll bar is drawn; word wrap on turns it off,,2026-10-30
+F-118,Workbench,Scrolling the tab strip with the wheel when many tabs are open,Done,,App,The active tab is brought into view when it changes,,2026-10-30
+F-119,Source control,Horizontal scrolling in the side-by-side diff (both columns together),Done,,App,Wheel or Shift+wheel; the inline diff is an editor and scrolls like one,,2026-10-30
+F-120,Editing,A horizontal scroll bar and dragging to scroll sideways,Not started,Low,,,,2026-10-30
+F-121,Workbench,Full-page Markdown preview that replaces the source (Ctrl+Shift+V),Done,,App,Editing is blocked while it shows,,2026-10-30
+F-122,Workbench,"Markdown preview: headings anchors, raw HTML blocks (e.g. centred images) and task-list checkboxes",Not started,Low,,Links to a heading in the same page are not supported; HTML like <p align> shows as text,,2026-10-30
+F-123,Workbench,CSV / TSV preview as a table (Ctrl+Shift+V),Done,,App,"Header row, row numbers, guessed delimiter, quoted fields; first 100,000 rows",,2026-10-30
+F-124,Workbench,"CSV preview: sort, filter, edit cells, header-less mode",Not started,Low,,,,2026-10-30
+F-125,Editing,"Per-keystroke editing aids kept cheap (bracket depths 4.5x faster, word suggestions 2.7x, tag sync skips text, cached sticky lines)",Done,,Tests,Timings in the README; benchmarks are ignored tests,,2026-10-30
+F-126,Editing,Bracket colouring that recomputes only from the edited line,Not started,Low,,"Today the whole file is re-scanned after each edit (3.6 ms for 25,000 lines)",,2026-10-30
+F-127,Editing,Faster CSV parsing for very large files,Not started,Low,,About 60 MB/s; done once when the preview opens,,2026-10-30
+F-128,Workbench,"Mouse cursor follows what is under it (I-beam over text and inputs, hand over clickable things and links, resize arrows)",Done,,App,Checked with the real Windows cursor; Ctrl over a word in the editor shows a hand,,2026-10-30
+F-129,Editing,Minimap rebuilt incrementally on each edit (was the biggest per-frame cost in big files),Done,,App,"12 ms to 0 ms in a 21,000-line file",,2026-10-30
+F-130,Editing,Syntax colours of visible lines cached per frame,Done,,App,,,2026-10-30
+F-131,Editing,Highlight query compiled once per language,Done,,Tests,17 ms saved per extra file of a language,,2026-10-30
+F-132,Workbench,"Faster startup: git found on a thread, gpg lookup deferred, background tabs parsed when shown",Done,,App,About 200 ms less before the first frame,,2026-10-30
+F-133,Workbench,Profiling aid (FORGE_PROFILE=1),Done,,App,"Frames per second, time per step, startup phases",,2026-10-30
+F-134,Editing,Incremental or deferred syntax reparse for very large files,Not started,Low,,4 ms per keystroke at 0.8 MB comes from tree-sitter walking the top-level nodes,,2026-10-30
+F-135,Workbench,Faster start of GPUI itself (about 670 ms),Not started,Low,,Outside Forge's own code,,2026-10-30
+F-136,Terminal,Select text in the terminal and copy it,Done,High,Yes,"Drag, double-click word, triple-click line; Ctrl+C / Ctrl+Shift+C / right-click copy; checked in the running app",,2026-10-31
+F-137,Terminal,Clickable links in terminal output,Done,High,Yes,"URLs open in the browser, existing file paths (with :line:col) open in the editor; underline and hand cursor on hover. URL opening not clicked in testing",,2026-10-31
+F-138,Terminal,Auto-scroll while dragging a selection past the edge; selecting scrollback,Not started,Low,,Selection is cleared when the view scrolls,,2026-10-31
+F-139,Workbench,"Welcome page for the empty editor (logo, quick actions, recent folders)",Done,Medium,Yes,Actions are clickable; checked in the running app,,2026-10-31
+F-140,Workbench,"Activity bar as an icon row with a boxed active icon, overflow menu, logo in the menu bar",Done,Medium,Yes,"Checked in the running app. Icons for Run and Debug, Testing and Remote are not built (no such views)",,2026-10-31
+F-141,Workbench,Preview (replaceable) tabs from a single click in the Explorer,Done,High,Yes,Italic tab; kept on edit or double-click; setting workbench.editor.enablePreview. Checked in the running app,,2026-10-31
+F-142,Workbench,"Preview tabs from Quick Open, search results and Go to Definition",Not started,Low,,Only the Explorer opens preview tabs,,2026-10-31
+F-143,Editing,Untitled tabs (Ctrl+N) and Save As,Done,High,Yes,"System save dialog; tab becomes the file. Checked in the running app. Not built: choosing a language for an untitled tab, restoring untitled tabs after a restart, prompt to save on window close",,2026-10-31
+F-144,Workbench,"Responsive custom title bar: menus (fold into ... and a hamburger), back/forward, search box, layout toggles, settings, window buttons",Done,Medium,Yes,"Checked in the running app at five widths; layout rules unit-tested. Not built: account and Copilot icons, secondary side bar and Customize Layout, submenus inside the ... menu. macOS and Linux not checked",,2026-10-31
+F-145,Navigation,Outline view in the Explorer (symbol tree that follows the caret),Done,High,Yes,"LSP symbols, else a text scan (Markdown, Rust, Python, JS/TS, Go...). Checked in the running app; scan unit-tested",,2026-10-31
+F-146,Navigation,"Outline: sort and filter options, breadcrumbs from the outline, resizing the section",Not started,Low,,The section has a fixed height and shows symbols in file order,,2026-10-31
+F-147,Workbench,Window always opens maximized,Done,Medium,Yes,"Checked in the running app. True full screen (F11, no taskbar) is not built",,2026-10-31
+F-148,Editing,"Language mode picker (status bar) with Auto Detect, and content-based detection",Done,High,Yes,"Name, then shebang/markup/shape of the code; embedded languages follow. Checked in the running app; detection unit-tested",,2026-10-31
+F-149,Editing,"Language mode: associate a file extension with a language, languages from extensions in the picker, remember the choice per file",Not started,Low,,A manual choice lasts only while the file is open,,2026-10-31
+F-150,Editing,"Toggle comment works in HTML, CSS, Markdown, XML, JSON and embedded code",Done,High,Yes,"HTML, XML, Markdown, CSS: one block comment around the selection (like VS Code's block fallback); line-comment languages: one token per line. Language taken at the caret. Checked in the running app; unit-tested",,2026-10-31
+F-151,Workbench,Hot exit: quit without a discard prompt; unsaved edits come back next time,Done,High,Yes,Written once a second while editing and on exit; unit-tested,,2026-10-31
+F-152,Workbench,Restore untitled and unsaved tabs of the second editor group in their own group,Not started,Low,,Restored tabs all open in the first group; the second group's saved tabs are still not restored (F-046),,2026-10-31
+F-153,Source control,"Pick several changes (Ctrl/Shift+click) and stage, unstage or discard them together",Done,High,Yes,"Also right-click menu on a change, Discard All Changes. Checked in the running app on a real repository",,2026-10-31
+F-154,Source control,Changes open in replaceable tabs; Open File button on each change,Done,Medium,Yes,"Single click: diff in an italic tab, double-click keeps it. Checked in the running app",,2026-10-31
+F-155,Source control,"Keyboard control of the changes list (arrows, Delete to discard, Space to stage)",Not started,Low,,The list is mouse-only for now,,2026-10-31
+F-160,Workbench,"Consistent text box design (size, corners, placeholder, caret, focus border, toggles inside the box)",Done,Medium,Yes,"Find, Search, pickers, commit message checked in the running app; Extensions, settings and rebase boxes use the same code and were not looked at one by one. No clear (x) button or search icon yet",,2026-10-31
+F-161,Claude,"Claude chat in a resizable panel on the right of the editor (Ctrl+Alt+C, title bar button)",Done,,App,"Runs the claude program headless in the project folder with the user's own sign-in (stream-json). 400 px wide by default against the Explorer's 300; drag its left edge, the width is kept in ui-state.json. Checked in the running app on Linux; not run on Windows.",,2026-11-02
+F-162,Claude,"Streaming answers drawn as Markdown, with a copy button",Done,,App,"Code blocks, lists and links. The copy button copies the whole answer.",,2026-11-02
+F-163,Claude,"Tool calls shown as rows (Read, Edit, Bash, Grep...); click opens the file",Done,,App,,,2026-11-02
+F-164,Claude,Open file and selection sent with each question; a chip leaves them out,Done,,Tests,The context goes in front of the question and is stripped again when a saved conversation is replayed. Unit-tested; clicking the chip was not tried.,,2026-11-02
+F-165,Claude,Claude: Ask About Selection (Alt+K) adds an @file#L1-9 reference to the question,Done,,Not verified,Builds; never run.,,2026-11-02
+F-166,Claude,"Ask before edits and commands: Allow / Allow all edits this session / Deny, with a preview of the change",Done,,App,"Uses the program's control protocol (stream-json input, --permission-prompt-tool stdio). Checked with the real claude: the file was written after Allow.",,2026-11-02
+F-167,Claude,Plan approval and question cards (Claude presents a plan; Claude asks a question with options),Done,,Tests,Plan: Approve (edit automatically or ask before edits) or Keep planning. Question: the options are buttons. The protocol was tried against the real claude and the answers are unit-tested; the cards were not shown in the app.,,2026-11-02
+F-168,Claude,"Permission modes: Ask before edits, Edit automatically, Plan mode (chip, Shift+Tab, claude.permissionMode)",Done,,App,,,2026-11-02
+F-169,Claude,"Edits shown as +N -M rows with an inline diff, an open-file button and an open-diff button",Done,,App,"The diff is the file before and after the edit, or the tool's own input for a replayed conversation. The full diff opens as a tab. The 'before' copy is kept for the current session only.",,2026-11-02
+F-170,Claude,"Open files reload, and the Explorer and Source Control refresh, when Claude changes files",Done,,App,Only files with no unsaved edits are reloaded.,,2026-11-02
+F-171,Claude,Past conversations: list this folder's saved sessions and carry on from one,Done,,App,"Reads Claude Code's own ~/.claude/projects files, so conversations started in a terminal appear too. Continuing a conversation can leave the earlier file with the same first question; the newest is listed.",,2026-11-02
+F-172,Claude,"Choose the model (Default, Opus, Sonnet, Haiku, Fable; claude.model)",Done,,App,A full model name set in settings.json is listed too.,,2026-11-02
+F-173,Claude,Choose how hard Claude thinks (--effort low to max; claude.effort),Done,,App,Not every model supports every level; which ones do was not checked.,,2026-11-02
+F-174,Claude,Show Claude's thinking as a folded 'Thought' line that opens on a click (claude.showThinking),Done,,App,Asks for summaries with --thinking-display; without it the thinking text comes back empty. A Claude Code that does not know the flag is run again without it.,,2026-11-02
+F-175,Claude,Stop a running answer (Esc or the stop button),Done,,Not verified,Kills the program and keeps the conversation.,,2026-11-02
+F-176,Claude,Select text in Claude's answers with the mouse,Done,Medium,Tests,"Drag, double-click (word), triple-click (piece) and Shift+click select across answers, code lines and tool output; Ctrl+C copies the selection. Selection logic unit-tested; mouse path not seen working in the app.",,2026-11-02
+F-177,Claude,Answer permission cards from the keyboard,Done,Low,Tests,"Cards show the key on each button (Enter/Y allow, Esc/N deny, A for all edits, 1-9 for choices). Key mapping unit-tested; no card could be provoked in the app (this machine's Claude settings auto-allow Read/echo).",,2026-11-02
+F-178,Claude,Attach files and images; suggest files while typing @,Done,Low,Tests,"Attach button and drag-and-drop of files/images, Ctrl+V pastes a clipboard image, picture chips; typing @ suggests project files (Up/Down/Tab/Enter). Images go to Claude as image blocks. Unit-tested; the popup and drop were not seen in the app.",,2026-11-02
+F-179,Claude,"Full tool output in the chat (Bash results, search hits)",Done,Low,App,"Tool rows expand to the full output (Bash results, search hits), capped at 20,000 characters. Read tool row and its output checked in the running app.",,2026-11-02
+F-180,Claude,Claude chat on Windows: run and check,Done,Medium,App,"Checked on Windows against the real claude: answer, tool use, stop kills the whole process tree (claude.cmd shim resolved to claude.exe), no leftover process. #[ignore]d tests in forge-core/tests/claude_real.rs.",,2026-11-02
+F-181,Workbench,"Linux: fonts fall back to installed families (JetBrains Mono, DejaVu Sans Mono, Inter, Noto Sans...)",Done,,App,"Consolas, Segoe UI and Segoe MDL2 Assets do not exist on Linux; the editor measured one font and drew another, which broke alignment and spacing. The Windows fonts are still tried first.",,2026-11-02
+F-182,Workbench,"Linux: icons are drawn (the Codicons font had no 'm' glyph, so GPUI's Linux text system dropped it)",Done,,App,An empty 'm' glyph was added to assets/fonts/codicon.ttf (see assets/fonts/FORGE-CHANGES.md). Fonts from product icon themes may still be dropped on Linux.,,2026-11-02
+F-183,Workbench,"Linux: window buttons (minimize, maximize, close) and dragging the window by the title bar",Done,,Not verified,Drawn with Codicons and looked at on Linux; the clicks were not tried.,,2026-11-02
+F-184,Workbench,Linux: dock and taskbar icon (window app id 'forge' matches forge.desktop),Done,,Not verified,Needs a desktop shell to see.,,2026-11-02
+F-185,Workbench,"forge . opens the folder and gives the terminal back, like code .",Done,,Not verified,"Linux and macOS: starts a detached copy. --wait, -w or --foreground stays attached. It does not reuse a window that is already open.",,2026-11-02
+F-186,Navigation,"Open Recent: Enter opens the folder here, Ctrl+Enter (or Ctrl+click) in a new window",Done,,App,The list shows a hint line.,,2026-11-02
+F-187,Editing,"Fold arrows on the header line, and folds that stop before the next block (Python, Lua, Go, YAML, TOML, Markdown, C#, C, C++, Java, JavaScript)",Done,,Tests,Tests per language in crates/forge-syntax/tests/folds.rs.,,2026-11-02
+F-188,Editing,"Function bodies fold in C, C++, PHP and shell",Done,,Tests,,,2026-11-02
+F-189,Editing,"Folding for Ruby, SQL, Dockerfile, and shell if / for / case",Not started,Low,,These have no folds yet.,,2026-11-02
+F-190,Extensions,Extension manifest paths: drive letters and backslashes refused on every system,Done,,Tests,Was a failing test on Linux.,,2026-11-02
+F-191,Packaging,Linux install script: curl -fsSL <site>/install.sh | sh (site/install.sh),Done,,Tests,"Detects the distribution (Debian, Fedora, Arch, openSUSE, Void), downloads the release from GitHub, checks the .sha256, installs for the user, and names missing system libraries with the install command (--install-deps runs it). Run in a sandbox home against a local archive; the GitHub download and the checksum check were not run.",,2026-11-02
+F-192,Packaging,"installer/linux/install.sh adds ~/.local/bin to the PATH (bash, zsh, profile, fish) and removes it on --uninstall",Done,,Tests,Run in a sandbox home.,,2026-11-02
+F-193,Packaging,"Linux packages: forge-<version>-linux-x86_64.tar.gz and forge_<version>_amd64.deb, with .sha256 (make package-linux, make package-deb)",Done,,Tests,The .deb installed and removed with dpkg. Its libc6 dependency is read from the binary: a build on Ubuntu 24.04 needs glibc 2.39.,,2026-11-02
+F-194,Packaging,docker compose: build the Linux packages in Ubuntu 22.04 (glibc 2.35) and run the site,Partial,Medium,Not verified,Written and the compose file validates; never built (no Docker daemon in the build environment).,,2026-11-02
+F-195,Packaging,Windows installer built in a Windows container (docker compose --profile windows),Partial,Medium,Not verified,Needs Docker in Windows containers mode; under Linux containers it fails with runc ... powershell not found. Not run; the Visual Studio Build Tools step is the likeliest to need changes.,,2026-11-02
+F-196,Packaging,Landing page: the Linux install command in its own row under the three columns,Done,,App,Looked at at 1440 px and 420 px wide.,,2026-11-02
+F-197,Packaging,"Build and publish the 0.2.0 release files (Windows installer, Linux .tar.gz and .deb, checksums)",Not started,High,,install.sh downloads from the GitHub release and the site's Windows link still points at v0.1.0.,,2026-11-02
+F-198,Claude,Scroll the chat while drag-selecting past its edge,Done,Low,App,While a drag is held above or below the chat it scrolls that way and the selection follows (checked in a small window: dragging up past the top extended the copied text into the previous paragraph).,,2026-11-02
+F-199,Claude,"Check the chat selection, @ suggestions, attachments and permission cards by hand in the app",Done,Medium,App,"Seen working in the app: mouse selection and Ctrl+C, @ suggestions, permission card (1 allows and the file is written, Esc denies), tool output box. Not checked: the attach dialog, drag-and-drop of files and pasting a clipboard image (a native dialog and OS drags cannot be driven from here).",,2026-11-02
+F-200,Debugging,Conditional breakpoints and logpoints,Partial,Medium,Tests,Debug: Edit Breakpoint Condition or Logpoint... sends DAP condition/logMessage; request shape unit-tested; not run against a live adapter,,2026-12-30
+F-201,Debugging,Watch expressions,Partial,Medium,Tests,Debug: Add Watch Expression...; evaluated per stop and per selected frame; not run against a live adapter,,2026-12-30
+F-202,Navigation,Go to Symbol in Workspace (Ctrl+T),Partial,Medium,Tests,workspace/symbol parser unit-tested; picker not driven against a running server,,2026-12-30
+F-203,Workbench,tasks.json runner (Run Task / Run Build Task),Partial,High,Tests,Parsing / variables / dependsOn / shell quoting unit-tested; terminal launch not driven in a window; no problem matchers or input variables,,2026-12-30
+F-204,Editing,files.insertFinalNewline / files.trimFinalNewlines on save,Done,,Tests,Buffer logic unit-tested (LF and CRLF); applied by Save,,2026-12-30
+F-205,Editing,Rulers (editor.rulers),Partial,Low,Tests,Setting parsed and tested; the lines are drawn in each row but not seen in a window,,2026-12-30
+F-206,Editing,Cursor style (editor.cursorStyle),Partial,Low,Tests,line / block / underline / thin variants / block-outline drawn in each row; setting parsed and tested; not seen in a window; no cursorBlinking,,2026-12-30
+F-207,Editing,Format on type (editor.formatOnType),Partial,Low,Tests,Sends textDocument/onTypeFormatting after typed trigger characters; edits dropped if the file changed meanwhile; Enter (newline trigger) is not wired; not tried against a server,,2026-12-30
+F-208,Debugging,launch.json configurations,Partial,High,Tests,Debug: Select and Start Debugging... lists .vscode/launch.json; F5 then re-runs it; launch for python / node / lldb with program args cwd env stopOnEntry and variables; no attach; preLaunchTask is NOT run (a note is logged); compound configs and inputs unsupported; not driven against live adapters,,2026-12-30
+F-209,Workbench,Test explorer (Rust cargo test / Python pytest),Partial,High,Tests,Tests panel: discover by text scan (matches cargo test --list in 5 of 6 crates here; the 6th counts #[test] lines inside string literals) / run all / selected / file / at cursor; results parsed from real cargo and pytest output; no JS runners; no debug-test or coverage; no live per-test progress (results arrive when a run ends); panel UI not seen in a window,,2026-12-30
