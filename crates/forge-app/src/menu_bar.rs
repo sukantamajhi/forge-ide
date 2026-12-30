@@ -236,6 +236,11 @@ impl Workspace {
                 c("Remove All Breakpoints", ClearBreakpoints),
                 sep(),
                 c("Run Task...", RunTask),
+                sep(),
+                c("Show Test Explorer", TestShowExplorer),
+                c("Run All Tests", TestRunAll),
+                c("Run Tests in Current File", TestRunFile),
+                c("Run Test at Cursor", TestRunAtCursor),
                 c("Run Build Task", RunBuildTask),
             ],
             6 => vec![

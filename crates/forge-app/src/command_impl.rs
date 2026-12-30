@@ -237,6 +237,14 @@ impl Workspace {
             DebugInstallRust => self.install_debug_adapter(true),
             ToggleBreakpoint => self.toggle_breakpoint_at_caret(),
             EditBreakpoint => self.edit_breakpoint_at_caret(),
+            TestShowExplorer => self.show_test_explorer(),
+            TestRunAll => self.run_all_tests(),
+            TestRunFile => self.run_tests_in_file(),
+            TestRunAtCursor => self.run_test_at_cursor(),
+            TestRefresh => {
+                self.test_explorer.discovered = false;
+                self.show_test_explorer();
+            }
             StartWithConfig => self.open_overlay(OverlayKind::LaunchConfigs, ""),
             RunTask => self.open_overlay(OverlayKind::Tasks, ""),
             RunBuildTask => self.run_build_task(),

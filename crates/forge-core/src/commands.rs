@@ -169,6 +169,11 @@ commands! {
     EditBreakpoint, "editor.debug.action.editBreakpoint", "Debug: Edit Breakpoint Condition or Logpoint...", [];
     AddWatch, "workbench.debug.viewlet.action.addWatchExpression", "Debug: Add Watch Expression...", [];
     RemoveWatches, "workbench.debug.viewlet.action.removeAllWatchExpressions", "Debug: Remove All Watch Expressions", [];
+    TestShowExplorer, "workbench.view.testing.focus", "Test: Show Test Explorer", [];
+    TestRunAll, "testing.runAll", "Test: Run All Tests", [];
+    TestRunFile, "testing.runCurrentFile", "Test: Run Tests in Current File", [];
+    TestRunAtCursor, "testing.runAtCursor", "Test: Run Test at Cursor", [];
+    TestRefresh, "testing.refreshTests", "Test: Refresh Tests", [];
     StartWithConfig, "workbench.action.debug.selectandstart", "Debug: Select and Start Debugging...", [];
     RunTask, "workbench.action.tasks.runTask", "Tasks: Run Task...", [];
     RunBuildTask, "workbench.action.tasks.build", "Tasks: Run Build Task", ["ctrl+shift+b"];

@@ -3,6 +3,7 @@
 
 pub mod launch;
 pub mod tasks;
+pub mod testing;
 pub mod ai;
 pub mod claude;
 pub mod backup;

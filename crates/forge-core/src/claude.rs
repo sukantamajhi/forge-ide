@@ -1216,7 +1216,8 @@ mod tests {
                     Message::Exited(code) => exited = Some(code),
                 }
             }
-            if ended {
+            // The process can be reported as ended before its stderr reader has delivered the last line.
+            if ended && !stderr.is_empty() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(25));

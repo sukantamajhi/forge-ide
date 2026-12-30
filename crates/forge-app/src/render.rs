@@ -2364,6 +2364,7 @@ impl Workspace {
                     match view {
                         PanelView::Graph => this.request_graph(),
                         PanelView::Timeline => this.request_timeline(),
+                        PanelView::Tests if !this.test_explorer.discovered => this.refresh_tests(),
                         _ => {}
                     }
                     if view == PanelView::Terminal {
@@ -2383,6 +2384,7 @@ impl Workspace {
             PanelView::Debug => self.render_debug_panel(cx),
             PanelView::Graph => self.render_graph(cx),
             PanelView::Timeline => self.render_timeline(cx),
+            PanelView::Tests => self.render_tests(cx),
         };
         div()
             .flex()
@@ -2405,6 +2407,7 @@ impl Workspace {
                     .child(tab(format!("{} {}", self.references_title, self.references.len()), PanelView::References, cx))
                     .child(tab("DEBUG".to_owned(), PanelView::Debug, cx))
                     .child(tab("GRAPH".to_owned(), PanelView::Graph, cx))
+                    .child(tab("TESTS".to_owned(), PanelView::Tests, cx))
                     .child(tab("TIMELINE".to_owned(), PanelView::Timeline, cx))
                     .child(div().flex_1())
                     .children(self.render_terminal_tabs(cx))

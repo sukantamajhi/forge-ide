@@ -493,6 +493,7 @@ pub(crate) enum PanelView {
     Debug,
     Graph,
     Timeline,
+    Tests,
 }
 
 // ---- overlays (palette, quick open, prompts) ----
@@ -875,6 +876,7 @@ pub(crate) struct Workspace {
     /// The line of each lens of the last `textDocument/codeLens` answer (for resolving them one by one).
     /// The file and revision an on-type formatting request was made for: its edits apply only if nothing changed since.
     /// `launch.json` settings for the session about to start, and the configuration F5 starts.
+    pub test_explorer: crate::tests_support::TestExplorer,
     pub pending_launch: Option<serde_json::Value>,
     pub selected_launch: Option<String>,
     pub on_type_requested: Option<(PathBuf, u64)>,
@@ -1170,6 +1172,7 @@ impl Workspace {
             code_actions: Vec::new(),
             references: Vec::new(),
             references_title: "REFERENCES",
+            test_explorer: Default::default(),
             pending_launch: None,
             selected_launch: None,
             on_type_requested: None,
@@ -2240,6 +2243,7 @@ impl Workspace {
             changed |= terminal.pump();
         }
         changed |= self.poll_background();
+        changed |= self.poll_tests();
         changed |= self.claude_select_autoscroll();
         changed |= self.debug_tick(cx);
         self.save_session(false);
