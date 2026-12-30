@@ -28,7 +28,10 @@ impl CodeColors {
     /// The colours of `code`, written in the language a Markdown fence calls `lang`. `None` when that is not a language
     /// Bracer knows.
     pub fn lines(&self, lang: &str, code: &str) -> Option<Lines> {
-        let language = Language::from_name(lang.split([' ', ',', '{', ':']).next()?)?;
+        self.lines_in(Language::from_name(lang.split([' ', ',', '{', ':']).next()?)?, code)
+    }
+
+    pub fn lines_in(&self, language: Language, code: &str) -> Option<Lines> {
         if code.len() > MAX_BLOCK {
             return None;
         }

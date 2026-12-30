@@ -82,8 +82,10 @@ pub(crate) struct Doc {
     pub untitled: bool,
     /// The language was picked by the user, so it is not guessed again from the name or the contents.
     pub lang_manual: bool,
-    /// Colors lines by their unified-diff prefix.
+    /// A diff as git writes it.
     pub diff: bool,
+    /// For a diff: what each line of it is, once it has been drawn in one column.
+    pub unified: std::cell::OnceCell<Box<crate::unified_view::UnifiedView>>,
     /// Lines changed relative to HEAD, and the `(revision, git epoch)` they were computed for.
     pub gutter: Vec<LineChange>,
     pub gutter_key: (u64, u64),
@@ -165,6 +167,7 @@ impl Doc {
             untitled: false,
             lang_manual: false,
             diff: false,
+            unified: Default::default(),
             gutter: Vec::new(),
             gutter_key: (u64::MAX, 0),
             bracket_depths: std::cell::RefCell::new((u64::MAX, std::rc::Rc::new(Vec::new()))),
@@ -821,8 +824,9 @@ pub(crate) struct RefEntry {
     pub preview: String,
 }
 
+/// What a language server says about the code under the pointer, with the problems of its line above it.
 pub(crate) struct HoverInfo {
-    pub text: String,
+    pub blocks: Vec<forge_core::markdown::Block>,
     pub line: usize,
     pub col: usize,
 }
@@ -949,6 +953,8 @@ pub(crate) struct Workspace {
     pub completion_request: Option<u64>,
     pub signature: Option<SignatureHelp>,
     pub hover: Option<HoverInfo>,
+    /// Where the hover card was drawn last: the pointer can go there without closing it.
+    pub hover_bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
     pub hover_request: Option<(u64, usize, usize)>,
     pub next_request: u64,
     pub mouse: Option<gpui::Point<Pixels>>,
@@ -1264,6 +1270,7 @@ impl Workspace {
             completion_request: None,
             signature: None,
             hover: None,
+            hover_bounds: Default::default(),
             hover_request: None,
             next_request: 0,
             mouse: None,
@@ -1620,6 +1627,7 @@ impl Workspace {
         if switching || at.is_some() {
             self.mark_jump();
         }
+        self.uncover_tabs();
         let group = self.focused_group;
         if let Some(vi) = self.groups[group].views.iter().position(|v| same_path(&self.docs[v.doc].path, path)) {
             self.groups[group].active = vi;
@@ -1825,6 +1833,7 @@ impl Workspace {
     fn open_untitled(&mut self, n: usize, cx: &mut Context<Self>) {
         self.auto_save_on_focus_change();
         self.mark_jump();
+        self.uncover_tabs();
         self.docs.push(Doc::new_untitled(n));
         let doc = self.docs.len() - 1;
         let g = self.focused_group;
@@ -2569,9 +2578,11 @@ impl Workspace {
                 self.go_to_locations(parse_locations(&result), cx)
             }
             RequestTag::Hover(id) => {
-                if let (Some((want, line, col)), Some(text)) = (self.hover_request, parse_hover(&result).map(|t| collapse_blank_lines(&t))) {
-                    if want == id {
-                        self.hover = Some(HoverInfo { text, line, col });
+                if let Some((_, line, col)) = self.hover_request.filter(|(want, ..)| *want == id) {
+                    let blocks = parse_hover(&result).map(|text| forge_core::markdown::parse(&text)).unwrap_or_default();
+                    // A problem is worth showing where the server has nothing else to say.
+                    if !blocks.is_empty() || self.active_doc().is_some_and(|d| d.diagnostics_on(line).next().is_some()) {
+                        self.hover = Some(HoverInfo { blocks, line, col });
                     }
                 }
             }
@@ -2777,7 +2788,7 @@ impl Workspace {
         let Some(doc) = self.active_doc() else { return false };
         // Diagnostics show even without a server answer.
         if doc.diagnostics_on(line).next().is_some() && !doc.lsp_open {
-            self.hover = Some(HoverInfo { text: String::new(), line, col });
+            self.hover = Some(HoverInfo { blocks: Vec::new(), line, col });
             return true;
         }
         if self.ext_has("hover") {
@@ -2842,47 +2853,6 @@ fn replay_event_from_chord(token: &str) -> gpui::KeyDownEvent {
     // (space, enter, tab, arrows) do not.
     let key_char = (rest.chars().count() == 1 && typed).then(|| rest.to_owned());
     gpui::KeyDownEvent { keystroke: gpui::Keystroke { modifiers, key: rest.to_owned(), key_char }, is_held: false }
-}
-
-/// Markdown hovers carry runs of empty lines; show at most one between paragraphs.
-fn collapse_blank_lines(text: &str) -> String {
-    let mut out: Vec<&str> = Vec::new();
-    for line in text.lines().map(str::trim_end) {
-        if line.is_empty() && out.last().is_none_or(|l| l.is_empty()) {
-            continue;
-        }
-        out.push(line);
-    }
-    while out.last().is_some_and(|l| l.is_empty()) {
-        out.pop();
-    }
-    out.join("
-")
-}
-
-#[cfg(test)]
-mod hover_tests {
-    use super::collapse_blank_lines;
-
-    #[test]
-    fn blank_runs_collapse_and_edges_are_trimmed() {
-        assert_eq!(collapse_blank_lines("
-
-probe2
-
-
-
-fn f()
-
-"), "probe2
-
-fn f()");
-        assert_eq!(collapse_blank_lines("a
-b"), "a
-b");
-        assert_eq!(collapse_blank_lines("   
-"), "");
-    }
 }
 
 #[cfg(test)]

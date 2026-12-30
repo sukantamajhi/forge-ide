@@ -298,6 +298,97 @@ pub fn changed_part(old: &str, new: &str) -> Option<(std::ops::Range<usize>, std
     (same * 3 >= written(&old).max(written(&new)) && same > 0).then(|| (start..old.len() - end, start..new.len() - end))
 }
 
+/// A line of the file in a diff that is shown as git wrote it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnifiedLine {
+    /// Which of the files of the diff it is in.
+    pub file: usize,
+    pub kind: LineKind,
+    /// Its number in the version of the file it is in: the old one if it was removed, else the new one.
+    pub number: usize,
+    /// For a changed line, the columns that differ from the line it replaced (or that replaced it).
+    pub changed: Option<std::ops::Range<usize>>,
+}
+
+/// What each line of a diff is, a commit with its message and any number of files included.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Unified {
+    pub files: Vec<String>,
+    /// `None` for what is not in a file: the message, and the headers of files and hunks.
+    pub lines: Vec<Option<UnifiedLine>>,
+}
+
+/// Read a diff line by line. How long a hunk is comes from its header, so a removed line that begins with `-- ` is not
+/// mistaken for the header of a file.
+pub fn unified<S: AsRef<str>>(lines: &[S]) -> Unified {
+    let mut out = Unified::default();
+    // The lines still to come in this hunk, and their numbers: of the old version, and of the new one.
+    let (mut left, mut number) = ([0usize; 2], [0usize; 2]);
+    let mut old_name = String::new();
+    let name = |s: &str, side: &str| s.trim_end().trim_matches('"').trim_start_matches(side).to_owned();
+    for line in lines {
+        let line = line.as_ref();
+        if left != [0, 0] {
+            let kind = match line.chars().next() {
+                Some('+') => Some(LineKind::Add),
+                Some('-') => Some(LineKind::Del),
+                Some(' ') | None => Some(LineKind::Context),
+                // "\ No newline at end of file"
+                Some('\\') => {
+                    out.lines.push(None);
+                    continue;
+                }
+                Some(_) => None,
+            };
+            if let Some(kind) = kind {
+                let side = usize::from(kind != LineKind::Del);
+                out.lines.push(Some(UnifiedLine { file: out.files.len().saturating_sub(1), kind, number: number[side], changed: None }));
+                for side in 0..2 {
+                    if kind == LineKind::Context || kind == [LineKind::Del, LineKind::Add][side] {
+                        left[side] = left[side].saturating_sub(1);
+                        number[side] += 1;
+                    }
+                }
+                continue;
+            }
+            left = [0, 0];
+        }
+        if line.starts_with("@@ ") {
+            for (side, spec) in line.split(' ').skip(1).take(2).enumerate() {
+                number[side] = parse_range(spec);
+                left[side] = spec.split_once(',').map_or(Some(1), |(_, n)| n.parse().ok()).unwrap_or(0);
+            }
+        } else if let Some(path) = line.strip_prefix("--- ") {
+            old_name = name(path, "a/");
+        } else if let Some(path) = line.strip_prefix("+++ ") {
+            let new_name = name(path, "b/");
+            out.files.push(if new_name == "/dev/null" { std::mem::take(&mut old_name) } else { new_name });
+        }
+        out.lines.push(None);
+    }
+    // Lines removed and then added stand for each other, in order.
+    let kind_at = |out: &Unified, i: usize| out.lines.get(i).and_then(|l| l.as_ref()).map(|l| l.kind);
+    let mut i = 0;
+    while i < out.lines.len() {
+        let run = |from: usize, kind: LineKind| (from..).take_while(|&j| kind_at(&out, j) == Some(kind)).count();
+        let dels = run(i, LineKind::Del);
+        let adds = if dels > 0 { run(i + dels, LineKind::Add) } else { 0 };
+        for k in 0..dels.min(adds) {
+            let (a, b) = (i + k, i + dels + k);
+            let text = |j: usize| lines[j].as_ref().get(1..).unwrap_or("");
+            if let Some((old, new)) = changed_part(text(a), text(b)) {
+                for (at, part) in [(a, old), (b, new)] {
+                    if let Some(line) = out.lines[at].as_mut().filter(|_| !part.is_empty()) {
+                        line.changed = Some(part);
+                    }
+                }
+            }
+        }
+        i += (dels + adds).max(1);
+    }
+    out
+}
+
 enum Keep {
     Drop,
     Context,
@@ -320,6 +411,20 @@ mod tests {
         assert_eq!(p.hunks[0].lines.iter().map(|l| l.kind).collect::<Vec<_>>(), [LineKind::Context, LineKind::Del, LineKind::Add, LineKind::Context, LineKind::Context]);
         assert!(p.hunks[1].lines.last().unwrap().no_newline);
         assert!(parse("No changes.\n").is_none());
+    }
+
+    #[test]
+    fn a_commit_is_read_line_by_line_over_its_files() {
+        let text = "commit 1234\n\n    - not a removed line\n\ndiff --git a/a.sql b/a.sql\n--- a/a.sql\n+++ b/a.sql\n@@ -3,2 +3,2 @@ x\n--- old = 1\n+-- new = 1\n same\n\\ No newline at end of file\ndiff --git a/gone.rs b/gone.rs\n--- a/gone.rs\n+++ /dev/null\n@@ -1 +0,0 @@\n-fn gone() {}\n";
+        let lines: Vec<&str> = text.split('\n').collect();
+        let u = unified(&lines);
+        assert_eq!(u.lines.len(), lines.len());
+        assert_eq!(u.files, ["a.sql", "gone.rs"]);
+        let found: Vec<(usize, usize, LineKind, usize)> = u.lines.iter().enumerate().filter_map(|(i, l)| l.as_ref().map(|l| (i, l.file, l.kind, l.number))).collect();
+        assert_eq!(found, [(8, 0, LineKind::Del, 3), (9, 0, LineKind::Add, 3), (10, 0, LineKind::Context, 4), (16, 1, LineKind::Del, 1)]);
+        assert_eq!(u.lines[8].as_ref().unwrap().changed, Some(3..6));
+        assert_eq!(u.lines[16].as_ref().unwrap().changed, None);
+        assert_eq!(unified(&["No changes."]).lines, [None]);
     }
 
     #[test]

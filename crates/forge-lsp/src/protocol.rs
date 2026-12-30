@@ -272,14 +272,27 @@ fn markup_text(value: &Value) -> Option<String> {
     }
 }
 
-/// `textDocument/hover` result as plain text (markdown fences are stripped).
+/// `textDocument/hover` result as Markdown: code, which has a language, and plain text go in fences.
 pub fn parse_hover(result: &Value) -> Option<String> {
-    let contents = result.get("contents")?;
-    let text = match contents {
-        Value::Array(parts) => parts.iter().filter_map(markup_text).collect::<Vec<_>>().join("\n\n"),
-        other => markup_text(other)?,
+    let part = |value: &Value| -> Option<String> {
+        let text = markup_text(value)?;
+        if text.trim().is_empty() {
+            return None;
+        }
+        let language = match value.get("language").and_then(Value::as_str) {
+            Some(language) => language,
+            None if value.get("kind").and_then(Value::as_str) == Some("plaintext") => "",
+            None => return Some(text.trim().to_owned()),
+        };
+        // The fence is longer than any in the text.
+        let longest = text.split(|c| c != '`').map(str::len).max().unwrap_or(0);
+        let fence = "`".repeat(longest.max(2) + 1);
+        Some(format!("{fence}{language}\n{}\n{fence}", text.trim_matches('\n')))
     };
-    let text = text.replace("```rust", "").replace("```", "").trim().to_owned();
+    let text = match result.get("contents")? {
+        Value::Array(parts) => parts.iter().filter_map(part).collect::<Vec<_>>().join("\n\n"),
+        other => part(other)?,
+    };
     (!text.is_empty()).then_some(text)
 }
 
@@ -745,8 +758,9 @@ mod tests {
     #[test]
     fn hover_accepts_markup_strings_and_arrays() {
         let markup = json!({ "contents": { "kind": "markdown", "value": "```rust\nfn f()\n```\n\nDocs" } });
-        assert_eq!(parse_hover(&markup).unwrap(), "fn f()\n\n\nDocs");
-        assert_eq!(parse_hover(&json!({ "contents": ["a", { "language": "x", "value": "b" }] })).unwrap(), "a\n\nb");
+        assert_eq!(parse_hover(&markup).unwrap(), "```rust\nfn f()\n```\n\nDocs");
+        assert_eq!(parse_hover(&json!({ "contents": ["a", "", { "language": "x", "value": "b" }] })).unwrap(), "a\n\n```x\nb\n```");
+        assert_eq!(parse_hover(&json!({ "contents": { "kind": "plaintext", "value": "a ``` *b*" } })).unwrap(), "````\na ``` *b*\n````");
         assert!(parse_hover(&json!({ "contents": "" })).is_none());
         assert!(parse_hover(&Value::Null).is_none());
     }

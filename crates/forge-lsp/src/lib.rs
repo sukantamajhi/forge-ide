@@ -183,7 +183,7 @@ pub fn initialize_params(root_uri: Option<&str>) -> Value {
                 "onTypeFormatting": {},
                 "callHierarchy": { "dynamicRegistration": false },
                 "typeHierarchy": { "dynamicRegistration": false },
-                "hover": { "contentFormat": ["plaintext", "markdown"] },
+                "hover": { "contentFormat": ["markdown", "plaintext"] },
                 "signatureHelp": { "signatureInformation": { "parameterInformation": { "labelOffsetSupport": true } } },
                 "rename": { "prepareSupport": false },
                 "formatting": {},

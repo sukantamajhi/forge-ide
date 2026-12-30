@@ -96,7 +96,7 @@ impl Workspace {
         self.show_settings_text();
     }
 
-    fn close_settings(&mut self) {
+    pub(crate) fn close_settings(&mut self) {
         self.leave_setting_field(true);
         self.settings_open = false;
     }

@@ -25,6 +25,8 @@ struct Ctx<'a> {
     ui_font: SharedString,
     code_font: SharedString,
     colors: &'a CodeColors,
+    /// For a card beside the code: headings no larger than the text, and code without a box, which wraps.
+    compact: bool,
 }
 
 impl Ctx<'_> {
@@ -129,6 +131,9 @@ fn block(ctx: &Ctx, b: &Block) -> AnyElement {
     let t = ctx.t;
     match b {
         Block::Heading { level, spans } => {
+            if ctx.compact {
+                return div().w_full().pt(rems(0.375)).text_color(rgb(t.text)).child(text(ctx, spans, true)).into_any_element();
+            }
             let size = match level {
                 1 => 1.875,
                 2 => 1.5,
@@ -154,6 +159,11 @@ fn block(ctx: &Ctx, b: &Block) -> AnyElement {
             let mut lines = div().id(("md-code", id)).flex().flex_col().items_start().w_full().overflow_x_scroll();
             lines.style().restrict_scroll_to_axis = Some(true);
             let colors = ctx.colors.lines(lang, code);
+            let runs = |n: usize, line: &str| colors.as_ref().and_then(|c| c.get(n)).map(|spans| code_colors::runs(spans, &code_colors::byte_offsets(line), t)).unwrap_or_default();
+            if ctx.compact {
+                let lines = code.split('\n').enumerate().map(|(n, line)| div().w_full().min_h(rems(1.25)).child(StyledText::new(line.to_owned()).with_highlights(runs(n, line))));
+                return div().w_full().py(rems(0.25)).font_family(ctx.code_font.clone()).text_color(rgb(t.text)).children(lines).into_any_element();
+            }
             div()
             .w_full()
             .my(rems(0.5))
@@ -169,7 +179,7 @@ fn block(ctx: &Ctx, b: &Block) -> AnyElement {
             .font_family(ctx.code_font.clone())
             .when(!lang.is_empty(), |d| d.child(div().pb_1().font_family(ctx.ui_font.clone()).text_xs().text_color(rgb(t.dim)).child(lang.clone())))
             .child(lines.children(code.split('\n').enumerate().map(|(n, line)| {
-                let runs = colors.as_ref().and_then(|c| c.get(n)).map(|spans| code_colors::runs(spans, &code_colors::byte_offsets(line), t)).unwrap_or_default();
+                let runs = runs(n, line);
                 let row = div().flex_none().whitespace_nowrap().min_h(rems(1.25)).text_color(rgb(t.text));
                 match &ctx.select {
                     Some(select) => row.child(select.register(line, runs)),
@@ -221,7 +231,7 @@ fn block(ctx: &Ctx, b: &Block) -> AnyElement {
                     })))
             }))
             .into_any_element(),
-        Block::Rule => div().w_full().my(rems(0.75)).h(px(1.0)).bg(rgb(t.border)).into_any_element(),
+        Block::Rule => div().w_full().my(rems(if ctx.compact { 0.375 } else { 0.75 })).h(px(1.0)).bg(rgb(t.border)).into_any_element(),
         Block::Table { header, rows } => {
             let cell = |spans: &Vec<Span>, head: bool| {
                 div().flex_1().min_w_0().px_2().py_1().border_1().border_color(rgb(t.border)).when(head, |d| d.bg(rgb(t.sidebar))).child(text(ctx, spans, head))
@@ -274,7 +284,7 @@ pub(crate) fn classify_link(url: &str, base: &Path) -> LinkTarget {
 
 impl Workspace {
     fn markdown_ctx<'a>(&'a self, base: PathBuf, id_seed: usize, select: Option<crate::claude_select::Selectable<'a>>, cx: &mut Context<Self>) -> Ctx<'a> {
-        Ctx { t: &self.theme, workspace: cx.entity(), base, next_id: Cell::new(id_seed), select, ui_font: self.ui_font.clone(), code_font: self.code_font.clone(), colors: &self.code_colors }
+        Ctx { t: &self.theme, workspace: cx.entity(), base, next_id: Cell::new(id_seed), select, ui_font: self.ui_font.clone(), code_font: self.code_font.clone(), colors: &self.code_colors, compact: false }
     }
 
     /// One Markdown block drawn like the preview, for pages that lay out their blocks lazily.
@@ -282,6 +292,15 @@ impl Workspace {
     pub(crate) fn markdown_block(&self, b: &Block, base: PathBuf, id_seed: usize, cx: &mut Context<Self>) -> AnyElement {
         let ctx = self.markdown_ctx(base, id_seed, None, cx);
         block(&ctx, b)
+    }
+
+    /// Blocks for a card beside the code.
+    pub(crate) fn markdown_card(&self, blocks: &[Block], cx: &mut Context<Self>) -> Vec<AnyElement> {
+        // Clear of the ids in a page that is drawn at the same time.
+        const ID_SEED: usize = 1 << 40;
+        let base = self.active_doc().and_then(|d| d.path.parent()).map(Path::to_path_buf).unwrap_or_default();
+        let ctx = Ctx { compact: true, ..self.markdown_ctx(base, ID_SEED, None, cx) };
+        blocks.iter().map(|b| block(&ctx, b)).collect()
     }
 
     /// As [`Self::markdown_block`], for the Claude chat: its text can be selected with the mouse.

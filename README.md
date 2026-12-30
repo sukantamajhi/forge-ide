@@ -55,14 +55,15 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
   breadcrumbs, next/previous problem (F8), tabs, split editor (Ctrl+\\).
 - **Language features** (through a language server): diagnostics, completion, hover, signature help,
   go to definition (F12 / Ctrl+click; several results open a picker), references (Shift+F12), rename (F2), quick fix (Ctrl+.), format
-  document (Shift+Alt+F), outline, Problems panel.
+  document (Shift+Alt+F), outline, Problems panel. The hover card shows the problems of the line first, then what the server
+  says, with its code coloured; a long one scrolls when you move the pointer onto it.
 - **Source control** (Ctrl+Shift+G; uses your `git`): changed-files view with staged / unstaged groups,
   stage, unstage, discard (untracked files go to the Recycle Bin), commit, commit all, pull, push, fetch,
   stash, AI-written commit subjects (see below), branch create and checkout, file history and commit diffs, blame for a line,
   change markers in the editor gutter that update as you type, status decorations in the explorer, and the
   branch with ahead/behind in the status bar. Everything is also in the Command Palette as `Git: ...`. Also:
   - **Side-by-side diffs.** Clicking a changed file opens a two-column diff (removed lines left, added lines right, changed
-    lines paired), with the colours of the file's language and the changed part of a line marked. The **Inline** button, `Diff: Toggle Side by Side`, or `diffEditor.renderSideBySide` switch to the one-column view.
+    lines paired), with the colours of the file's language and the changed part of a line marked. The **Inline** button, `Diff: Toggle Side by Side`, or `diffEditor.renderSideBySide` switch to the one-column view. That view and a commit have the same colours, and show the line numbers of the files.
   - **Stage hunks or lines.** In a diff, **Stage Hunk** stages one block, or click lines to pick them and press **Stage
     Selected**. In a staged diff the same buttons say **Unstage**. Bracer builds a small patch and runs `git apply --cached`
     (reversed for unstaging), so the rest of the file is untouched. The diff updates after every change. Files with Windows
@@ -73,7 +74,7 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
     shows what is left as a normal working-tree diff.
   - **Merge conflicts.** A conflicted file (marked `!`) opens a page listing each conflict with the current and incoming
     sides next to each other and **Accept Current / Incoming / Both** (or all at once). A middle **Base (common ancestor)**
-    column shows what both sides started from (read from the index and merged in memory, so the file is not touched).
+    column shows what both sides started from, and the part where the two sides differ is marked (the base is read from the index and merged in memory, so the file is not touched).
     When no markers are left, **Stage File** marks it resolved. `Git: Resolve Merge Conflicts in File` does the same for
     the file in the editor.
   - **Rebase and merge.** `Git: Rebase Branch...` and `Git: Merge Branch...` pick a branch. When git stops (usually for
@@ -254,6 +255,7 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
 - **Keyboard:** F6 and Shift+F6 go round the parts of the window (title bar, sidebar, tabs, editor, panel, Claude, status bar). In a
   part, Tab, Shift+Tab and the arrows go through its buttons, with a ring around the current one; Enter or Space presses it and Escape goes back
   to the text. In a list or a one-line box Tab goes on to the buttons beside it; in the editor and a terminal it stays the Tab key.
+  The files and commits in Source Control, GRAPH and TIMELINE, and the pages for conflicts and rebasing, work the same way.
   Menus take the arrows, Enter and Escape, and Left / Right go along the menu bar.
 - **Caret and motion:** the caret blinks for ten seconds after a key press or a click, then stays on (`"editor.cursorBlinking": "solid"` for never).
   Menus, dialogs, pickers and notifications fade in, unless Windows' "Animation effects" are off; `"workbench.reduceMotion"` (`"auto"`, `"on"`, `"off"`)

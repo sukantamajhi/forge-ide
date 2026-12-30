@@ -123,10 +123,16 @@ impl Workspace {
             cx.notify();
             return;
         }
-        if self.conflict_page.is_some() && self.overlay.is_none() && k.key == "escape" {
-            self.conflict_page = None;
-            cx.notify();
-            return;
+        if self.conflict_page.is_some() && self.overlay.is_none() {
+            if k.key == "escape" {
+                self.conflict_page = None;
+                cx.notify();
+                return;
+            }
+            // Typing must not land in the editor behind the page.
+            if self.focus == Focus::Editor && !m.control && !m.platform && !m.alt && k.key != "f6" {
+                return;
+            }
         }
         if self.settings_open && self.overlay.is_none() && self.settings_key(k, cx) {
             cx.notify();
@@ -440,6 +446,20 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Whether `pos` is on the way from the word the hover card is about to the card, or still on that word.
+    fn near_hover(&self, pos: Point<Pixels>) -> bool {
+        let Some(hover) = self.hover.as_ref() else { return false };
+        let gap = px_f(8.0);
+        let card = self.hover_bounds.get();
+        if card.size.height > px_f(0.0) && card.dilate(gap).contains(&pos) {
+            return true;
+        }
+        let Some((_, line, col)) = self.point_at(pos).filter(|(g, line, _)| *g == self.focused_group && *line == hover.line) else { return false };
+        let Some(doc) = self.active_doc() else { return false };
+        let (from, to) = (col.min(hover.col), col.max(hover.col));
+        doc.buffer.line(line).chars().skip(from).take(to - from + 1).all(|c| c.is_alphanumeric() || c == '_')
+    }
+
     pub fn on_mouse_move(&mut self, ev: &MouseMoveEvent, cx: &mut Context<Self>) {
         // A divider is being dragged: everything else waits.
         if self.resize.is_some() {
@@ -476,7 +496,7 @@ impl Workspace {
             self.code_link_hover = over_word;
             cx.notify();
         }
-        if moved_far {
+        if moved_far && !self.near_hover(ev.position) {
             self.mouse_moved = Instant::now();
             if self.hover.take().is_some() {
                 cx.notify();
@@ -690,7 +710,7 @@ impl Workspace {
                     .enumerate()
                     .map(|(n, s)| Item {
                         label: s.name.clone(),
-                        detail: format!("{} {}{}:{}", s.kind_label(), s.container.as_ref().map(|c| format!("{c} ")).unwrap_or_default(), self.display_path(&s.location.path), s.location.range.start.line + 1),
+                        detail: format!("{}{}:{}", s.container.as_ref().map(|c| format!("{c} ")).unwrap_or_default(), self.display_path(&s.location.path), s.location.range.start.line + 1),
                         positions: Vec::new(),
                         action: ItemAction::WorkspaceSymbol(n),
                     })
@@ -1036,7 +1056,7 @@ impl Workspace {
                 let s = &self.symbols[i];
                 Item {
                     label: format!("{}{}", "  ".repeat(s.depth), s.name),
-                    detail: format!("{} :{}", s.kind_label(), s.range.start.line + 1),
+                    detail: format!("line {}", s.range.start.line + 1),
                     positions: m.positions.into_iter().map(|p| p + 2 * s.depth).collect(),
                     action: ItemAction::Symbol(s.range.start.line, s.range.start.character),
                 }

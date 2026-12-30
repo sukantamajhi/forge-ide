@@ -7,6 +7,7 @@ use forge_core::git::{self, Commit, GraphCommit};
 use forge_core::graph::{self, GraphRow};
 use gpui::{div, prelude::*, px, rgb, uniform_list, AnyElement, Context, Div, FontWeight, MouseButton, SharedString};
 
+use crate::controls::Control;
 use crate::workspace::{GitMsg, PanelView, Workspace};
 
 /// Width of one lane column, and the most lanes drawn (further ones are cut off).
@@ -99,7 +100,8 @@ impl Workspace {
     pub fn git_show_hash(&mut self, hash: String, subject: String, rel: Option<String>) {
         let short: String = hash.chars().take(8).collect();
         let key = format!("commit:{short}:{}", rel.clone().unwrap_or_default());
-        let title = format!("{short} {}", subject.chars().take(40).collect::<String>());
+        let cut = if subject.chars().count() > 40 { "…" } else { "" };
+        let title = format!("{short} {}{cut}", subject.chars().take(40).collect::<String>().trim_end());
         self.git_background(move |root| git::show_commit(root, &hash, rel.as_deref()), move |result| GitMsg::Diff { key, title, result });
     }
 
@@ -194,6 +196,7 @@ impl Workspace {
                                     this.open_graph_menu(ev.position, hash.clone(), cx);
                                 })
                             })
+                            .control(&this.stop())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.git_show_hash(hash.clone(), subject.clone(), None);
                                 cx.notify();
@@ -209,6 +212,7 @@ impl Workspace {
             }),
         )
         .track_scroll(self.graph_scroll.clone())
+        .py_1()
         .size_full()
         .into_any_element()
     }
@@ -248,6 +252,7 @@ impl Workspace {
                             .gap_3()
                             .cursor_pointer()
                             .hover(|s| s.bg(rgb(t.tab_active)))
+                            .control(&this.stop())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.git_show_hash(hash.clone(), subject.clone(), Some(rel.clone()));
                                 cx.notify();

@@ -117,7 +117,7 @@ impl Workspace {
                 let indent = if query.trim().is_empty() { s.depth } else { 0 };
                 Item {
                     label: format!("{}{}", "    ".repeat(indent), s.name),
-                    detail: format!("{} :{}", kind_icon(s.kind, &self.theme).2, s.line + 1),
+                    detail: format!("{}, line {}", kind_icon(s.kind, &self.theme).2, s.line + 1),
                     positions: m.positions,
                     action: ItemAction::Symbol(s.line, s.col),
                 }

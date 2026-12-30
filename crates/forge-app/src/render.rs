@@ -6,6 +6,7 @@ use forge_core::commands::Command;
 use forge_core::git::Change;
 use forge_core::gutter::{change_at, ChangeKind};
 use forge_core::input::LineInput;
+use forge_core::patch::LineKind;
 use forge_core::theme::Theme;
 use forge_lsp::{Severity, SignatureHelp};
 use forge_syntax::Span;
@@ -13,7 +14,7 @@ use forge_text::brackets::matching_bracket;
 use forge_text::columns::{display_width, expand_tabs_mapped, TAB_WIDTH};
 use forge_text::search::Match;
 use gpui::{
-    div, font, prelude::*, px, relative, rems, rgb, rgba, uniform_list, AnyElement, App, Context, Div, FontWeight, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent,
+    anchored, div, font, point, prelude::*, px, relative, rems, rgb, rgba, uniform_list, AnyElement, App, Context, Div, FontWeight, HighlightStyle, MouseButton, MouseDownEvent, MouseMoveEvent,
     Pixels, SharedString, StyledText, Window,
 };
 
@@ -905,6 +906,9 @@ impl Workspace {
         let dw = |col: usize| display_width(&text, col) + hint_cells(col);
         let x_of = |col: usize| char_w * (dw(col) as f32 - row.start as f32) + px(TEXT_PAD) - px(ctx.scroll_x);
 
+        // A line of a diff has the colours of the file it is from, after the sign it begins with.
+        let unified = doc.diff.then(|| self.unified_view(doc));
+        let changed = unified.and_then(|u| u.line(line));
         let runs: Vec<(Range<usize>, HighlightStyle)> = ctx
             .spans
             .get(line - ctx.first_line)
@@ -916,9 +920,24 @@ impl Workspace {
                     .collect()
             })
             .unwrap_or_default();
-        // Generated diffs are colored by their line prefix instead of by syntax.
-        let diff_style = if doc.diff { diff_line_style(t, &text) } else { None };
+        let diff_style = match changed {
+            Some(l) if l.kind == LineKind::Add => Some((t.git_added, true)),
+            Some(l) if l.kind == LineKind::Del => Some((t.git_deleted, true)),
+            Some(_) => None,
+            None if doc.diff => diff_line_style(t, &text),
+            None => None,
+        };
+        let file_header = doc.diff && changed.is_none() && text.starts_with("diff ");
         let mut runs = match diff_style {
+            _ if changed.is_some() => {
+                let spans: Vec<Span> = unified.map(|u| self.unified_spans(u, line)).unwrap_or_default().into_iter().map(|s| Span { start_col: s.start_col + 1, end_col: s.end_col + 1, ..s }).collect();
+                let mut runs = crate::code_colors::runs(&spans, &byte_of_col, t);
+                if let Some((color, _)) = diff_style {
+                    runs.insert(0, (0..1, HighlightStyle { color: Some(rgb(color).into()), ..Default::default() }));
+                }
+                runs
+            }
+            _ if file_header => vec![(0..shown.len(), HighlightStyle { font_weight: Some(FontWeight::BOLD), ..Default::default() })],
             Some((color, _)) if !shown.is_empty() => vec![(0..shown.len(), HighlightStyle { color: Some(rgb(color).into()), ..Default::default() })],
             _ if doc.diff => Vec::new(),
             _ => runs,
@@ -938,6 +957,10 @@ impl Workspace {
         let mut layers: Vec<Div> = Vec::new();
         let rect = |from: usize, cells: usize, color: u32| div().absolute().top_0().left(x_of(from)).w(char_w * cells as f32).h(line_h).bg(rgb(color));
 
+        // What is different in a changed line of a diff.
+        if let (Some(part), Some((color, _))) = (changed.and_then(|l| l.changed.as_ref()), diff_style) {
+            layers.push(div().absolute().top_0().left(x_of(part.start + 1)).w(char_w * (dw(part.end + 1) - dw(part.start + 1)) as f32).h(line_h).bg(rgba((color << 8) | 0x4d)));
+        }
         // Find matches.
         for m in ctx.matches.iter().filter(|m| m.start <= line_end && m.end > line_start) {
             let from = m.start.max(line_start) - line_start;
@@ -1002,7 +1025,7 @@ impl Workspace {
         }
         // Indent guides.
         let lead_cells = display_width(&text, text.chars().take_while(|c| *c == ' ' || *c == '\t').count());
-        if !text.trim().is_empty() && row.k == 0 {
+        if !text.trim().is_empty() && row.k == 0 && !doc.diff {
             for k in 1..(lead_cells / TAB_WIDTH.max(1)).max(1) {
                 if k * TAB_WIDTH < lead_cells {
                     layers.push(div().absolute().top_0().left(char_w * (k * TAB_WIDTH) as f32 + px(TEXT_PAD) - px(ctx.scroll_x)).w(px(1.0)).h(line_h).bg(rgb(t.border)));
@@ -1034,6 +1057,7 @@ impl Workspace {
             .flex_row()
             .w_full()
             .h(line_h)
+            .when(file_header, |d| d.bg(rgb(t.sidebar)))
             .when(caret_line, |d| d.bg(rgb(t.line_highlight)))
             .when(is_debug_line, |d| d.bg(crate::debug_support::tint(t.warning, 0x33)))
             .when_some(diff_style.and_then(|(c, tint)| tint.then_some(c)), |d, c| d.bg(rgba((c << 8) | 0x26)))
@@ -1066,7 +1090,13 @@ impl Workspace {
                     .flex()
                     .justify_end()
                     .text_color(rgb(number_color))
-                    .child(if row.k == 0 { (line + 1).to_string() } else { String::new() }),
+                    .child(match (row.k, unified, changed) {
+                        // A diff has the numbers of the file.
+                        (0, _, Some(l)) => l.number.to_string(),
+                        (0, Some(u), None) if u.has_files() => String::new(),
+                        (0, ..) => (line + 1).to_string(),
+                        _ => String::new(),
+                    }),
             )
             .child(div().w(px(FOLD_WIDTH)).flex_none().flex().items_center().justify_center().when(chevron.is_some() && row.k == 0, |d| d.cursor_pointer()).children(chevron.filter(|_| row.k == 0).map(|icon| crate::icons::glyph(icon, 0.875, t.dim))))
             .child(
@@ -2170,6 +2200,7 @@ impl Workspace {
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(rgb(t.text))
                                             .hover(|s| s.bg(rgb(t.tab_active)))
+                                            .control(&this.stop())
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 if staged {
                                                     this.scm_staged_open = !this.scm_staged_open;
@@ -2183,8 +2214,6 @@ impl Workspace {
                                             .children((!staged).then(|| {
                                                 div()
                                                     .id("scm-discard-all")
-                                                    .invisible()
-                                                    .group_hover(group.clone(), |s| s.visible())
                                                     .w(rems(1.625))
                                                     .h(rems(1.5))
                                                     .flex()
@@ -2194,7 +2223,7 @@ impl Workspace {
                                                     .hover(|s| s.bg(rgb(t.border)))
                                                     .cursor_pointer()
                                                     .tooltip(this.tooltip("Discard All Changes", Some(Command::GitDiscardAll)))
-                                                    .control(&this.stop()).on_click(cx.listener(move |this, _, _, cx| {
+                                                    .control_in_row(&this.stop(), group.clone()).on_click(cx.listener(move |this, _, _, cx| {
                                                         cx.stop_propagation();
                                                         this.activate_repo(&discard_root);
                                                         this.run_command(Command::GitDiscardAll, false, cx);
@@ -2204,8 +2233,6 @@ impl Workspace {
                                             .child(
                                                 div()
                                                     .id(("scm-bulk", i))
-                                                    .invisible()
-                                                    .group_hover(group, |s| s.visible())
                                                     .w(rems(1.625))
                                                     .h(rems(1.5))
                                                     .flex()
@@ -2215,7 +2242,7 @@ impl Workspace {
                                                     .hover(|s| s.bg(rgb(t.border)))
                                                     .cursor_pointer()
                                                     .tooltip(this.tooltip(tip, Some(command)))
-                                                    .control(&this.stop()).on_click(cx.listener(move |this, _, _, cx| {
+                                                    .control_in_row(&this.stop(), group).on_click(cx.listener(move |this, _, _, cx| {
                                                         cx.stop_propagation();
                                                         this.activate_repo(&bulk_root);
                                                         this.run_command(command, false, cx);
@@ -2256,6 +2283,7 @@ impl Workspace {
                                         let selected = this.git.as_ref().is_some_and(|g| crate::workspace::same_path(&g.root, &root)) && this.scm_selected.iter().any(|(r, s)| *r == change.path && *s == is_staged);
                                         let action = |id: usize, glyph: char, tip: &'static str, cx: &mut Context<Workspace>, f: Box<dyn Fn(&mut Workspace, &mut Context<Workspace>) + 'static>| {
                                             let root = root.clone();
+                                            let group = group.clone();
                                             div()
                                                 .id(("scm-action", i * 4 + id))
                                                 .w(rems(1.625))
@@ -2267,7 +2295,7 @@ impl Workspace {
                                                 .rounded_sm()
                                                 .cursor_pointer()
                                                 .hover(|s| s.bg(rgb(t.border)))
-                                                .active(|s| s.opacity(0.65)).on_click(cx.listener(move |this, _, _, cx| {
+                                                .control_in_row(&this.stop(), group).on_click(cx.listener(move |this, _, _, cx| {
                                                     cx.stop_propagation();
                                                     this.activate_repo(&root);
                                                     f(this, cx);
@@ -2275,7 +2303,7 @@ impl Workspace {
                                                 }))
                                                 .child(crate::icons::glyph(glyph, 1.0, t.text))
                                         };
-                                        let mut actions = div().flex().flex_row().flex_none().invisible().group_hover(group.clone(), |s| s.visible());
+                                        let mut actions = div().flex().flex_row().flex_none();
                                         // The file itself, in a replaceable tab (the diff is what a click opens).
                                         let rel = open_rel.clone();
                                         actions = actions.child(action(2, crate::codicons::GO_TO_FILE, "Open File", cx, Box::new(move |w, cx| {
@@ -2329,6 +2357,7 @@ impl Workspace {
                                             })
                                             // Click: pick it and show its changes in a replaceable tab (double-click keeps the tab).
                                             // Ctrl+click adds it to the picked changes, Shift+click picks the range from the last one.
+                                            .control(&this.stop())
                                             .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| {
                                                 this.activate_repo(&root);
                                                 let key = (open_rel.clone(), is_staged);
@@ -2760,6 +2789,7 @@ impl Workspace {
                             .whitespace_nowrap()
                             .when(selected == ix, |d| d.bg(rgb(t.selection)))
                             .hover(|s| s.bg(rgb(t.tab_active)))
+                            .control(&this.stop())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.problem_selected = ix;
                                 this.open_file(&path, Some((line, col)), cx);
@@ -2803,6 +2833,7 @@ impl Workspace {
                             .whitespace_nowrap()
                             .when(this.reference_selected == ix, |d| d.bg(rgb(t.selection)))
                             .hover(|s| s.bg(rgb(t.tab_active)))
+                            .control(&this.stop())
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.reference_selected = ix;
                                 this.open_file(&loc.path, Some((loc.range.start.line, loc.range.start.character)), cx);
@@ -2897,7 +2928,7 @@ impl Workspace {
         Some(div().absolute().left(x).top(y).min_w(rems(17.5)).max_w(rems(35.0)).py_1().bg(rgb(t.popup)).border_1().border_color(rgb(t.border)).rounded_md().shadow_lg().occlude().children(rows).children(bar))
     }
 
-    fn render_hover(&self) -> Option<Div> {
+    fn render_hover(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let t = &self.theme;
         let hover = self.hover.as_ref()?;
         let doc = self.active_doc()?;
@@ -2905,18 +2936,47 @@ impl Workspace {
         let mut sections: Vec<Div> = doc
             .diagnostics_on(hover.line)
             .map(|d| {
-                let color = if d.severity == Severity::Error { t.error } else { t.warning };
-                div().text_color(rgb(color)).child(d.message.clone())
+                let (icon, color) = match d.severity {
+                    Severity::Error => (crate::codicons::ERROR, t.error),
+                    Severity::Warning => (crate::codicons::WARNING, t.warning),
+                    _ => (crate::codicons::INFO, t.info),
+                };
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap_2()
+                    .child(crate::icons::glyph(icon, 1.0, color).flex_none().h(rems(1.25)).flex().items_center())
+                    .child(div().flex_1().min_w_0().child(d.message.trim_end().to_owned()))
+                    .children(d.source.clone().map(|s| div().flex_none().text_xs().text_color(rgb(t.dim)).child(s)))
             })
             .collect();
-        if !hover.text.is_empty() {
-            let text: String = hover.text.lines().take(14).collect::<Vec<_>>().join("\n");
-            sections.push(div().child(text));
+        if !hover.blocks.is_empty() {
+            let after = !sections.is_empty();
+            sections.push(div().when(after, |d| d.pt_1().border_t_1().border_color(rgb(t.border))).children(self.markdown_card(&hover.blocks, cx)));
         }
         if sections.is_empty() {
             return None;
         }
-        Some(div().absolute().left(x).top(y + px(4.0)).max_w(rems(35.0)).flex().flex_col().gap_2().p_2().bg(rgb(t.popup)).border_1().border_color(rgb(t.border)).rounded_md().shadow_lg().text_sm().occlude().children(sections))
+        // Under the line, or over it where there is more room; a long text scrolls.
+        let rem = 16.0 * self.settings.font_size / 14.0;
+        let (over, under) = (f32::from(y) - self.line_height(), self.viewport.1 - f32::from(y));
+        let up = under < 14.0 * rem && over > under;
+        let room = (if up { over } else { under } - 16.0).clamp(3.0 * rem, 22.0 * rem);
+        let bounds = self.hover_bounds.clone();
+        let card = div()
+            .relative()
+            .bg(rgb(t.popup))
+            .border_1()
+            .border_color(rgb(t.border))
+            .rounded_md()
+            .shadow_lg()
+            .occlude()
+            .font_family(self.ui_font.clone())
+            .text_sm()
+            .child(div().id(("hover-card", hover.line * 1000 + hover.col)).max_w(rems(35.0)).max_h(px(room)).overflow_y_scroll().flex().flex_col().gap_1().px_3().py_2().children(sections))
+            .child(gpui::canvas(move |b, _, _| bounds.set(b), |_, _, _, _| {}).absolute().size_full());
+        let (corner, y) = if up { (gpui::Corner::BottomLeft, y - px(self.line_height() + 4.0)) } else { (gpui::Corner::TopLeft, y + px(4.0)) };
+        Some(anchored().position(point(x, y)).anchor(corner).snap_to_window_with_margin(px(8.0)).child(card).into_any_element())
     }
 
     fn render_signature(&self, help: &SignatureHelp) -> Option<Div> {
@@ -2934,6 +2994,30 @@ impl Workspace {
         });
         let text = StyledText::new(label).with_highlights(highlights.unwrap_or_default());
         Some(div().absolute().left(x).top(top).max_w(rems(40.0)).px_2().py_1().bg(rgb(t.popup)).border_1().border_color(rgb(t.border)).rounded_md().shadow_lg().whitespace_nowrap().child(text))
+    }
+
+    /// The icon of a file, folder or symbol in a picker.
+    fn item_icon(&self, item: &crate::workspace::Item) -> Option<Div> {
+        use crate::workspace::ItemAction as A;
+        let glyph = |icon: char, color: u32| div().w(rems(1.5)).flex_none().flex().justify_center().child(crate::icons::glyph(icon, 1.0, color));
+        let symbol = |kind: &str| {
+            let (icon, color, _) = crate::outline_view::kind_icon(kind, &self.theme);
+            glyph(icon, color)
+        };
+        match &item.action {
+            A::File(path) | A::CompareWith(path) => Some(file_icon(self.icon_theme.as_ref(), &path.file_name()?.to_string_lossy())),
+            A::OpenRecent(_) | A::OpenFolder(_) | A::Browse(_) => Some(glyph(crate::codicons::FOLDER_OPENED, self.theme.dim)),
+            A::WorkspaceSymbol(n) => self.ws_symbols.get(*n).map(|s| symbol(s.kind_label())),
+            A::Symbol(line, col) => {
+                let kind = if matches!(self.overlay.as_ref()?.kind, OverlayKind::FileSymbols) {
+                    self.outline_items.iter().find(|s| (s.line, s.col) == (*line, *col))?.kind
+                } else {
+                    self.symbols.iter().find(|s| (s.range.start.line, s.range.start.character) == (*line, *col))?.kind_label()
+                };
+                Some(symbol(kind))
+            }
+            _ => None,
+        }
     }
 
     fn render_overlay(&self, cx: &mut Context<Self>) -> Option<Div> {
@@ -2957,7 +3041,7 @@ impl Workspace {
             }
         });
         let recent = if overlay.kind == OverlayKind::Palette && overlay.input.text().is_empty() { self.recent_commands.iter().filter(|c| c.in_palette()).count() } else { 0 };
-        let row = move |t: &Theme, item: &crate::workspace::Item, ix: usize, selected: bool, cx: &mut Context<Self>| {
+        let row = move |t: &Theme, icon: Option<Div>, item: &crate::workspace::Item, ix: usize, selected: bool, cx: &mut Context<Self>| {
             let label_style: Vec<(Range<usize>, HighlightStyle)> = item
                 .positions
                 .iter()
@@ -2993,7 +3077,17 @@ impl Workspace {
                 }))
                 // A line under the commands used lately, which the first of them names.
                 .when(recent > 0 && ix == recent, |d| d.border_t_1().border_color(rgb(t.border)))
-                .child(crate::icons::label_with(item.label.clone().into(), StyledText::new(item.label.clone()).with_highlights(label_style)).flex_1())
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(rems(0.375))
+                        .children(icon)
+                        .child(crate::icons::label_with(item.label.clone().into(), StyledText::new(item.label.clone()).with_highlights(label_style)).flex_1()),
+                )
                 .children((recent > 0 && ix == 0).then(|| div().flex_none().text_color(rgb(if selected { t.text } else { t.dim })).text_xs().child("recently used")))
                 .child(crate::icons::label(item.detail.clone()).flex_none().max_w(relative(0.6)).text_color(rgb(if selected { t.text } else { t.dim })).text_xs())
         };
@@ -3005,7 +3099,7 @@ impl Workspace {
                 count,
                 cx.processor(move |this, range: Range<usize>, _window, cx| {
                     let Some(overlay) = this.overlay.as_ref() else { return Vec::new() };
-                    range.filter_map(|ix| overlay.items.get(ix).map(|item| row(&this.theme, item, ix, ix == overlay.selected, cx))).collect()
+                    range.filter_map(|ix| overlay.items.get(ix).map(|item| row(&this.theme, this.item_icon(item), item, ix, ix == overlay.selected, cx))).collect()
                 }),
             )
             .track_scroll(overlay.scroll.clone())
@@ -3153,7 +3247,8 @@ impl Workspace {
         let has_doc = doc.is_some() && view.is_some();
         let mut parts: Vec<String> = Vec::new();
         if let Some(p) = &self.lsp_progress {
-            parts.push(p.clone());
+            // A server can report a whole path.
+            parts.push(if p.chars().count() > 48 { format!("{}…", p.chars().take(47).collect::<String>().trim_end()) } else { p.clone() });
         }
         if let (Some(doc), Some(view)) = (doc, view) {
             let (line, col) = doc.buffer.offset_to_point(view.selections.primary().head);
@@ -3386,7 +3481,7 @@ impl Render for Workspace {
             .child(main)
             .child(self.render_status(cx))
             .children(self.render_completion(cx))
-            .children(self.render_hover())
+            .children(self.render_hover(cx))
             .children(signature.as_ref().and_then(|s| self.render_signature(s)))
             .children(self.render_settings(cx))
             .children(self.render_conflict_page(cx))
@@ -3402,7 +3497,7 @@ impl Render for Workspace {
     }
 }
 
-/// Color of a unified-diff line and whether it gets a tinted background.
+/// The colour of a line of a diff that is not known to be from a file, and whether it tints the whole row.
 fn diff_line_style(t: &Theme, text: &str) -> Option<(u32, bool)> {
     const HEADERS: [&str; 10] = ["+++", "---", "diff ", "index ", "new file", "deleted file", "similarity", "rename ", "commit ", "Author:"];
     if HEADERS.iter().any(|h| text.starts_with(h)) || text.starts_with("Date:") {

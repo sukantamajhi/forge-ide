@@ -549,6 +549,7 @@ impl Workspace {
         // A new diff starts with nothing picked.
         *self.diff_cache.borrow_mut() = None;
         self.diff_selected.clear();
+        self.uncover_tabs();
         let doc = Doc::new_virtual(path.clone(), title, text, diff);
         let ix = match self.doc_index(&path) {
             Some(ix) => {

@@ -4,7 +4,7 @@
 //! Text keeps its own idea of where the keyboard is (`Workspace::focus`) while GPUI's focus rests on the window. A button
 //! takes GPUI's focus only from the keyboard, never from a click, so the ring drawn around it shows only to who needs it.
 
-use gpui::{div, prelude::*, rgb, App, Context, Div, FocusHandle, KeyDownEvent, KeyUpEvent, Keystroke, MouseButton, Stateful, Window};
+use gpui::{div, prelude::*, rems, rgb, App, Context, Div, FocusHandle, KeyDownEvent, KeyUpEvent, Keystroke, MouseButton, SharedString, Stateful, Window};
 
 use crate::workspace::{Focus, PanelView, SidebarView, Workspace};
 
@@ -21,23 +21,26 @@ pub(crate) enum Part {
     Claude,
     Status,
     Settings,
+    /// Resolving conflicts, or an interactive rebase.
+    Page,
 }
 
 /// The parts F6 goes through, in order.
 const ROUND: [Part; 7] = [Part::Title, Part::Sidebar, Part::Tabs, Part::Editor, Part::Panel, Part::Claude, Part::Status];
-const PARTS: usize = Part::Settings as usize + 1;
+const PARTS: usize = Part::Page as usize + 1;
 
 /// What is on top: only its buttons can be reached.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Layer {
     Window,
     Settings,
-    /// A dialog, a picker or a page that handles its own keys.
+    Page,
+    /// A dialog or a picker.
     Covered,
 }
 
 /// Where the keyboard was when a button was pressed with it.
-type Place = (Focus, SidebarView, bool);
+type Place = (Focus, SidebarView, bool, Option<usize>);
 
 pub(crate) struct Controls {
     /// An unseen element at the start of each part, to begin from.
@@ -48,6 +51,8 @@ pub(crate) struct Controls {
     go: Option<bool>,
     /// Enter or Space went down on a button, which is pressed when the key comes up.
     pressing: Option<Place>,
+    /// The button that gave the keyboard to a box for text, to go on from.
+    back: Option<FocusHandle>,
     drawn: Layer,
     /// A button has the keyboard, so no text does.
     pub on_button: bool,
@@ -55,7 +60,7 @@ pub(crate) struct Controls {
 
 impl Controls {
     pub fn new(cx: &App) -> Self {
-        Self { markers: std::array::from_fn(|_| cx.focus_handle()), part: Part::Editor, go: None, pressing: None, drawn: Layer::Window, on_button: false }
+        Self { markers: std::array::from_fn(|_| cx.focus_handle()), part: Part::Editor, go: None, pressing: None, back: None, drawn: Layer::Window, on_button: false }
     }
 }
 
@@ -79,6 +84,9 @@ pub(crate) struct Stop {
 pub(crate) trait Control {
     /// Make this a button for the mouse and the keyboard: it dims while pressed, and Tab can reach it.
     fn control(self, stop: &Stop) -> Self;
+
+    /// As `control`, for a button that shows only while the pointer is over the row it is in, or the keyboard is on it.
+    fn control_in_row(self, stop: &Stop, row: impl Into<SharedString>) -> Self;
 }
 
 impl Control for Stateful<Div> {
@@ -102,6 +110,12 @@ impl Control for Stateful<Div> {
                 })
         })
     }
+
+    fn control_in_row(self, stop: &Stop, row: impl Into<SharedString>) -> Self {
+        let ring = stop.ring;
+        // Not `invisible`, which the keyboard would pass over.
+        self.opacity(0.0).group_hover(row, |s| s.opacity(1.0)).control(stop).when(stop.on, |d| d.focus(move |s| s.opacity(1.0).border_1().border_color(rgb(ring))))
+    }
 }
 
 impl Stop {
@@ -118,8 +132,10 @@ impl Stop {
 
 impl Workspace {
     fn layer(&self) -> Layer {
-        if self.overlay.is_some() || self.conflict_page.is_some() || self.rebase_page.is_some() {
+        if self.overlay.is_some() {
             Layer::Covered
+        } else if self.conflict_page.is_some() || self.rebase_page.is_some() {
+            Layer::Page
         } else if self.settings_open {
             Layer::Settings
         } else {
@@ -140,6 +156,35 @@ impl Workspace {
         Stop { on, ring: self.theme.info, button: (self.theme.button, self.theme.button_text), window: self.focus_handle.clone() }
     }
 
+    /// A button of a page that covers the tabs.
+    pub(crate) fn page_button(&self, id: impl Into<SharedString>, label: &str, main: bool) -> Stateful<Div> {
+        let t = &self.theme;
+        div()
+            .id(id.into())
+            .flex_none()
+            .h(rems(1.75))
+            .px_3()
+            .flex()
+            .items_center()
+            .rounded_sm()
+            .cursor_pointer()
+            .text_sm()
+            .bg(rgb(if main { t.button } else { t.tab_active }))
+            .text_color(rgb(if main { t.button_text } else { t.text }))
+            .hover(|s| s.opacity(0.85))
+            .control(&self.stop_in(Layer::Page))
+            .child(label.to_owned())
+    }
+
+    /// Settings and the page for conflicts lie over the tabs, and give way to a file that is opened. A rebase stays: what
+    /// was chosen in it would be lost.
+    pub(crate) fn uncover_tabs(&mut self) {
+        self.conflict_page = None;
+        if self.settings_open {
+            self.close_settings();
+        }
+    }
+
     /// Goes before the buttons of `part`.
     pub(crate) fn part_marker(&self, part: Part) -> Div {
         div().absolute().track_focus(&self.controls.markers[part as usize])
@@ -157,12 +202,15 @@ impl Workspace {
             Part::Panel => self.panel_visible,
             Part::Claude => self.claude_visible,
             Part::Title | Part::Editor | Part::Status => true,
-            Part::Find | Part::Settings => false,
+            Part::Find | Part::Settings | Part::Page => false,
         }
     }
 
     /// The part the text that has the keyboard is in.
     fn text_part(&self) -> Part {
+        if self.layer() == Layer::Page {
+            return Part::Page;
+        }
         match self.focus {
             Focus::Editor => Part::Editor,
             Focus::Find => Part::Find,
@@ -172,16 +220,21 @@ impl Workspace {
         }
     }
 
+    fn place(&self) -> Place {
+        (self.focus, self.sidebar_view, self.sidebar_visible, self.rebase_page.as_ref().and_then(|p| p.focus))
+    }
+
     /// Settle where the keyboard is, before drawing: a part asked for with F6, or back to the text when what the button
     /// did (or something that opened) took the keyboard elsewhere.
     pub(crate) fn settle_focus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let layer = self.layer();
-        let place = (self.focus, self.sidebar_view, self.sidebar_visible);
+        let place = self.place();
         let moved = self.controls.pressing.is_some_and(|before| before != place);
         let uncovered = layer != self.controls.drawn;
         if moved || uncovered {
             self.controls.pressing = None;
             self.controls.drawn = layer;
+            self.controls.back = window.focused(cx).filter(|_| moved && !uncovered && place.3.is_some());
             window.focus(&self.focus_handle);
         }
         if self.controls.go.is_some() {
@@ -242,7 +295,7 @@ impl Workspace {
     fn tab_leaves_text(&self, back: bool) -> bool {
         match self.layer() {
             Layer::Covered => false,
-            Layer::Settings => true,
+            Layer::Settings | Layer::Page => true,
             Layer::Window => match self.focus {
                 // A page has buttons and no text.
                 Focus::Editor => self.shows_page(),
@@ -265,9 +318,12 @@ impl Workspace {
                 window.focus(&self.controls.markers[Part::Settings as usize]);
             }
         } else if self.focus_handle.is_focused(window) {
+            if let Some(page) = self.rebase_page.as_mut() {
+                page.focus = None;
+            }
             let part = self.text_part();
             self.controls.part = part;
-            window.focus(&self.controls.markers[part as usize]);
+            window.focus(&self.controls.back.take().unwrap_or_else(|| self.controls.markers[part as usize].clone()));
         }
         if back {
             window.focus_prev();
@@ -304,7 +360,7 @@ impl Workspace {
                     "left" | "up" if plain && !m.shift => return self.step_focus(true, window, cx),
                     "enter" | "space" if plain && !m.shift => {
                         if !event.is_held {
-                            self.controls.pressing = Some((self.focus, self.sidebar_view, self.sidebar_visible));
+                            self.controls.pressing = Some(self.place());
                         }
                         return;
                     }

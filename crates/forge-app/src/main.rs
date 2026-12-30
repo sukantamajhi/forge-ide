@@ -46,6 +46,7 @@ mod inline_hints;
 mod language_mode;
 mod lsp_extras;
 mod outline_view;
+mod unified_view;
 mod update_support;
 mod terminal_mouse;
 mod claude_cards;

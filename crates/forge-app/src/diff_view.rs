@@ -45,7 +45,7 @@ pub(crate) struct DiffCache {
 }
 
 /// Longer files are shown without syntax colours.
-const MAX_COLOURED: usize = 512 * 1024;
+pub(crate) const MAX_COLOURED: usize = 512 * 1024;
 
 impl DiffCache {
     fn spans(&self, side: usize, number: usize) -> Vec<forge_syntax::Span> {
@@ -54,12 +54,20 @@ impl DiffCache {
         self.spans
             .borrow_mut()
             .entry((side, number))
-            .or_insert_with(|| match (&doc.syntax, &doc.tm) {
-                (Some(s), _) => s.highlight_lines(doc.buffer.rope(), line..line + 1).pop().unwrap_or_default(),
-                (None, Some(tm)) => tm.highlight_lines(doc.buffer.rope(), line..line + 1).pop().unwrap_or_default(),
-                (None, None) => Vec::new(),
-            })
+            .or_insert_with(|| line_spans(doc, line))
             .clone()
+    }
+}
+
+/// The syntax colours of one line of `doc`.
+pub(crate) fn line_spans(doc: &Doc, line: usize) -> Vec<forge_syntax::Span> {
+    if line >= doc.buffer.len_lines() {
+        return Vec::new();
+    }
+    match (&doc.syntax, &doc.tm) {
+        (Some(s), _) => s.highlight_lines(doc.buffer.rope(), line..line + 1).pop().unwrap_or_default(),
+        (None, Some(tm)) => tm.highlight_lines(doc.buffer.rope(), line..line + 1).pop().unwrap_or_default(),
+        (None, None) => Vec::new(),
     }
 }
 
@@ -94,7 +102,7 @@ impl Workspace {
     }
 
     /// The file's old and new version, to colour. What the file holds now is used if that is what the diff was made from.
-    fn diff_sides(&self, rel: &str, rows: &[SideRow]) -> Option<[Doc; 2]> {
+    pub(crate) fn diff_sides(&self, rel: &str, rows: &[SideRow]) -> Option<[Doc; 2]> {
         let path = self.git.as_ref()?.root.join(rel);
         let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= MAX_COLOURED as u64);
         let file = small.then(|| std::fs::read_to_string(&path).ok()).flatten();
@@ -102,16 +110,19 @@ impl Workspace {
         if texts.iter().any(|t| t.len() > MAX_COLOURED) {
             return None;
         }
-        Some(texts.map(|text| {
-            let mut doc = Doc::new(path.clone(), &text);
-            self.attach_ext_language(&mut doc);
-            if doc.language.is_none() && doc.ext_lang.is_none() {
-                if let Some(found) = forge_syntax::Language::from_content(&text) {
-                    doc.set_language(Some(found));
-                }
+        Some(texts.map(|text| self.coloured_doc(&path, &text)))
+    }
+
+    /// `text` as a document in the language of the file `path`, for its colours.
+    pub(crate) fn coloured_doc(&self, path: &Path, text: &str) -> Doc {
+        let mut doc = Doc::new(path.to_path_buf(), text);
+        self.attach_ext_language(&mut doc);
+        if doc.language.is_none() && doc.ext_lang.is_none() {
+            if let Some(found) = forge_syntax::Language::from_content(text) {
+                doc.set_language(Some(found));
             }
-            doc
-        }))
+        }
+        doc
     }
 
     fn ensure_diff_cache(&self, doc_ix: usize) {

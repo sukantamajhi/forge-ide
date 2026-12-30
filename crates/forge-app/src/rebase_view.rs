@@ -6,6 +6,7 @@ use forge_core::git::{self, TodoAction, TodoItem};
 use forge_core::input::{LineInput, Outcome};
 use gpui::{div, prelude::*, rems, rgb, AnyElement, Context, FontWeight, Keystroke, MouseButton, MouseDownEvent, SharedString};
 
+use crate::controls::{Control, Layer, Part};
 use crate::workspace::{Focus, Workspace};
 
 pub(crate) struct RebasePage {
@@ -18,7 +19,14 @@ pub(crate) struct RebasePage {
     pub focus: Option<usize>,
 }
 
-const ACTIONS: [&str; 5] = ["pick", "reword", "squash", "fixup", "drop"];
+/// What can be done with a commit, and what that means.
+const ACTIONS: [(&str, &str); 5] = [
+    ("pick", "Keep the commit as it is"),
+    ("reword", "Keep the commit with another message"),
+    ("squash", "Fold it into the commit above and join their messages"),
+    ("fixup", "Fold it into the commit above and drop its message"),
+    ("drop", "Remove the commit"),
+];
 
 fn action_from(label: &str, message: &str) -> TodoAction {
     match label {
@@ -107,24 +115,7 @@ impl Workspace {
         let left = if self.sidebar_visible { self.sidebar_width() } else { 0.0 };
         let count = page.items.len();
 
-        let button = |id: SharedString, label: &str, primary: bool| {
-            div()
-                .id(id)
-                .flex_none()
-                .h(rems(1.75))
-                .px_3()
-                .flex()
-                .items_center()
-                .rounded_sm()
-                .cursor_pointer()
-                .text_sm()
-                .bg(rgb(if primary { t.button } else { t.tab_active }))
-                .text_color(rgb(if primary { t.button_text } else { t.text }))
-                .hover(|s| s.opacity(0.85))
-                .active(|s| s.opacity(0.65))
-                .child(label.to_owned())
-        };
-
+        let stop = self.stop_in(Layer::Page);
         let rows: Vec<AnyElement> = page
             .items
             .iter()
@@ -132,11 +123,10 @@ impl Workspace {
             .map(|(i, item)| {
                 let current = item.action.label();
                 let dropped = current == "drop";
-                let chips: Vec<AnyElement> = ACTIONS.iter().map(|label| {
-                    let chosen = *label == current;
-                    let label = *label;
+                let chips: Vec<AnyElement> = ACTIONS.iter().map(|(label, meaning)| {
+                    let (label, chosen) = (*label, *label == current);
                     div()
-                        .id(SharedString::from(format!("rebase-action-{i}-{label}")))
+                        .id(SharedString::from(format!("rebase-action-{}-{label}", item.hash)))
                         .px_2()
                         .h(rems(1.5))
                         .flex()
@@ -147,6 +137,8 @@ impl Workspace {
                         .when(label == "drop" && chosen, |d| d.text_color(rgb(t.error)))
                         .bg(rgb(if chosen { t.selection } else { t.tab_active }))
                         .when(!chosen, |d| d.text_color(rgb(t.dim)).hover(|s| s.bg(rgb(t.border))))
+                        .tooltip(self.tooltip(meaning, None))
+                        .control(&stop)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.rebase_set_action(i, label);
                             cx.notify();
@@ -154,7 +146,7 @@ impl Workspace {
                         .child(label)
                         .into_any_element()
                 }).collect();
-                let arrow = |id: SharedString, glyph: &str, delta: isize, enabled: bool, cx: &mut Context<Self>| {
+                let arrow = |id: SharedString, icon: char, tip: &str, delta: isize, enabled: bool, cx: &mut Context<Self>| {
                     div()
                         .id(id)
                         .w(rems(1.5))
@@ -163,15 +155,15 @@ impl Workspace {
                         .items_center()
                         .justify_center()
                         .rounded_sm()
-                        .text_color(rgb(if enabled { t.text } else { t.border }))
-                        .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.border))))
+                        .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.border))).tooltip(self.tooltip(tip, None)))
+                        .control(&stop)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if enabled {
                                 this.rebase_move(i, delta);
                                 cx.notify();
                             }
                         }))
-                        .child(glyph.to_owned())
+                        .child(crate::icons::glyph(icon, 1.0, if enabled { t.text } else { t.border }))
                 };
                 let subject: AnyElement = if matches!(item.action, TodoAction::Reword(_)) {
                     let focused = page.focus == Some(i);
@@ -199,10 +191,10 @@ impl Workspace {
                     .py_1()
                     .border_b_1()
                     .border_color(rgb(t.border))
-                    .child(arrow(format!("rebase-up-{i}").into(), "▲", -1, i > 0, cx))
-                    .child(arrow(format!("rebase-down-{i}").into(), "▼", 1, i + 1 < count, cx))
+                    .child(arrow(format!("rebase-up-{}", item.hash).into(), crate::codicons::ARROW_UP, "Move Up", -1, i > 0, cx))
+                    .child(arrow(format!("rebase-down-{}", item.hash).into(), crate::codicons::ARROW_DOWN, "Move Down", 1, i + 1 < count, cx))
                     .child(div().flex().flex_row().gap_1().flex_none().children(chips))
-                    .child(div().flex_none().w(rems(4.5)).text_xs().text_color(rgb(t.dim)).child(item.hash.chars().take(8).collect::<String>()))
+                    .child(div().flex_none().w(rems(4.5)).text_xs().font_family(self.code_font.clone()).text_color(rgb(t.dim)).child(item.hash.chars().take(8).collect::<String>()))
                     .child(subject)
                     .into_any_element()
             })
@@ -210,6 +202,8 @@ impl Workspace {
 
         Some(
             crate::scroll::overlay_page("rebase-page", left, self.claude_width(), t.bg, t.text)
+                .font_family(self.ui_font.clone())
+                .child(self.part_marker(Part::Page))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, cx| {
                     if let Some(p) = this.rebase_page.as_mut() {
                         p.focus = None;
@@ -238,16 +232,16 @@ impl Workspace {
                                         .child(div().text_size(rems(1.5)).font_weight(FontWeight::BOLD).child("Interactive Rebase"))
                                         .child(div().text_color(rgb(t.dim)).child(format!("{count} commit{} above {} ({}); the oldest is at the top", if count == 1 { "" } else { "s" }, page.base.chars().take(8).collect::<String>(), page.label))),
                                 )
-                                .child(button("rebase-start".into(), "Start Rebase", true).on_click(cx.listener(|this, _, _, cx| {
+                                .child(self.page_button("rebase-start", "Start Rebase", true).on_click(cx.listener(|this, _, _, cx| {
                                     this.start_interactive_rebase();
                                     cx.notify();
                                 })))
-                                .child(button("rebase-cancel".into(), "Cancel", false).on_click(cx.listener(|this, _, _, cx| {
+                                .child(self.page_button("rebase-cancel", "Cancel", false).on_click(cx.listener(|this, _, _, cx| {
                                     this.rebase_page = None;
                                     cx.notify();
                                 }))),
                         )
-                        .child(div().text_xs().text_color(rgb(t.dim)).child("pick keeps a commit; reword changes its message; squash and fixup fold it into the commit above (squash joins the messages, fixup drops this one); drop removes it. Use the arrows to reorder."))
+                        .child(div().text_sm().text_color(rgb(t.dim)).child("Choose what happens to each commit, and use the arrows to reorder them. Nothing changes until you start the rebase."))
                         .child(div().flex().flex_col().children(rows)),
                 ),
         )
