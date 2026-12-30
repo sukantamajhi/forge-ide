@@ -52,8 +52,6 @@
     </script>
     <link rel="icon" href="assets/bracer-logo.svg" type="image/svg+xml">
     <link rel="icon" href="assets/favicon.ico" sizes="any">
-    <!-- Preconnect to third-party origins used on this page -->
-    <link rel="preconnect" href="https://www.google-analytics.com" crossorigin>
     <!-- Preload the fonts that are on the critical rendering path.
          geistmono-400: used by the hero editor illustration (LCP element pre.src).
          geist-400: used by body text (font-weight 400 default).
@@ -378,6 +376,7 @@
                             <li>Languages and TextMate grammars</li>
                             <li>Snippets with tab stops and mirrors</li>
                             <li>Commands, status bar items, output channels and diagnostics</li>
+                            <li>Completion, hover, go to definition, formatting and quick fixes from extension code</li>
                             <li>Tree views in the sidebar, with their buttons and menus</li>
                             <li>Documents, settings, workspace edits and the file system API</li>
                         </ul>
@@ -386,7 +385,7 @@
                         <h3>Not there yet</h3>
                         <ul class="dashes">
                             <li>Webviews, notebooks and the terminal API</li>
-                            <li>Language features from extension code, which are accepted and ignored</li>
+                            <li>Other language features from extension code, such as rename, references and code lens</li>
                             <li>Debug adapters, tasks and authentication from extensions</li>
                         </ul>
                         <p class="small">A call into a missing part of the API is ignored, so an extension still starts.
