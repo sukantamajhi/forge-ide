@@ -1,30 +1,60 @@
-//! Peek Definition: the lines around a definition, in a window under the line of the caret. Enter goes there, Escape closes it,
-//! and the arrows choose among several.
+//! Peek: the lines around a definition or a usage, in a window under the line of the caret. Enter goes there, Escape closes it,
+//! and the arrows choose among several. Go to References shows usages here, and so does Go to Definition on a definition itself, as in VS Code.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ops::Range;
+use std::path::{Path, PathBuf};
 
-use forge_lsp::Location;
+use forge_lsp::{Location, Position};
 use forge_syntax::Span;
-use gpui::{anchored, div, point, prelude::*, px, rems, rgb, rgba, uniform_list, AnyElement, Context, Corner, FontWeight, HighlightStyle, MouseButton, MouseDownEvent, ScrollStrategy, StyledText, UniformListScrollHandle};
+use gpui::{anchored, div, point, prelude::*, px, rems, rgb, rgba, uniform_list, AnyElement, ClickEvent, Context, Corner, FontWeight, HighlightStyle, MouseButton, MouseDownEvent, ScrollStrategy, StyledText, UniformListScrollHandle};
 
 use crate::code_colors;
 use crate::controls::Control;
 use crate::diff_view::{line_spans, MAX_COLOURED};
-use crate::workspace::{Doc, Workspace, GUTTER_WIDTH};
+use crate::lsp::RequestTag;
+use crate::render::file_icon;
+use crate::workspace::{same_path, Doc, Workspace, GUTTER_WIDTH};
 
 /// Rows of code shown at once.
 const ROWS: f32 = 14.0;
 /// Lines shown above the definition, for the comment that belongs to it.
 const ABOVE: usize = 3;
+/// In the list of places: letters shown before the name at least, and in all at most.
+const BEFORE_NAME: usize = 8;
+const MAX_PREVIEW: usize = 200;
+/// The height of a row of that list, in rems.
+const LIST_ROW: f32 = 1.375;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PeekKind {
+    Definitions,
+    References,
+}
+
+/// A row of the list of places: the name of a file, then the places in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Row {
+    /// The first place in the file, and how many there are.
+    File { first: usize, count: usize },
+    Place(usize),
+}
+
+/// The text of a place's line around its name, and the bytes the name takes in it.
+type Preview = (String, Range<usize>);
 
 pub(crate) struct Peek {
     /// The line it belongs to, in the file that was in front.
     line: usize,
-    path: std::path::PathBuf,
+    path: PathBuf,
+    kind: PeekKind,
     locations: Vec<Location>,
     selected: usize,
+    rows: Vec<Row>,
+    /// Read for a whole file when the first of its rows is drawn.
+    previews: RefCell<HashMap<usize, Preview>>,
+    list_scroll: UniformListScrollHandle,
     /// The file of the chosen definition, and the colours of the lines drawn so far.
     doc: Doc,
     spans: RefCell<HashMap<usize, Vec<Span>>>,
@@ -43,10 +73,111 @@ fn named_part(range: forge_lsp::Range, line: usize, text: &str) -> Option<Range<
     Some(column(range.start.character)..column(range.end.character)).filter(|r| !r.is_empty())
 }
 
+/// A header for each run of places in the same file.
+fn rows(locations: &[Location]) -> Vec<Row> {
+    let mut rows = Vec::with_capacity(locations.len() + 1);
+    let mut first = 0;
+    for run in locations.chunk_by(|a, b| same_path(&a.path, &b.path)) {
+        rows.push(Row::File { first, count: run.len() });
+        rows.extend((first..first + run.len()).map(Row::Place));
+        first += run.len();
+    }
+    rows
+}
+
+/// `line` from a little before the name in it, so that the name can be seen in a narrow list.
+fn preview(line: &str, name: Option<Range<usize>>) -> Preview {
+    let chars: Vec<char> = line.trim_end().chars().collect();
+    let name = name.filter(|n| n.end <= chars.len()).unwrap_or(0..0);
+    let mut from = name.start.saturating_sub(BEFORE_NAME);
+    // Not from the middle of a word.
+    while from > 0 && (chars[from - 1].is_alphanumeric() || chars[from - 1] == '_') {
+        from -= 1;
+    }
+    while chars.get(from).is_some_and(|c| c.is_whitespace()) {
+        from += 1;
+    }
+    let to = chars.len().min((from + MAX_PREVIEW).max(name.end));
+    let text = |r: Range<usize>| chars[r].iter().collect::<String>();
+    let start = text(from..name.start.max(from)).len();
+    let len = text(name).len();
+    (text(from..to.max(from)), start..start + len)
+}
+
+/// What to do with the usages of the name at `at` in `path`.
+#[derive(Debug, PartialEq, Eq)]
+enum Usages {
+    None,
+    /// Used once: go there.
+    One(Location),
+    /// All the places, by file and line, and the one to begin at.
+    Several(Vec<Location>, usize),
+}
+
+fn usages(mut found: Vec<Location>, path: &Path, at: Position) -> Usages {
+    let here = |l: &Location| same_path(&l.path, path) && l.range.touches(at);
+    found.sort_by(|a, b| a.path.cmp(&b.path).then(a.range.start.cmp(&b.range.start)));
+    found.dedup_by(|a, b| same_path(&a.path, &b.path) && a.range == b.range);
+    let mut others = found.iter().filter(|l| !here(l));
+    match (others.next(), others.next()) {
+        (None, _) => Usages::None,
+        (Some(only), None) => Usages::One(only.clone()),
+        _ => {
+            let first = found.iter().position(here).unwrap_or(0);
+            Usages::Several(found, first)
+        }
+    }
+}
+
 impl Workspace {
-    pub(crate) fn show_peek(&mut self, mut locations: Vec<Location>) {
-        locations.truncate(100);
-        let (Some(first), Some(doc), Some(view)) = (locations.first(), self.active_doc(), self.active_view()) else {
+    /// The file in front and where its caret is, as language servers count.
+    pub(crate) fn caret_place(&self) -> Option<(PathBuf, Position)> {
+        let doc = self.active_doc()?;
+        let (line, character) = doc.buffer.utf16_point(self.active_view()?.selections.primary().head);
+        Some((doc.path.clone(), Position { line, character }))
+    }
+
+    fn usages_spot(&self) -> Option<(PathBuf, usize, u64)> {
+        let doc = self.active_doc()?;
+        Some((doc.path.clone(), self.active_view()?.selections.primary().head, doc.revision))
+    }
+
+    /// Where else the name under the caret is used: go there if it is one place, else show them all.
+    pub(crate) fn request_usages(&mut self) {
+        self.usages_from = self.usages_spot();
+        self.request_at("textDocument/references", RequestTag::Usages);
+    }
+
+    pub(crate) fn show_usages(&mut self, found: Vec<Location>, cx: &mut Context<Self>) {
+        // The caret has moved on, or the text has changed: nobody waits for this any more.
+        let from = self.usages_from.take();
+        if from.is_none() || from != self.usages_spot() {
+            return;
+        }
+        let Some((path, at)) = self.caret_place() else { return };
+        match usages(found, &path, at) {
+            Usages::None => {
+                let name = self.active_doc().zip(self.active_view()).and_then(|(doc, view)| {
+                    let (rope, head) = (doc.buffer.rope(), view.selections.primary().head);
+                    let on_name = |at: &usize| rope.get_char(*at).is_some_and(|c| c.is_alphanumeric() || c == '_');
+                    // The caret can be right after the name.
+                    let at = [Some(head), head.checked_sub(1)].into_iter().flatten().find(on_name)?;
+                    let (start, end) = forge_text::words::word_range_at(rope, at)?;
+                    Some(rope.slice(start..end).to_string())
+                });
+                self.set_status(name.map_or("No references found".to_owned(), |name| format!("No references found for '{name}'")));
+            }
+            Usages::One(l) => self.open_file(&l.path, Some((l.range.start.line, l.range.start.character)), cx),
+            Usages::Several(all, first) => {
+                self.set_status(format!("{} references", all.len()));
+                self.show_peek(PeekKind::References, all, first);
+            }
+        }
+    }
+
+    /// Show `locations`, beginning at the one numbered `selected`.
+    pub(crate) fn show_peek(&mut self, kind: PeekKind, locations: Vec<Location>, selected: usize) {
+        let (Some(first), Some(doc), Some(view)) = (locations.get(selected), self.active_doc(), self.active_view()) else {
             self.set_status("No definition found");
             return;
         };
@@ -57,7 +188,19 @@ impl Workspace {
             self.fail(format!("Cannot read {name}"));
             return;
         };
-        let peek = Peek { line, path, locations, selected: 0, doc: shown, spans: Default::default(), scroll: UniformListScrollHandle::new() };
+        let peek = Peek {
+            line,
+            path,
+            kind,
+            rows: rows(&locations),
+            locations,
+            selected,
+            previews: Default::default(),
+            list_scroll: UniformListScrollHandle::new(),
+            doc: shown,
+            spans: Default::default(),
+            scroll: UniformListScrollHandle::new(),
+        };
         peek.reveal();
         self.hover = None;
         self.completion = None;
@@ -71,6 +214,21 @@ impl Workspace {
             None => forge_core::project_search::read_text_file(&location.path)?,
         };
         Some(if text.len() <= MAX_COLOURED { self.coloured_doc(&location.path, &text) } else { Doc::new_virtual(location.path.clone(), "", &text, false) })
+    }
+
+    /// The previews of the places in the file of place `ix`.
+    fn fill_previews(&self, peek: &Peek, ix: usize) {
+        let path = &peek.locations[ix].path;
+        let text = match self.doc_index(path) {
+            Some(ix) => self.docs[ix].buffer.text(),
+            None => forge_core::project_search::read_text_file(path).unwrap_or_default(),
+        };
+        let lines: Vec<&str> = text.lines().collect();
+        let mut previews = peek.previews.borrow_mut();
+        for (ix, l) in peek.locations.iter().enumerate().filter(|(_, l)| l.path == *path) {
+            let line = lines.get(l.range.start.line).copied().unwrap_or_default();
+            previews.insert(ix, preview(line, named_part(l.range, l.range.start.line, line)));
+        }
     }
 
     fn peek_select(&mut self, ix: usize) {
@@ -117,8 +275,10 @@ impl Workspace {
         let (_, y) = self.caret_position(peek.line, 0)?;
         let editor = self.active_view()?.scroll.0.borrow().base_handle.bounds();
         let line_h = self.line_height();
-        let body = line_h * (peek.doc.buffer.len_lines() as f32).min(ROWS);
         let rem = 16.0 * self.settings.font_size / 14.0;
+        // A short file is no reason to cut off the list beside it.
+        let listed = if peek.locations.len() > 1 { peek.rows.len() as f32 * LIST_ROW * rem } else { 0.0 };
+        let body = (line_h * peek.doc.buffer.len_lines() as f32).max(listed).min(line_h * ROWS);
         let height = body + 2.0 * rem + 2.0;
         let up = f32::from(editor.bottom() - y) < height && f32::from(y - editor.top()) - line_h > height;
         let width = (f32::from(editor.size.width) - GUTTER_WIDTH - 24.0).max(200.0);
@@ -153,11 +313,12 @@ impl Workspace {
             .text_sm()
             .child(crate::icons::label(place(location)).flex_1().font_weight(FontWeight::MEDIUM))
             .child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(if peek.locations.len() > 1 {
-                format!("{} of {}, Up and Down to choose", peek.selected + 1, peek.locations.len())
+                let kind = if peek.kind == PeekKind::References { "References" } else { "Definitions" };
+                format!("{kind}: {} of {}, Up and Down to choose", peek.selected + 1, peek.locations.len())
             } else {
                 "Enter to go there, Escape to close".to_owned()
             }))
-            .child(button("peek-open", crate::codicons::GO_TO_FILE, "Go to the Definition (Enter)").on_click(cx.listener(|this, _, _, cx| this.peek_open(cx))))
+            .child(button("peek-open", crate::codicons::GO_TO_FILE, if peek.kind == PeekKind::References { "Go to the Reference (Enter)" } else { "Go to the Definition (Enter)" }).on_click(cx.listener(|this, _, _, cx| this.peek_open(cx))))
             .child(button("peek-close", crate::codicons::CLOSE, "Close (Escape)").on_click(cx.listener(|this, _, _, cx| {
                 this.peek = None;
                 cx.notify();
@@ -197,24 +358,63 @@ impl Workspace {
         .track_scroll(peek.scroll.clone())
         .size_full();
         let several = (peek.locations.len() > 1).then(|| {
-            let rows = peek.locations.iter().enumerate().map(|(ix, l)| {
-                div()
-                    .id(("peek-place", ix))
-                    .flex_none()
-                    .h(rems(1.375))
-                    .px_2()
-                    .flex()
-                    .items_center()
-                    .cursor_pointer()
-                    .when(ix == peek.selected, |d| d.bg(rgb(t.selection)))
-                    .when(ix != peek.selected, |d| d.hover(|s| s.bg(rgb(t.tab_active))))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.peek_select(ix);
-                        cx.notify();
-                    }))
-                    .child(crate::icons::label(place(l)))
-            });
-            div().id("peek-places").flex_none().w(rems(16.0)).h_full().overflow_y_scroll().flex().flex_col().border_l_1().border_color(rgb(t.border)).text_sm().children(rows)
+            let list = uniform_list(
+                "peek-places",
+                peek.rows.len(),
+                cx.processor(|this, range: Range<usize>, _window, cx| {
+                    let Some(peek) = this.peek.as_ref() else { return Vec::new() };
+                    let t = &this.theme;
+                    let row = |ix: usize| div().id(("peek-place", ix)).w_full().h(rems(LIST_ROW)).pl_2().pr_4().flex().flex_row().items_center().gap_1();
+                    range
+                        .map(|r| match peek.rows[r] {
+                            Row::File { first, count } => {
+                                let shown = this.display_path(&peek.locations[first].path);
+                                let (dir, name) = shown.rsplit_once('/').unwrap_or(("", &shown));
+                                row(r)
+                                    .child(file_icon(this.icon_theme.as_ref(), name))
+                                    .child(crate::icons::label(name.to_owned()).font_weight(FontWeight::MEDIUM))
+                                    .child(crate::icons::label(dir.to_owned()).flex_1().text_xs().text_color(rgb(t.dim)))
+                                    .child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(count.to_string()))
+                            }
+                            Row::Place(ix) => {
+                                if !peek.previews.borrow().contains_key(&ix) {
+                                    this.fill_previews(peek, ix);
+                                }
+                                let (text, name) = peek.previews.borrow().get(&ix).cloned().unwrap_or_default();
+                                let mark = HighlightStyle { background_color: Some(rgba((t.warning << 8) | 0x55).into()), ..Default::default() };
+                                let marks = (!name.is_empty()).then_some((name, mark));
+                                row(r)
+                                    .pl(rems(2.0))
+                                    .cursor_pointer()
+                                    .when(ix == peek.selected, |d| d.bg(rgb(t.selection)))
+                                    .when(ix != peek.selected, |d| d.hover(|s| s.bg(rgb(t.tab_active))))
+                                    .on_click(cx.listener(move |this, ev: &ClickEvent, _, cx| {
+                                        this.peek_select(ix);
+                                        if ev.click_count() > 1 {
+                                            this.peek_open(cx);
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .child(crate::icons::label_with(text.clone().into(), StyledText::new(text).with_highlights(marks)).flex_1())
+                                    .child(div().flex_none().text_xs().text_color(rgb(t.dim)).child((peek.locations[ix].range.start.line + 1).to_string()))
+                            }
+                        })
+                        .collect()
+                }),
+            )
+            .track_scroll(peek.list_scroll.clone())
+            .size_full();
+            let list_width = (width * 0.3).max(240.0).min(width * 0.5);
+            div()
+                .relative()
+                .flex_none()
+                .w(px(list_width))
+                .h_full()
+                .border_l_1()
+                .border_color(rgb(t.border))
+                .text_sm()
+                .child(list)
+                .child(self.list_scrollbar(("peek-places", 0), &peek.list_scroll, 2.0))
         });
         let card = div()
             .w(px(width))
@@ -248,6 +448,11 @@ impl Workspace {
 
 impl Peek {
     fn reveal(&self) {
+        if let Some(row) = self.rows.iter().position(|r| *r == Row::Place(self.selected)) {
+            // The name of the file stays in sight with its first place.
+            let row = if matches!(row.checked_sub(1).map(|r| self.rows[r]), Some(Row::File { .. })) { row - 1 } else { row };
+            self.list_scroll.scroll_to_item(row, ScrollStrategy::Center);
+        }
         if let Some(location) = self.locations.get(self.selected) {
             self.scroll.scroll_to_item_strict(location.range.start.line.saturating_sub(ABOVE), ScrollStrategy::Top);
         }
@@ -257,6 +462,48 @@ impl Peek {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn place(path: &str, line: usize, from: usize, to: usize) -> Location {
+        let at = |character| Position { line, character };
+        Location { path: PathBuf::from(path), range: forge_lsp::Range { start: at(from), end: at(to) } }
+    }
+
+    #[test]
+    fn a_definition_leads_to_where_it_is_used() {
+        let definition = place("/p/lib.ts", 0, 16, 21);
+        let at = Position { line: 0, character: 18 };
+        let go = |found: &[&Location]| usages(found.iter().map(|l| (*l).clone()).collect(), Path::new("/p/lib.ts"), at);
+        let (call, other) = (place("/p/main.ts", 4, 2, 7), place("/p/a.ts", 9, 0, 5));
+
+        assert_eq!(go(&[]), Usages::None);
+        assert_eq!(go(&[&definition]), Usages::None);
+        // One usage is gone to, whether or not the server lists the definition too, and however often.
+        assert_eq!(go(&[&definition, &call]), Usages::One(call.clone()));
+        assert_eq!(go(&[&call, &call]), Usages::One(call.clone()));
+        // Several are listed by file, with the definition chosen first.
+        assert_eq!(go(&[&call, &definition, &other]), Usages::Several(vec![other.clone(), definition.clone(), call.clone()], 1));
+        assert_eq!(go(&[&call, &other]), Usages::Several(vec![other, call], 0));
+        // The caret right after the name is still on it; a usage on the same line is not the definition.
+        let same_line = place("/p/lib.ts", 0, 30, 35);
+        assert_eq!(usages(vec![definition, same_line.clone()], Path::new("/p/lib.ts"), Position { line: 0, character: 21 }), Usages::One(same_line));
+    }
+
+    #[test]
+    fn places_are_listed_under_their_files() {
+        let all = [place("/a", 1, 0, 1), place("/a", 2, 0, 1), place("/b", 1, 0, 1)];
+        assert_eq!(rows(&all), [Row::File { first: 0, count: 2 }, Row::Place(0), Row::Place(1), Row::File { first: 2, count: 1 }, Row::Place(2)]);
+    }
+
+    #[test]
+    fn the_preview_begins_close_to_the_name() {
+        let shown = |line: &str, name| { let (text, at) = preview(line, name); (text[at].to_owned(), text) };
+        assert_eq!(shown("    go(1);", Some(4..6)), ("go".into(), "go(1);".into()));
+        assert_eq!(shown("const something_long = await go(1);  ", Some(29..31)), ("go".into(), "= await go(1);".into()));
+        assert_eq!(shown("\u{e9}\u{e9} = go()", Some(5..7)), ("go".into(), "\u{e9}\u{e9} = go()".into()));
+        assert_eq!(shown("  whole line", None), (String::new(), "whole line".into()));
+        assert_eq!(shown("", Some(3..5)), (String::new(), String::new()));
+        assert_eq!(preview(&"x".repeat(5000), None).0.len(), MAX_PREVIEW);
+    }
 
     #[test]
     fn the_name_is_marked_by_letters_not_by_the_units_the_server_counts_in() {

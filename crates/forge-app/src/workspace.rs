@@ -987,6 +987,8 @@ pub(crate) struct Workspace {
     pub hierarchy_ids: u64,
     /// A definition shown under the line of the caret.
     pub peek: Option<crate::peek::Peek>,
+    /// Where the caret was (file, offset, revision) when the usages of the name there were asked for.
+    pub usages_from: Option<(PathBuf, usize, u64)>,
     /// What the References panel lists: `REFERENCES`, `DEFINITION`, `INCOMING CALLS`...
     pub references_title: &'static str,
     /// The line of each lens of the last `textDocument/codeLens` answer (for resolving them one by one).
@@ -1311,6 +1313,7 @@ impl Workspace {
             references: Vec::new(),
             hierarchy_ids: 0,
             peek: None,
+            usages_from: None,
             references_title: "REFERENCES",
             test_explorer: Default::default(),
             pending_launch: None,
@@ -2615,7 +2618,8 @@ impl Workspace {
                 }
             }
             RequestTag::Signature(_) => self.signature = parse_signature_help(&result),
-            RequestTag::PeekDefinition => self.show_peek(parse_locations(&result)),
+            RequestTag::PeekDefinition => self.show_peek(crate::peek::PeekKind::Definitions, parse_locations(&result), 0),
+            RequestTag::Usages => self.show_usages(parse_locations(&result), cx),
             RequestTag::HierarchyPrepare(kind) => {
                 let first = forge_lsp::parse_hierarchy_items(&result).into_iter().next();
                 let (Some(item), Some((language, _, _))) = (first, self.lsp_target()) else {
@@ -2756,6 +2760,11 @@ impl Workspace {
             0 => self.set_status("No definition found"),
             1 => {
                 let location = &unique[0];
+                // As in VS Code: there is nowhere to go from the definition itself, so show where it is used.
+                if self.caret_place().is_some_and(|(path, at)| same_path(&location.path, &path) && location.range.touches(at)) {
+                    self.request_usages();
+                    return;
+                }
                 self.open_file(&location.path, Some((location.range.start.line, location.range.start.character)), cx);
             }
             _ => {

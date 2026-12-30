@@ -448,6 +448,8 @@ impl Workspace {
         if ev.modifiers.control {
             eprintln!("[click] ctrl+click at line {line} col {col}, click_count {}", ev.click_count);
             if ev.click_count == 1 {
+                // A hand that is not quite still must not select text here, or in the file this leads to.
+                self.drag = None;
                 self.run_command(Command::GoToDefinition, false, cx);
             } else {
                 self.set_status("Ctrl+click needs a single click (it counted as a repeat click)");

@@ -189,7 +189,8 @@ commands! {
     ShowOutgoingCalls, "references-view.showOutgoingCalls", "Show Outgoing Calls", [];
     ShowSupertypes, "references-view.showSupertypes", "Show Supertypes", [];
     ShowSubtypes, "references-view.showSubtypes", "Show Subtypes", [];
-    FindReferences, "editor.action.goToReferences", "Go to References", ["shift+f12"];
+    GoToReferences, "editor.action.goToReferences", "Go to References", ["shift+f12"];
+    FindAllReferences, "references-view.findReferences", "Find All References", ["shift+alt+f12"];
     QuickFix, "editor.action.quickFix", "Quick Fix...", ["ctrl+."];
     FormatDocument, "editor.action.formatDocument", "Format Document", ["shift+alt+f"];
     FormatSelection, "editor.action.formatSelection", "Format Selection", ["ctrl+k ctrl+f"];
@@ -540,6 +541,8 @@ mod tests {
         assert_eq!(run("ctrl+d"), Command::AddSelectionToNextMatch);
         assert_eq!(run("ctrl+/"), Command::ToggleLineComment);
         assert_eq!(run("f12"), Command::GoToDefinition);
+        assert_eq!(run("shift+f12"), Command::GoToReferences);
+        assert_eq!(run("shift+alt+f12"), Command::FindAllReferences);
         assert_eq!(run("f2"), Command::Rename);
         assert_eq!(run("ctrl+`"), Command::ToggleTerminal);
     }

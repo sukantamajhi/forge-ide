@@ -153,7 +153,8 @@ impl Workspace {
         };
         let entries = vec![
             self.command_item("Go to Definition", Command::GoToDefinition, has_server),
-            self.command_item("Go to References", Command::FindReferences, has_server),
+            self.command_item("Go to References", Command::GoToReferences, has_server),
+            self.command_item("Find All References", Command::FindAllReferences, has_server),
             self.command_item("Rename Symbol", Command::Rename, has_server && writable),
             self.command_item("Quick Fix...", Command::QuickFix, has_server && writable),
             MenuEntry::Separator,

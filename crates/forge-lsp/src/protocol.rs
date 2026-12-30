@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use url::Url;
 
 /// A position in LSP terms: zero-based line, UTF-16 code unit column.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Position {
     pub line: usize,
     pub character: usize,
@@ -22,6 +22,11 @@ pub struct Range {
 }
 
 impl Range {
+    /// Whether `at` is in it or at one of its ends.
+    pub fn touches(&self, at: Position) -> bool {
+        self.start <= at && at <= self.end
+    }
+
     /// Where the text of this range is once `replaced` has become `inserted`. A line added right before it moves it along.
     pub fn after_edit(self, replaced: Range, inserted: &str) -> Range {
         let key = |p: Position| (p.line, p.character);

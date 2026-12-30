@@ -54,7 +54,7 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
   (Ctrl+Shift+P), Go to Line (Ctrl+G), Go to Symbol (Ctrl+Shift+O), bracket matching and jump, folding,
   breadcrumbs, next/previous problem (F8), tabs, split editor (Ctrl+\\).
 - **Language features** (through a language server): diagnostics, completion, hover, signature help,
-  go to definition (F12 / Ctrl+click; several results open a picker), references (Shift+F12), rename (F2), quick fix (Ctrl+.), format
+  go to definition (F12 / Ctrl+click; several results open a picker; on the definition itself it shows where it is used), references (Shift+F12 in a peek window, Shift+Alt+F12 in the References panel), rename (F2), quick fix (Ctrl+.), format
   document (Shift+Alt+F), outline, Problems panel. The hover card shows the problems of the line first, then what the server
   says, with its code coloured; a long one scrolls when you move the pointer onto it.
 - **Source control** (Ctrl+Shift+G; uses your `git`): changed-files view with staged / unstaged groups,
@@ -227,6 +227,10 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
 - **New file and Save As:** Ctrl+N opens an empty `Untitled-1` tab straight away (File > New Text File), with no name or path asked; Ctrl+S on it (or Save As, Ctrl+Shift+S on any file) opens the system's save dialog in the project folder, and the tab becomes that file with its language, highlighting and language server. `New File...` (File menu, Explorer buttons, right-click menus) still asks for a name and creates the file in the chosen folder.
 - **Peek Definition (Alt+F12):** shows the definition with the code around it in a window under the line of the caret, without leaving
   the file. Enter goes there, Escape closes it, and Up / Down choose when there are several.
+- **Where a name is used (Shift+F12 anywhere, or Ctrl+click / F12 on its definition):** as in VS Code, one other place is gone to directly, and
+  several open in the peek window: the code on the left, and on the right every usage with its line, grouped by file. Click or Up / Down
+  show one, double-click or Enter goes there, Escape closes the window. If there is none, the status bar says so.
+  **Find All References** (Shift+Alt+F12) lists them in the References panel instead, where they stay while you work.
 - **Call and type hierarchy** (Shift+Alt+H for incoming calls; outgoing calls, supertypes and subtypes in the Command Palette): a tree in
   the References panel that begins with the symbol under the caret. The arrow beside a row asks for what calls it (or what it calls) in turn.
 - **Questions:** what deletes, discards, moves or replaces asks first in a dialog with buttons. Tab and the arrows go through them, Enter

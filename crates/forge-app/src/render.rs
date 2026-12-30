@@ -2831,7 +2831,7 @@ impl Workspace {
 
     fn render_references(&self, cx: &mut Context<Self>) -> impl IntoElement {
         if self.references.is_empty() {
-            return self.empty_panel(crate::codicons::REFERENCES, "No references to show", "Put the caret on a name in the code, then look for every place it is used.", Some(("Go to References", Command::FindReferences)), cx);
+            return self.empty_panel(crate::codicons::REFERENCES, "No references to show", "Put the caret on a name in the code, then look for every place it is used.", Some(("Find All References", Command::FindAllReferences)), cx);
         }
         let list = uniform_list(
             "references",

@@ -61,7 +61,10 @@ pub enum RequestTag {
     Definition,
     Hover(u64),
     Signature(u64),
+    /// `textDocument/references` listed in the References panel.
     References,
+    /// `textDocument/references` for Go to References, or for Go to Definition used on the definition itself.
+    Usages,
     Rename,
     CodeActions,
     /// Format the document; save afterwards when set (format on save).
@@ -385,8 +388,8 @@ impl LspManager {
                 if matches!(tag, RequestTag::InlayHints | RequestTag::SemanticTokens) {
                     events.push(Event::RefreshExtras);
                 }
-                if matches!(tag, RequestTag::Definition | RequestTag::PeekDefinition | RequestTag::HierarchyResult(..) | RequestTag::Outline(_)) {
-                    // Null parses to nothing, so the status bar says "No definition found"; the outline asks again.
+                if matches!(tag, RequestTag::Definition | RequestTag::PeekDefinition | RequestTag::Usages | RequestTag::HierarchyResult(..) | RequestTag::Outline(_)) {
+                    // Null parses to nothing, so the status bar says nothing was found; the outline asks again.
                     events.push(Event::Response { tag: *tag, result: Value::Null });
                 }
                 false

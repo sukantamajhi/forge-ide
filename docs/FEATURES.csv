@@ -26,7 +26,7 @@ F-024,Navigation,Zen mode,Done,,App,Hides side bar and panel only,,2026-10-30
 F-025,Navigation,Compare two files,Done,,App,Uses git diff --no-index; git must be installed,,2026-10-30
 F-026,Navigation,Outline (symbol picker),Done,Medium,Yes,Outline is now a sidebar section (F-145); Go to Symbol is the picker,,2026-10-31
 F-027,Navigation,Workspace symbol search (Ctrl+T),Partial,Medium,Tests,Built; see F-202,,2026-12-31
-F-028,Navigation,Peek Definition / References,Partial,Medium,App,Peek Definition (Alt+F12) opens a window under the line of the caret; tried with rust-analyzer. References still list in the References panel,,2026-12-31
+F-028,Navigation,Peek Definition / References,Done,Medium,App,"Peek Definition (Alt+F12) opens a window under the line of the caret; tried with rust-analyzer. Go to References (Shift+F12), and Ctrl+click or F12 on a definition, go to the only other place or list them all in that window, by file; tried with the TypeScript server, pyright and rust-analyzer. Find All References (Shift+Alt+F12) lists them in the References panel",,2026-12-31
 F-029,Navigation,Call Hierarchy and Type Hierarchy,Done,,App,A tree in the References panel whose rows open on demand; incoming calls tried with rust-analyzer. The type hierarchy was not tried with a server,,2026-12-31
 F-030,Navigation,Search Editor,Not started,Low,,,,2026-10-30
 F-031,Workbench,Menu bar (File Edit Selection View Go Run Terminal Help),Done,,App,Mouse only,,2026-10-30

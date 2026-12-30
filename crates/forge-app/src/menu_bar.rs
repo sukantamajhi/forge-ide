@@ -214,7 +214,7 @@ impl Workspace {
                 c("Show Supertypes", ShowSupertypes),
                 c("Show Subtypes", ShowSubtypes),
                 c("Go to Definition", GoToDefinition),
-                c("Go to References", FindReferences),
+                c("Go to References", GoToReferences),
                 c("Go to Line/Column...", GoToLine),
                 c("Go to Bracket", GoToBracket),
                 sep(),
