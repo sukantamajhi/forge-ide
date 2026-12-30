@@ -25,9 +25,9 @@ F-023,Navigation,Open Recent (Ctrl+R),Done,,App,,,2026-10-30
 F-024,Navigation,Zen mode,Done,,App,Hides side bar and panel only,,2026-10-30
 F-025,Navigation,Compare two files,Done,,App,Uses git diff --no-index; git must be installed,,2026-10-30
 F-026,Navigation,Outline (symbol picker),Done,Medium,Yes,Outline is now a sidebar section (F-145); Go to Symbol is the picker,,2026-10-31
-F-027,Navigation,Workspace symbol search (Ctrl+T),Not started,Medium,,Needs workspace/symbol request and an overlay,,2026-10-30
-F-028,Navigation,Peek Definition / References,Partial,Medium,Tests,Peek Definition (Alt+F12) lists the result in the References panel without moving the caret; it is a panel not an inline widget; not driven against a server,,2026-12-30
-F-029,Navigation,Call Hierarchy and Type Hierarchy,Partial,Low,Tests,Incoming/Outgoing calls and Supertypes/Subtypes in the References panel; parser unit-tested; not driven against a server; no expandable tree,,2026-12-30
+F-027,Navigation,Workspace symbol search (Ctrl+T),Partial,Medium,Tests,Built; see F-202,,2026-12-31
+F-028,Navigation,Peek Definition / References,Partial,Medium,App,Peek Definition (Alt+F12) opens a window under the line of the caret; tried with rust-analyzer. References still list in the References panel,,2026-12-31
+F-029,Navigation,Call Hierarchy and Type Hierarchy,Done,,App,A tree in the References panel whose rows open on demand; incoming calls tried with rust-analyzer. The type hierarchy was not tried with a server,,2026-12-31
 F-030,Navigation,Search Editor,Not started,Low,,,,2026-10-30
 F-031,Workbench,Menu bar (File Edit Selection View Go Run Terminal Help),Done,,App,Mouse only,,2026-10-30
 F-032,Workbench,Menu bar access keys (Alt+F etc.),Not started,Low,,,,2026-10-30
@@ -67,22 +67,22 @@ F-065,Source control,AI commit messages (OpenAI / Gemini),Partial,Medium,Tests,G
 F-066,Source control,Side-by-side diffs,Done,,App,,,2026-10-30
 F-067,Source control,Hunk and line staging (including new files),Done,,App,,,2026-10-30
 F-068,Source control,Discard hunk / selected lines,Done,,App,,,2026-10-30
-F-069,Source control,Merge-conflict resolution with base column,Done,,App,Base side cannot be accepted or edited,,2026-10-30
+F-069,Source control,Merge-conflict resolution with base column,Done,,App,Also Accept Base and Edit Result (a box for the lines the file should have),,2026-12-31
 F-070,Source control,"Rebase, merge, continue / skip / abort",Done,,App,,,2026-10-30
-F-071,Source control,Interactive rebase,Partial,Low,App,No edit or break steps; no --rebase-merges,,2026-10-30
+F-071,Source control,Interactive rebase,Partial,Low,App,pick reword edit squash fixup drop and breaks; messages survive a stop for conflicts; no --rebase-merges,,2026-12-31
 F-072,Source control,Cherry-pick and revert,Done,,App,,,2026-10-30
 F-073,Source control,Login and GPG-passphrase prompts,Done,,App,Hardware-token PIN prompts not covered,,2026-10-30
 F-074,Source control,Cancel a running git operation,Done,,App,,,2026-10-30
 F-075,Source control,Commit graph and file timeline,Done,,App,Latest 400 commits and 12 lanes,,2026-10-30
 F-076,Source control,Submodules and worktrees,Partial,Low,App,No worktree for a new or remote branch; no per-submodule Source Control view,,2026-10-30
-F-077,Source control,Actions on a commit in the graph (checkout / cherry-pick / branch),Not started,Medium,,,,2026-10-30
+F-077,Source control,Actions on a commit in the graph (checkout / cherry-pick / branch),Done,,Code,Right-click menu of a commit in the graph,,2026-12-31
 F-078,Source control,Stash management beyond push and pop,Not started,Low,,,,2026-10-30
 F-079,Source control,File History and Copy Remote File URL from the Explorer,Done,,App,GitHub / GitLab / Bitbucket style remotes,,2026-10-30
 F-080,Debugging,Python debugging (debugpy),Done,,App,,,2026-10-30
 F-081,Debugging,JavaScript / Node debugging,Done,,App,,,2026-10-30
 F-082,Debugging,Rust debugging (CodeLLDB),Done,,App,,,2026-10-30
-F-083,Debugging,Conditional breakpoints,Not started,Medium,,,,2026-10-30
-F-084,Debugging,Watch expressions,Not started,Medium,,,,2026-10-30
+F-083,Debugging,Conditional breakpoints,Partial,Medium,Tests,Built; see F-200,,2026-12-31
+F-084,Debugging,Watch expressions,Partial,Medium,Tests,Built; see F-201,,2026-12-31
 F-085,Debugging,More languages,Not started,Low,,,,2026-10-30
 F-086,Extensions,"Install from Open VSX (themes, languages, grammars, snippets)",Done,,App,,,2026-10-30
 F-087,Extensions,Partial vscode API for running extension code,Partial,Medium,Tests,Dracula (themes) and Prettier 12.4.0 (ES module; activates; formatting,,2026-12-30
@@ -93,7 +93,7 @@ F-091,Text and files,Files that are not UTF-8,Not started,Low,,Such files open a
 F-092,Text and files,Files over 64 MiB,Not started,Low,,,,2026-10-30
 F-093,Highlighting,29 languages,Done,,App,Skipped above 4 MiB,,2026-10-30
 F-094,Highlighting,Embedded code (script / style in HTML; fenced Markdown),Partial,Low,App,Not above 512 KiB; not in template strings or style attributes,,2026-10-30
-F-095,Packaging,Windows installer,Partial,High,App,"dist\Bracer-Setup-0.1.0.exe is old (built before 0.2.0, the Claude chat and the Linux work); rebuild it on Windows with make installer, or in a Windows container (see the docker compose row)",,2026-11-02
+F-095,Packaging,Windows installer,Done,,App,Bracer-Setup-0.3.0.exe is on the GitHub release; it is not signed,,2026-12-31
 F-096,Packaging,Commit the work to git,Done,,,Committed and pushed to the fix/xattr-libc-enoattr branch; no pull request yet,,2026-11-02
 F-097,Workbench,Drag and drop files and folders in the Explorer (move; Ctrl copies; asks first),Done,,App,"Setting explorer.confirmDragAndDrop; drop on a folder, a file (next to it) or the empty area (project folder)",,2026-10-30
 F-098,Workbench,Drop files from Windows Explorer into the Explorer (copy),Done,Medium,Yes,Dropping files from Windows Explorer into the Explorer copies them,,2026-10-31
@@ -144,7 +144,7 @@ F-142,Workbench,"Preview tabs from Quick Open, search results and Go to Definiti
 F-143,Editing,Untitled tabs (Ctrl+N) and Save As,Done,High,Yes,"System save dialog; tab becomes the file. Checked in the running app. Not built: choosing a language for an untitled tab, restoring untitled tabs after a restart, prompt to save on window close",,2026-10-31
 F-144,Workbench,"Responsive custom title bar: menus (fold into ... and a hamburger), back/forward, search box, layout toggles, settings, window buttons",Done,Medium,Yes,"Checked in the running app at five widths; layout rules unit-tested. Not built: account and Copilot icons, secondary side bar and Customize Layout, submenus inside the ... menu. macOS and Linux not checked",,2026-10-31
 F-145,Navigation,Outline view in the Explorer (symbol tree that follows the caret),Done,High,Yes,"LSP symbols, else a text scan (Markdown, Rust, Python, JS/TS, Go...). Checked in the running app; scan unit-tested",,2026-10-31
-F-146,Navigation,"Outline: sort and filter options, breadcrumbs from the outline, resizing the section",Not started,Low,,The section has a fixed height and shows symbols in file order,,2026-10-31
+F-146,Navigation,"Outline: sort and filter options, breadcrumbs from the outline, resizing the section",Partial,Low,App,The breadcrumbs show the symbols the caret is in; no sort or filter options and a fixed height,,2026-12-31
 F-147,Workbench,Window always opens maximized,Done,Medium,Yes,"Checked in the running app. True full screen (F11, no taskbar) is not built",,2026-10-31
 F-148,Editing,"Language mode picker (status bar) with Auto Detect, and content-based detection",Done,High,Yes,"Name, then shebang/markup/shape of the code; embedded languages follow. Checked in the running app; detection unit-tested",,2026-10-31
 F-149,Editing,"Language mode: associate a file extension with a language, languages from extensions in the picker, remember the choice per file",Not started,Low,,A manual choice lasts only while the file is open,,2026-10-31
@@ -153,7 +153,7 @@ F-151,Workbench,Hot exit: quit without a discard prompt; unsaved edits come back
 F-152,Workbench,Restore untitled and unsaved tabs of the second editor group in their own group,Not started,Low,,Restored tabs all open in the first group; the second group's saved tabs are still not restored (F-046),,2026-10-31
 F-153,Source control,"Pick several changes (Ctrl/Shift+click) and stage, unstage or discard them together",Done,High,Yes,"Also right-click menu on a change, Discard All Changes. Checked in the running app on a real repository",,2026-10-31
 F-154,Source control,Changes open in replaceable tabs; Open File button on each change,Done,Medium,Yes,"Single click: diff in an italic tab, double-click keeps it. Checked in the running app",,2026-10-31
-F-155,Source control,"Keyboard control of the changes list (arrows, Delete to discard, Space to stage)",Not started,Low,,The list is mouse-only for now,,2026-10-31
+F-155,Source control,"Keyboard control of the changes list (arrows, Delete to discard, Space to stage)",Partial,Low,App,Tab and the arrows go through the files and their buttons; Enter and Space press; no Delete or Space shortcuts,,2026-12-31
 F-160,Workbench,"Consistent text box design (size, corners, placeholder, caret, focus border, toggles inside the box)",Done,Medium,Yes,"Find, Search, pickers, commit message checked in the running app; Extensions, settings and rebase boxes use the same code and were not looked at one by one. No clear (x) button or search icon yet",,2026-10-31
 F-161,Claude,"Claude chat in a resizable panel on the right of the editor (Ctrl+Alt+C, title bar button)",Done,,App,"Runs the claude program headless in the project folder with the user's own sign-in (stream-json). 400 px wide by default against the Explorer's 300; drag its left edge, the width is kept in ui-state.json. Checked in the running app on Linux; not run on Windows.",,2026-11-02
 F-162,Claude,"Streaming answers drawn as Markdown, with a copy button",Done,,App,"Code blocks, lists and links. The copy button copies the whole answer.",,2026-11-02
@@ -188,10 +188,10 @@ F-190,Extensions,Extension manifest paths: drive letters and backslashes refused
 F-191,Packaging,Linux install script: curl -fsSL <site>/install.sh | sh (site/install.sh),Done,,Tests,"Detects the distribution (Debian, Fedora, Arch, openSUSE, Void), downloads the release from GitHub, checks the .sha256, installs for the user, and names missing system libraries with the install command (--install-deps runs it). Run in a sandbox home against a local archive; the GitHub download and the checksum check were not run.",,2026-11-02
 F-192,Packaging,"installer/linux/install.sh adds ~/.local/bin to the PATH (bash, zsh, profile, fish) and removes it on --uninstall",Done,,Tests,Run in a sandbox home.,,2026-11-02
 F-193,Packaging,"Linux packages: bracer-<version>-linux-x86_64.tar.gz and bracer_<version>_amd64.deb, with .sha256 (make package-linux, make package-deb)",Done,,Tests,The .deb installed and removed with dpkg. Its libc6 dependency is read from the binary: a build on Ubuntu 24.04 needs glibc 2.39.,,2026-11-02
-F-194,Packaging,docker compose: build the Linux packages in Ubuntu 22.04 (glibc 2.35) and run the site,Partial,Medium,Not verified,Written and the compose file validates; never built (no Docker daemon in the build environment).,,2026-11-02
+F-194,Packaging,docker compose: build the Linux packages in Ubuntu 22.04 (glibc 2.35) and run the site,Partial,Medium,App,The Linux packages of 0.3.0 were built this way; running the site was not tried,,2026-12-31
 F-195,Packaging,Windows installer built in a Windows container (docker compose --profile windows),Partial,Medium,Not verified,Needs Docker in Windows containers mode; under Linux containers it fails with runc ... powershell not found. Not run; the Visual Studio Build Tools step is the likeliest to need changes.,,2026-11-02
 F-196,Packaging,Landing page: the Linux install command in its own row under the three columns,Done,,App,Looked at at 1440 px and 420 px wide.,,2026-11-02
-F-197,Packaging,"Build and publish the 0.2.0 release files (Windows installer, Linux .tar.gz and .deb, checksums)",Not started,High,,install.sh downloads from the GitHub release and the site's Windows link still points at v0.1.0.,,2026-11-02
+F-197,Packaging,"Build and publish the 0.2.0 release files (Windows installer, Linux .tar.gz and .deb, checksums)",Done,,App,0.2.0 was skipped for 0.3.0; published with installer .tar.gz .deb and checksums,,2026-12-31
 F-198,Claude,Scroll the chat while drag-selecting past its edge,Done,Low,App,While a drag is held above or below the chat it scrolls that way and the selection follows (checked in a small window: dragging up past the top extended the copied text into the previous paragraph).,,2026-11-02
 F-199,Claude,"Check the chat selection, @ suggestions, attachments and permission cards by hand in the app",Done,Medium,App,"Seen working in the app: mouse selection and Ctrl+C, @ suggestions, permission card (1 allows and the file is written, Esc denies), tool output box. Not checked: the attach dialog, drag-and-drop of files and pasting a clipboard image (a native dialog and OS drags cannot be driven from here).",,2026-11-02
 F-200,Debugging,Conditional breakpoints and logpoints,Partial,Medium,Tests,Debug: Edit Breakpoint Condition or Logpoint... sends DAP condition/logMessage; request shape unit-tested; not run against a live adapter,,2026-12-30
@@ -204,3 +204,12 @@ F-206,Editing,Cursor style (editor.cursorStyle),Partial,Low,Tests,line / block /
 F-207,Editing,Format on type (editor.formatOnType),Partial,Low,Tests,Sends textDocument/onTypeFormatting after typed trigger characters; edits dropped if the file changed meanwhile; Enter (newline trigger) is not wired; not tried against a server,,2026-12-30
 F-208,Debugging,launch.json configurations,Partial,High,Tests,Debug: Select and Start Debugging... lists .vscode/launch.json; F5 then re-runs it; launch for python / node / lldb with program args cwd env stopOnEntry and variables; no attach; preLaunchTask is NOT run (a note is logged); compound configs and inputs unsupported; not driven against live adapters,,2026-12-30
 F-209,Workbench,Test explorer (Rust cargo test / Python pytest),Partial,High,Tests,Tests panel: discover by text scan (matches cargo test --list in 5 of 6 crates here; the 6th counts #[test] lines inside string literals) / run all / selected / file / at cursor; results parsed from real cargo and pytest output; no JS runners; no debug-test or coverage; no live per-test progress (results arrive when a run ends); panel UI not seen in a window,,2026-12-30
+F-210,Workbench,Update check and in-app update,Done,,App,Windows installs it after checking the checksum; Linux only says there is one,,2026-12-31
+F-211,Workbench,Breadcrumbs with pickers,Done,,App,Folders; the file and the symbols the caret is in,,2026-12-31
+F-212,Workbench,Notifications,Done,,App,,,2026-12-31
+F-213,Workbench,Reaching the buttons with the keyboard (F6 / Tab),Done,,App,Parts of the window; lists; the pages for conflicts and rebasing,,2026-12-31
+F-214,Workbench,Search in Settings,Done,,App,,,2026-12-31
+F-215,Workbench,Questions as dialogs with buttons,Done,,App,Delete; discard; move; replace; close; update,,2026-12-31
+F-216,Source control,Syntax colours in diffs and commits,Done,,App,Up to 512 KiB,,2026-12-31
+F-217,Source control,Choices of an interactive rebase kept while a file is opened,Done,,App,The status bar leads back to them,,2026-12-31
+F-218,Language servers,Problems move with the text they are about,Done,,Tests,Until the server reports them anew,,2026-12-31

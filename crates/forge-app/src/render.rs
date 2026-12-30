@@ -1729,9 +1729,14 @@ impl Workspace {
         let line_h = self.line_height();
         let char_w = f32::from(self.char_width).max(1.0);
         let text_left = SCM_PAD + 1.0 + INPUT_PAD;
-        let column_at = move |x: Pixels| (((f32::from(x) - text_left) / char_w).round().max(0.0)) as usize;
+        let page = (which == AreaId::Conflict).then(|| self.conflict_bounds.clone());
+        let column_at = move |x: Pixels| {
+            let left = page.as_ref().map_or(text_left, |b| f32::from(b.get().left()) + INPUT_PAD);
+            (((f32::from(x) - left) / char_w).round().max(0.0)) as usize
+        };
 
         let row_elements = rows.iter().enumerate().map(|(ri, r)| {
+            let [at_down, at_right, at_move] = [column_at.clone(), column_at.clone(), column_at.clone()];
             let blink = self.overlay.is_none() && self.caret_on();
             let caret = |on: bool| div().w(px(1.0)).h(px(line_h - 4.0)).flex_none().bg(if on && blink { rgb(t.caret).into() } else { gpui::transparent_black() });
             let mut row = div()
@@ -1746,7 +1751,7 @@ impl Workspace {
                 .on_mouse_down(MouseButton::Left, cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
                     cx.stop_propagation();
                     this.focus = focus;
-                    let offset = this.area_mut(which).offset_at(ri, column_at(ev.position.x));
+                    let offset = this.area_mut(which).offset_at(ri, at_down(ev.position.x));
                     match ev.click_count {
                         1 => this.area_mut(which).set_cursor(offset, ev.modifiers.shift),
                         2 => this.area_mut(which).select_word_at(offset),
@@ -1758,7 +1763,7 @@ impl Workspace {
                 .on_mouse_down(MouseButton::Right, cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
                     cx.stop_propagation();
                     this.focus = focus;
-                    let offset = this.area_mut(which).offset_at(ri, column_at(ev.position.x));
+                    let offset = this.area_mut(which).offset_at(ri, at_right(ev.position.x));
                     if !this.area_mut(which).selection().is_some_and(|(a, b)| a <= offset && offset <= b) {
                         this.area_mut(which).set_cursor(offset, false);
                     }
@@ -1774,7 +1779,7 @@ impl Workspace {
                         this.scm_dragging = false;
                         return;
                     }
-                    let offset = this.area_mut(which).offset_at(ri, column_at(ev.position.x));
+                    let offset = this.area_mut(which).offset_at(ri, at_move(ev.position.x));
                     this.area_mut(which).set_cursor(offset, true);
                     cx.notify();
                 }));
@@ -2453,7 +2458,10 @@ impl Workspace {
         let hint = if conflicts > 0 {
             format!("{conflicts} file{} with conflicts: click one to resolve it.", if conflicts == 1 { "" } else { "s" })
         } else {
-            "No conflicts left. Continue when you are ready.".to_owned()
+            match git.status.state {
+                RepoState::Rebase { .. } => "Nothing is in conflict. Staged changes go into the commit it stopped at when you continue.".to_owned(),
+                _ => "No conflicts left. Continue when you are ready.".to_owned(),
+            }
         };
         Some(
             div()
@@ -2545,7 +2553,7 @@ impl Workspace {
                     .bg(rgb(t.sidebar))
                     .child(tab(format!("PROBLEMS {problem_count}"), PanelView::Problems, cx))
                     .child(tab("TERMINAL".to_owned(), PanelView::Terminal, cx))
-                    .child(tab(format!("{} {}", self.references_title, self.references.len()), PanelView::References, cx))
+                    .child(tab(format!("{} {}", self.references_title, self.reference_count()), PanelView::References, cx))
                     .child(tab("DEBUG".to_owned(), PanelView::Debug, cx))
                     .child(tab("GRAPH".to_owned(), PanelView::Graph, cx))
                     .child(tab("TESTS".to_owned(), PanelView::Tests, cx))
@@ -2838,6 +2846,25 @@ impl Workspace {
                                 this.reference_selected = ix;
                                 this.open_file(&loc.path, Some((loc.range.start.line, loc.range.start.character)), cx);
                             }))
+                            .children(entry.node.as_ref().map(|node| {
+                                use crate::hierarchy::Branch;
+                                let (icon, color, _) = crate::outline_view::kind_icon(node.symbol, &t);
+                                let chevron = div().id(("reference-open", ix)).flex_none().w(rems(1.25)).h(rems(1.25)).flex().items_center().justify_center().rounded_sm();
+                                let chevron = match node.branch {
+                                    Branch::Empty => chevron,
+                                    Branch::Loading => chevron.text_color(rgb(t.dim)).child("\u{2026}"),
+                                    Branch::Closed | Branch::Open => chevron
+                                        .hover(|s| s.bg(rgb(t.border)))
+                                        .control(&this.stop())
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            cx.stop_propagation();
+                                            this.toggle_branch(ix);
+                                            cx.notify();
+                                        }))
+                                        .child(crate::icons::glyph(if node.branch == Branch::Open { crate::codicons::CHEVRON_DOWN } else { crate::codicons::CHEVRON_RIGHT }, 1.0, t.dim)),
+                                };
+                                div().flex_none().ml(rems(node.depth as f32)).flex().flex_row().items_center().gap_1().child(chevron).child(crate::icons::glyph(icon, 1.0, color))
+                            }))
                             .child(crate::icons::label(entry.preview.clone()))
                             .child(div().flex_none().text_color(rgb(t.dim)).text_xs().child(format!("{rel}:{}", entry.location.range.start.line + 1)))
                     })
@@ -2852,7 +2879,7 @@ impl Workspace {
     // ---- popups ----
 
     /// Window position of the bottom-left of `(line, col)` in the focused editor, if visible.
-    fn caret_position(&self, line: usize, col: usize) -> Option<(Pixels, Pixels)> {
+    pub(crate) fn caret_position(&self, line: usize, col: usize) -> Option<(Pixels, Pixels)> {
         let view = self.active_view()?;
         let doc = &self.docs[view.doc];
         let (bounds, offset) = {
@@ -3027,10 +3054,13 @@ impl Workspace {
             let name = self.docs.iter().find(|d| crate::workspace::same_path(&d.path, path)).map(|d| d.name()).unwrap_or_default();
             return Some(self.render_dialog(overlay, format!("Save the changes to {name}?"), "They will be lost if you close the file without saving.".to_owned(), cx));
         }
+        if let Some(q) = self.question(&overlay.kind) {
+            return Some(self.render_dialog(overlay, q.title, q.text, cx));
+        }
         if let Some((title, text)) = Self::update_text(&overlay.kind) {
             return Some(self.render_dialog(overlay, title, text, cx));
         }
-        let show_input = !overlay.kind.is_question();
+        let show_input = !overlay.kind.is_dialog();
         let input_el = show_input.then(|| {
             if overlay.kind == OverlayKind::AiKey || matches!(&overlay.kind, OverlayKind::GitCredential(p) if forge_core::askpass::is_secret(p)) {
                 // The key is never drawn: one dot per character.
@@ -3317,6 +3347,23 @@ impl Workspace {
                             .child(crate::icons::glyph(crate::codicons::GIT_BRANCH, 0.875, t.text))
                             .child(format!("{branch}{dirty}{sync}{busy}"))
                     }))
+                    .children(self.rebase_page.as_ref().filter(|p| p.hidden).map(|_| {
+                        div()
+                            .id("status-rebase")
+                            .flex_none()
+                            .cursor_pointer()
+                            .px_1()
+                            .rounded_sm()
+                            .text_color(rgb(t.info))
+                            .hover(|s| s.bg(rgb(t.tab_active)))
+                            .tooltip(self.tooltip("Go back to the interactive rebase you were preparing", None))
+                            .control(&self.stop())
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.show_rebase_page();
+                                cx.notify();
+                            }))
+                            .child("Rebase not started")
+                    }))
                     .children(self.git.as_ref().filter(|g| g.job.is_some()).map(|_| {
                         div()
                             .id("status-git-cancel")
@@ -3423,6 +3470,8 @@ impl Render for Workspace {
         self.scm_message.set_wrap(cols);
         let claude_cols = self.claude_wrap_cols();
         self.claude.input.set_wrap(claude_cols);
+        let conflict_cols = self.conflict_wrap_cols();
+        self.conflict_text.set_wrap(conflict_cols);
         // One rem is 16px at the default zoom. Zooming changes the font size, and every size written in
         // rems (buttons, icons, rows) follows it.
         window.set_rem_size(px(16.0 * self.settings.font_size / 14.0));
@@ -3481,6 +3530,7 @@ impl Render for Workspace {
             .child(main)
             .child(self.render_status(cx))
             .children(self.render_completion(cx))
+            .children(self.render_peek(cx))
             .children(self.render_hover(cx))
             .children(signature.as_ref().and_then(|s| self.render_signature(s)))
             .children(self.render_settings(cx))

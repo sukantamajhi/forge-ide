@@ -1,22 +1,30 @@
 //! Resolving merge conflicts: a page listing each conflict with the current and incoming sides
-//! next to each other, and buttons to keep one side or both. A resolved file is staged from here.
+//! next to each other, and buttons to keep one side, both, what was there before, or lines written in their place. A
+//! resolved file is staged from here.
 
 use forge_core::conflict::{self, Choice, Conflict};
 use forge_core::git;
 use forge_syntax::Language;
-use gpui::{div, prelude::*, rems, rgb, rgba, AnyElement, Context, FontWeight, HighlightStyle, SharedString, StyledText};
+use forge_core::input::Outcome;
+use gpui::{div, prelude::*, px, rems, rgb, rgba, AnyElement, ClipboardItem, Context, FontWeight, HighlightStyle, Keystroke, SharedString, StyledText};
 use std::ops::Range;
 
 use crate::code_colors;
 use crate::controls::Part;
-use crate::workspace::Workspace;
+use crate::workspace::{AreaId, Focus, Workspace};
 
 pub(crate) struct ConflictPage {
     pub rel: String,
     pub text: String,
     /// The common ancestor of each conflict as git's own merge sees them, once read (or why it cannot be).
     pub bases: Option<Result<Vec<Option<Vec<String>>>, String>>,
+    /// The conflict whose result is being written in `Workspace::conflict_text`.
+    pub editing: Option<usize>,
 }
+
+/// The widest the page gets, and the space beside the lines of a result, in rems.
+const PAGE_WIDTH: f32 = 70.0;
+const BESIDE_RESULT: f32 = 7.0;
 
 /// Lines of a side shown before it is cut off, so one huge conflict does not fill the page.
 const SHOWN_LINES: usize = 30;
@@ -51,7 +59,7 @@ impl Workspace {
         let Some(root) = self.git.as_ref().map(|g| g.root.clone()) else { return };
         match std::fs::read_to_string(root.join(&rel)) {
             Ok(text) => {
-                self.conflict_page = Some(ConflictPage { rel: rel.clone(), text, bases: None });
+                self.conflict_page = Some(ConflictPage { rel: rel.clone(), text, bases: None, editing: None });
                 // The ancestor comes from the index, in the background: it costs three `git show`s and a merge.
                 let wanted = rel.clone();
                 self.git_background(move |root| git::conflict_bases(root, &rel), move |result| crate::workspace::GitMsg::ConflictBases { rel: wanted, result });
@@ -68,14 +76,28 @@ impl Workspace {
 
     /// Replace conflict `index` (or all of them, with `None`) by the chosen side and save the file.
     fn conflict_accept(&mut self, index: Option<usize>, choice: Choice) {
-        let (Some(page), Some(root)) = (self.conflict_page.as_ref(), self.git.as_ref().map(|g| g.root.clone())) else { return };
-        // Those of the conflicts that are left stay lined up with them.
-        let before = conflict::find(&page.text).len();
+        let Some(page) = self.conflict_page.as_ref() else { return };
         let next = match index {
             Some(i) => conflict::resolve(&page.text, i, choice),
             None => Some(conflict::resolve_all(&page.text, choice)),
         };
-        let Some(next) = next else { return };
+        if let Some(next) = next {
+            self.conflict_save(index, next);
+        }
+    }
+
+    /// Put `lines` in the place of conflict `index` and save the file.
+    fn conflict_replace(&mut self, index: usize, lines: &str) {
+        if let Some(next) = self.conflict_page.as_ref().and_then(|p| conflict::resolve_with(&p.text, index, lines)) {
+            self.conflict_save(Some(index), next);
+        }
+    }
+
+    /// The file is `next` now that conflict `index` (or every one) is resolved.
+    fn conflict_save(&mut self, index: Option<usize>, next: String) {
+        let (Some(page), Some(root)) = (self.conflict_page.as_ref(), self.git.as_ref().map(|g| g.root.clone())) else { return };
+        // Those of the conflicts that are left stay lined up with them.
+        let before = conflict::find(&page.text).len();
         let rel = page.rel.clone();
         if let Err(error) = std::fs::write(root.join(&rel), &next) {
             self.fail(format!("Cannot save {rel}: {error}"));
@@ -83,6 +105,10 @@ impl Workspace {
         }
         if let Some(page) = self.conflict_page.as_mut() {
             page.text = next;
+            page.editing = match (page.editing, index) {
+                (Some(editing), Some(i)) if editing != i => Some(editing - usize::from(i < editing)),
+                _ => None,
+            };
             if let (Some(i), Some(Ok(bases))) = (index, page.bases.as_mut()) {
                 if bases.len() == before && i < before {
                     bases.remove(i);
@@ -92,6 +118,100 @@ impl Workspace {
         // An open tab of this file must show the resolved text.
         self.reload_clean_docs();
         self.git_request_refresh();
+    }
+
+    /// Write the result of conflict `index`, beginning with both sides.
+    fn conflict_edit(&mut self, index: usize) {
+        let Some(page) = self.conflict_page.as_mut() else { return };
+        let Some(conflict) = conflict::find(&page.text).into_iter().nth(index) else { return };
+        page.editing = Some(index);
+        self.conflict_text.set_text(conflict.chosen(Choice::Both).trim_end_matches(['\r', '\n']));
+        self.conflict_text.set_cursor(0, false);
+        self.focus = Focus::Editor;
+    }
+
+    /// How many letters fit in a row of that box.
+    pub(crate) fn conflict_wrap_cols(&self) -> usize {
+        let rem = 16.0 * self.settings.font_size / 14.0;
+        let left = if self.sidebar_visible { self.sidebar_width() } else { 0.0 };
+        let page = (self.viewport.0 - left - self.claude_width()).min(PAGE_WIDTH * rem);
+        ((page - BESIDE_RESULT * rem) / f32::from(self.char_width).max(1.0)).max(10.0) as usize
+    }
+
+    /// Keys for the box. False when it is not there, or has no use for the key.
+    pub(crate) fn conflict_text_key(&mut self, k: &Keystroke, cx: &mut Context<Self>) -> bool {
+        let Some(index) = self.conflict_page.as_ref().and_then(|p| p.editing) else { return false };
+        let ctrl = k.modifiers.control || k.modifiers.platform;
+        match (k.key.as_str(), ctrl) {
+            // What was written goes only with the button that says so.
+            ("escape", _) => return true,
+            ("c" | "x", true) => {
+                if let Some(text) = self.conflict_text.selected_text() {
+                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    if k.key == "x" {
+                        self.conflict_text.delete_selection();
+                    }
+                }
+                return true;
+            }
+            ("v", true) => {
+                if let Some(text) = cx.read_from_clipboard().and_then(|i| i.text()) {
+                    self.conflict_text.insert(&text);
+                }
+                return true;
+            }
+            // The next line begins where this one does.
+            ("enter", false) => {
+                let before: String = self.conflict_text.text().chars().take(self.conflict_text.cursor()).collect();
+                let line = before.rsplit('\n').next().unwrap_or("");
+                let indent = &line[..line.len() - line.trim_start_matches([' ', '\t']).len()];
+                self.conflict_text.insert(&format!("\n{indent}"));
+                return true;
+            }
+            _ => {}
+        }
+        match self.conflict_text.apply(&k.key, ctrl, k.modifiers.shift, k.key_char.as_deref()) {
+            Outcome::Submit => {
+                let text = self.conflict_text.text().to_owned();
+                self.conflict_replace(index, &text);
+                true
+            }
+            Outcome::Edited | Outcome::Moved => true,
+            _ => false,
+        }
+    }
+
+    /// The box, and what to do with what is in it.
+    fn conflict_result(&self, index: usize, cx: &mut Context<Self>) -> AnyElement {
+        let t = &self.theme;
+        let bounds = self.conflict_bounds.clone();
+        let measure = gpui::canvas(move |b, _, _| bounds.set(b), |_, _, _, _| {}).absolute().top_0().left_0().size_full().into_any_element();
+        let area = self.render_text_area(AreaId::Conflict, Focus::Editor, "conflict-result", "Nothing: both sides are removed", vec![measure], 0.0, cx);
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(div().text_xs().text_color(rgb(t.dim)).child("Result: edit it to what the file should have here"))
+            .child(div().font_family(self.code_font.clone()).text_size(px(self.settings.font_size)).child(area))
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_2()
+                    .child(self.page_button("conflict-use", "Use This Result", true).tooltip(self.tooltip("Ctrl+Enter", None)).on_click(cx.listener(move |this, _, _, cx| {
+                        let text = this.conflict_text.text().to_owned();
+                        this.conflict_replace(index, &text);
+                        cx.notify();
+                    })))
+                    .child(self.page_button("conflict-edit-cancel", "Cancel", false).on_click(cx.listener(|this, _, _, cx| {
+                        if let Some(page) = this.conflict_page.as_mut() {
+                            page.editing = None;
+                        }
+                        cx.notify();
+                    }))),
+            )
+            .into_any_element()
     }
 
     /// One side of a conflict. `differs` has the columns of each line that the other side has different.
@@ -187,6 +307,7 @@ impl Workspace {
             let base = c.base.clone().or_else(|| base_of(i));
             let [current, middle, incoming] = shown_sides([&c.current, base.as_deref().unwrap_or(&[]), &c.incoming]);
             let [here, there] = differences(&current, &incoming);
+            let old_lines = base.as_ref().map(|b| b.concat());
             let side = |name: &str, lines, differs| Side { id: format!("conflict-side-{i}-{name}").into(), language, lines, differs };
             div()
                 .flex()
@@ -205,7 +326,20 @@ impl Workspace {
                         .child(div().flex_1().font_weight(FontWeight::MEDIUM).child(format!("Conflict {} of {}, line {}", i + 1, conflicts.len(), c.start + 1)))
                         .child(choose(format!("conflict-current-{i}").into(), "Accept Current", Some(i), Choice::Current, false, cx))
                         .child(choose(format!("conflict-incoming-{i}").into(), "Accept Incoming", Some(i), Choice::Incoming, false, cx))
-                        .child(choose(format!("conflict-both-{i}").into(), "Accept Both", Some(i), Choice::Both, false, cx)),
+                        .child(choose(format!("conflict-both-{i}").into(), "Accept Both", Some(i), Choice::Both, false, cx))
+                        .children(old_lines.map(|lines| {
+                            self.page_button(format!("conflict-base-{i}"), "Accept Base", false).tooltip(self.tooltip("Keep neither change: what was there before", None)).on_click(cx.listener(move |this, _, _, cx| {
+                                this.conflict_replace(i, &lines);
+                                cx.notify();
+                            }))
+                        }))
+                        // One at a time: there is one box.
+                        .when(page.editing.is_none(), |d| {
+                            d.child(self.page_button(format!("conflict-edit-{i}"), "Edit Result", false).on_click(cx.listener(move |this, _, _, cx| {
+                                this.conflict_edit(i);
+                                cx.notify();
+                            })))
+                        }),
                 )
                 .child(
                     div()
@@ -216,6 +350,7 @@ impl Workspace {
                         .children(base.is_some().then(|| self.conflict_side("Base  (common ancestor)".to_owned(), side("base", middle, Vec::new()), t.warning)))
                         .child(self.conflict_side(format!("Incoming Change  ({})", c.incoming_label), side("incoming", incoming, there), t.info)),
                 )
+                .when(page.editing == Some(i), |d| d.child(self.conflict_result(i, cx)))
                 .into_any_element()
         }).collect();
 
@@ -233,7 +368,7 @@ impl Workspace {
             crate::scroll::overlay_page("conflict-page", left, self.claude_width(), t.bg, t.text)
                 .font_family(self.ui_font.clone())
                 .child(self.part_marker(Part::Page))
-                .child(div().flex().flex_col().w_full().max_w(rems(70.0)).px(rems(2.0)).py(rems(1.5)).gap_3().child(header).children(base_note.filter(|_| !conflicts.is_empty()).map(|n| div().text_xs().text_color(rgb(t.dim)).child(n))).children(cards).children(footer)),
+                .child(div().flex().flex_col().w_full().max_w(rems(PAGE_WIDTH)).px(rems(2.0)).py(rems(1.5)).gap_3().child(header).children(base_note.filter(|_| !conflicts.is_empty()).map(|n| div().text_xs().text_color(rgb(t.dim)).child(n))).children(cards).children(footer)),
         )
     }
 }

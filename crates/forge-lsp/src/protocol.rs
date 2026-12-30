@@ -21,6 +21,30 @@ pub struct Range {
     pub end: Position,
 }
 
+impl Range {
+    /// Where the text of this range is once `replaced` has become `inserted`. A line added right before it moves it along.
+    pub fn after_edit(self, replaced: Range, inserted: &str) -> Range {
+        let key = |p: Position| (p.line, p.character);
+        let last = inserted.rsplit('\n').next().unwrap_or("").encode_utf16().count();
+        let added = inserted.matches('\n').count();
+        let end = Position { line: replaced.start.line + added, character: if added == 0 { replaced.start.character + last } else { last } };
+        let moved = |p: Position| {
+            if key(p) < key(replaced.start) {
+                p
+            } else if key(p) < key(replaced.end) {
+                replaced.start
+            } else if p.line == replaced.end.line {
+                Position { line: end.line, character: end.character + p.character - replaced.end.character }
+            } else {
+                Position { line: p.line + end.line - replaced.end.line, character: p.character }
+            }
+        };
+        // What is typed right after it is not part of it.
+        let stays = key(self.end) == key(replaced.start) && key(self.start) < key(self.end);
+        Range { start: moved(self.start), end: if stays { self.end } else { moved(self.end) } }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
     Error,
@@ -354,6 +378,14 @@ pub struct HierarchyItem {
     pub detail: Option<String>,
     pub kind: u32,
     pub location: Location,
+    /// The item as the server sent it, to ask for what is around it in turn.
+    pub raw: Value,
+}
+
+impl HierarchyItem {
+    pub fn kind_label(&self) -> &'static str {
+        Symbol { name: String::new(), kind: self.kind, range: self.location.range, depth: 0, end: 0 }.kind_label()
+    }
 }
 
 /// `callHierarchy/incomingCalls` (`{ from }`), `outgoingCalls` (`{ to }`) and `typeHierarchy/supertypes` / `subtypes`
@@ -367,7 +399,7 @@ pub fn parse_hierarchy_items(result: &Value) -> Vec<HierarchyItem> {
             let name = string_field(item, "name")?;
             let uri = uri_to_path(item.get("uri")?.as_str()?)?;
             let r = item.get("selectionRange").or_else(|| item.get("range")).and_then(range)?;
-            Some(HierarchyItem { name, detail: string_field(item, "detail").filter(|d| !d.is_empty()), kind: item.get("kind").and_then(Value::as_u64).unwrap_or(0) as u32, location: Location { path: uri, range: r } })
+            Some(HierarchyItem { name, detail: string_field(item, "detail").filter(|d| !d.is_empty()), kind: item.get("kind").and_then(Value::as_u64).unwrap_or(0) as u32, location: Location { path: uri, range: r }, raw: item.clone() })
         })
         .collect()
 }
@@ -865,6 +897,22 @@ mod extras_tests {
     }
 
     #[test]
+    fn a_range_follows_its_text_through_an_edit() {
+        let range = |a: (usize, usize), b: (usize, usize)| Range { start: Position { line: a.0, character: a.1 }, end: Position { line: b.0, character: b.1 } };
+        let problem = range((5, 8), (5, 11));
+        let after = |from, to, text: &str| problem.after_edit(range(from, to), text);
+        assert_eq!(after((0, 0), (0, 0), "\n"), range((6, 8), (6, 11)), "a line above");
+        assert_eq!(after((1, 0), (3, 0), ""), range((3, 8), (3, 11)), "two lines above removed");
+        assert_eq!(after((5, 2), (5, 2), "\u{1f600}"), range((5, 10), (5, 13)), "text before it on its line");
+        assert_eq!(after((5, 4), (5, 4), "x\r\n  "), range((6, 6), (6, 9)), "its line broken before it");
+        assert_eq!(after((5, 8), (5, 8), "\n"), range((6, 0), (6, 3)));
+        assert_eq!(after((5, 11), (5, 11), "abc"), problem, "typing after it");
+        assert_eq!(after((5, 9), (5, 9), "abc"), range((5, 8), (5, 14)), "typing in it");
+        assert_eq!(after((9, 0), (9, 5), "z"), problem);
+        assert_eq!(after((4, 0), (6, 0), ""), range((4, 0), (4, 0)), "removed with its text");
+    }
+
+    #[test]
     fn hierarchy_answers_in_every_shape() {
         let item = |n: &str| serde_json::json!({ "name": n, "kind": 12, "detail": "mod a", "uri": "file:///C:/p/a.rs",
             "range": { "start": { "line": 1, "character": 0 }, "end": { "line": 9, "character": 1 } },
@@ -878,6 +926,7 @@ mod extras_tests {
             assert_eq!(out[0].name, name);
             assert_eq!(out[0].location.range.start.line, 2, "the selection range wins over the whole range");
             assert_eq!(out[0].detail.as_deref(), Some("mod a"));
+            assert_eq!((out[0].raw["name"].as_str(), out[0].kind_label()), (Some(name), "fn"));
         }
         assert!(parse_hierarchy_items(&serde_json::json!(null)).is_empty());
     }

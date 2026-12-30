@@ -73,7 +73,8 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
     lines go into the index (a blob is written and the index entry added), the file on disk is untouched, and the tab then
     shows what is left as a normal working-tree diff.
   - **Merge conflicts.** A conflicted file (marked `!`) opens a page listing each conflict with the current and incoming
-    sides next to each other and **Accept Current / Incoming / Both** (or all at once). A middle **Base (common ancestor)**
+    sides next to each other and **Accept Current / Incoming / Both** (or all at once), **Accept Base** (neither change) and
+    **Edit Result**: a box with both sides to turn into what the file should have there (Ctrl+Enter uses it). A middle **Base (common ancestor)**
     column shows what both sides started from, and the part where the two sides differ is marked (the base is read from the index and merged in memory, so the file is not touched).
     When no markers are left, **Stage File** marks it resolved. `Git: Resolve Merge Conflicts in File` does the same for
     the file in the editor.
@@ -87,9 +88,11 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
     merge stops for conflicts it shows the same "Merge in progress" banner as `Git: Merge Branch...`.
   - **Interactive rebase.** `Git: Interactive Rebase...` asks for the commit to rebase after, then opens a page listing the
     commits above it, oldest first. Each can be **pick**ed, **reword**ed (type the new message in its row), **squash**ed or
-    **fixup**ed into the commit above, or **drop**ped, and moved with the arrows. **Start Rebase** gives git the list through
-    its sequence editor (no editor window opens). Limits: merge commits are flattened (git's default), the `edit` and
-    `break` steps are not offered, and if the rebase stops for conflicts, rewords still waiting keep their original messages.
+    **fixup**ed into the commit above, or **drop**ped, and moved with the arrows. **edit** stops after a commit so that you can
+    change it (stage the changes, then **Continue** in the banner adds them to that commit), and **Add break** stops between two
+    commits. **Start Rebase** gives git the list through its sequence editor (no editor window opens). Opening a file while you
+    are choosing keeps the choices: **Rebase not started** in the status bar goes back to them. Limit: merge commits are
+    flattened (git's default).
   - **Cherry-pick and revert.** `Git: Cherry-pick Commit...` lists commits from every branch; `Git: Revert Commit...` lists
     the current branch's. Conflicts stop them in the banner above like a rebase.
   - **Commit graph and timeline.** The bottom panel's **GRAPH** tab draws every branch's history with lanes, dots and merge
@@ -146,7 +149,7 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
   Integrated Terminal, Find in Folder, Paste, Copy Path, Copy Relative Path); Add Folder to Workspace is offered; Remove Folder is not verified.
   **Drag and drop:** drag a file or folder by its row onto a folder to move it there (onto a file to move it next to that file, onto
   the empty part of the list for the project folder). A chip with the name follows the pointer and the target folder is
-  highlighted. Moves ask first ("Press Enter to move 'a.txt' into 'src'"; turn that off with `"explorer.confirmDragAndDrop": false`);
+  highlighted. Moves ask first ("Move a.txt into src?"; turn that off with `"explorer.confirmDragAndDrop": false`);
   hold Ctrl while dropping to copy instead, which does not ask. Files dropped from Windows Explorer onto the Explorer are copied in.
   Open tabs follow a moved file, a folder cannot go into itself, and nothing is ever replaced. Not done: folders do not open
   while you hold a drag over them, and only one item can be dragged at a time.
@@ -170,7 +173,7 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
     `javascript`, `typescriptreact`, `shellscript`, `csharp`...). The status bar, Tab key, indentation and the server's formatter use them.
   - **Format Selection** (Ctrl+K Ctrl+F) and **Organize Imports** (Shift+Alt+O) ask the language server for `rangeFormatting` and
     for its `source.organizeImports` action; they do nothing useful when the server does not offer them (Bracer says so).
-    **Focus on Outline View** opens the symbols picker for the file (the same list as Go to Symbol in Editor), not a permanent tree.
+    **Focus on Outline View** opens the OUTLINE section of the Explorer.
   - **Images and binary files:** PNG, JPEG, GIF, BMP, WebP and ICO files open in a viewer over the editor (Escape or Close to leave).
     Any other file that is not UTF-8 opens as a read-only hex dump of its first 256 KiB.
 - **CSV / TSV preview:** the same **Open Preview** command (Ctrl+Shift+V, or the page icon in the tab bar) shows a `.csv` or `.tsv` file as a table: the first row is the header, with row
@@ -222,6 +225,12 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
 - **Comments (Ctrl+/ and Shift+Alt+A):** the comment syntax is that of the code under the caret, so Ctrl+/ inside a `<script>` in an HTML file uses `//` and inside `<style>` uses `/* */`. Languages that only have block comments (HTML, XML, Markdown use `<!-- -->`, CSS uses `/* */`) get, as in VS Code, ONE block comment around all the selected lines (from the first word of the first line to the end of the last), and the same key removes it again, including a run of per-line comments; JSON accepts `//` and `/* */` as in VS Code. Plain Text and diffs have no comment syntax and say so in the status bar. With several lines or several cursors selected, Ctrl+/ comments every touched line (blank ones are skipped, a selection ending at the start of a line leaves that line out) and the same key undoes it with the selection kept; Shift+Alt+A on whole lines wraps from the first word of the first line to the end of the last.
 - **Language mode and Auto Detect:** the language at the right of the status bar (`Rust`, `Plain Text`...) is a button (also Ctrl+K M, "Change Language Mode"): pick Auto Detect or any built-in language, or Plain Text, for the open file. Auto Detect goes by the file name, then by what is in the file (a `#!` line, `<?php`, `<!DOCTYPE html>`, JSON, a diff, Markdown with code fences, and the shape of Rust, Python, JavaScript/TypeScript, Go, C/C++, SQL and CSS); files with no telling name are detected when opened, and a new untitled file takes the language of what you type until you pick one. Whatever the language, the code embedded in it is highlighted in its own language (JavaScript and CSS in HTML, fenced code in Markdown), because the highlighting is rebuilt for the new language; the language server and tab size follow too.
 - **New file and Save As:** Ctrl+N opens an empty `Untitled-1` tab straight away (File > New Text File), with no name or path asked; Ctrl+S on it (or Save As, Ctrl+Shift+S on any file) opens the system's save dialog in the project folder, and the tab becomes that file with its language, highlighting and language server. `New File...` (File menu, Explorer buttons, right-click menus) still asks for a name and creates the file in the chosen folder.
+- **Peek Definition (Alt+F12):** shows the definition with the code around it in a window under the line of the caret, without leaving
+  the file. Enter goes there, Escape closes it, and Up / Down choose when there are several.
+- **Call and type hierarchy** (Shift+Alt+H for incoming calls; outgoing calls, supertypes and subtypes in the Command Palette): a tree in
+  the References panel that begins with the symbol under the caret. The arrow beside a row asks for what calls it (or what it calls) in turn.
+- **Questions:** what deletes, discards, moves or replaces asks first in a dialog with buttons. Tab and the arrows go through them, Enter
+  presses the one with the ring, a button's first letter presses it, and Escape cancels.
 - **Outline:** an OUTLINE section at the bottom of the Explorer (click its title to fold it) lists the symbols of the open file as a tree, with an icon for each kind (rest the pointer on a name for the kind in words and the full name), highlights the one the caret is in and scrolls to follow it; clicking an entry jumps there. With a language server the symbols come from it (methods, fields, ...); without one, Bracer scans the text itself (Markdown headings, and Rust, Python, JavaScript/TypeScript, Go and similar declarations), and the list is rebuilt when typing pauses. The "Outline" command in the "..." menu shows it; Go to Symbol (the picker) is unchanged.
 - **Text boxes:** every one-line input (Find and Replace, Search, Quick Open and the other pickers, Extensions search, settings, the rebase messages) shares one look: 28 px high, rounded, roomy padding, a dimmed placeholder, a thin caret and a blue border while it has the keyboard; the match-case, whole-word and regex buttons sit inside the Find and Search boxes. The commit message box has the same corners and padding, with its AI button inside.
 - **Inlay hints and semantic highlighting:** when the language server offers them (rust-analyzer, the TypeScript server), inferred types and parameter names are shown inside the line in a dimmed chip (`let total`**`: i32`**` = ...`, `new(`**`x:`**` 1, `**`y:`**` 2)`), and code is coloured by what the server says it is (types, functions, macros, struct fields, enum members, attributes, lifetimes) on top of the syntax colours. Selecting, clicking and the caret all count the hints' width. Both refresh when typing pauses and when the server finishes loading; turn them off with `editor.inlayHints.enabled` and `editor.semanticHighlighting.enabled`. Hints are hidden with word wrap on and not asked for in files over 6000 lines.
@@ -487,15 +496,12 @@ untested, and each is likely to need fixes.
 
 **Not built yet:**
 
-- **Source control:** interactive rebase steps `edit` and `break` and `--rebase-merges`; accepting the base side or editing a
-  merged result in the conflict view (it shows the base but only keeps current, incoming or both); actions on a commit inside
-  the graph (checkout, cherry-pick, branch from it); submodule-specific commits and a Source Control view per submodule; adding a
+- **Source control:** `--rebase-merges` in an interactive rebase; submodule-specific commits and a Source Control view per submodule; adding a
   worktree for a new or remote branch; stash management beyond push and pop; hardware-token PIN prompts for signing.
 - **Workbench:** Remove Folder from Workspace and `.code-workspace` files, drag-and-drop of text, restoring
   a second editor group's tabs after a restart, Alt+letter access keys for the menu bar, Share / Open Changes /
   Open on Remote / Timeline / Add to Chat entries in the Explorer menus.
-- **Language features:** an inline Peek widget (Peek Definition lists in the References panel instead), expandable call and type
-  hierarchy trees (they list in the References panel), clickable Code Lens (lenses are shown after the line's end, not above it, and do nothing when clicked), Linked Editing, a permanent Outline view (only a symbol picker),
+- **Language features:** a Peek window for references (they list in the References panel), clickable Code Lens (lenses are shown after the line's end, not above it, and do nothing when clicked), Linked Editing,
   bookmarks, a Search Editor, spell checking.
 - **Not verified against a running server:** Format Selection and Organize Imports (they build and send the requests, but were
   not tried with a language server); mouse-driven checks of some hover tooltips (verified by keyboard replay only); Cut / Copy /
@@ -503,7 +509,7 @@ untested, and each is likely to need fixes.
   wired up but could not be tried here); Exit with unsaved changes.
 - **Auto save** only saves the file in front (afterDelay) or all modified files on a tab / file switch (onFocusChange); format on
   save is not run by it.
-- **Debugging:** only Python, JavaScript / Node and Rust; no conditional breakpoints or watch expressions.
+- **Debugging:** only Python, JavaScript / Node and Rust. Conditional breakpoints, logpoints and watch expressions are built but were not tried with a running debugger.
 - **Extensions:** webviews, tree views, terminals, notebooks, debugging and tasks APIs, language-feature providers other than completion, hover, definition, document and range formatting and code actions (those six work: see "Language providers" under the extension API), and VS Code's
   own extensions as language servers. Only Dracula and Prettier have been run (see above). Plan: `docs/EXTENSIONS_PLAN.md`.
 - **Text and files:** layout assumes a monospace font, one cell per char (tabs = 4); files must be UTF-8 (a leading BOM is kept

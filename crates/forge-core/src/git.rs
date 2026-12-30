@@ -662,9 +662,10 @@ pub fn mark_resolved(root: &Path, rel: &str) -> Result<String, String> {
 /// When an operation stops with conflicts, say what to do instead of showing git's raw failure.
 fn stopped(root: &Path, result: Result<String, String>, done: String) -> Result<String, String> {
     match result {
+        Ok(_) if matches!(repo_state(root), RepoState::Rebase { .. }) => Ok("The rebase stopped where you asked. Stage what you change, then Continue".to_owned()),
         Ok(_) => Ok(done),
         Err(e) if e == "cancelled" => Err(e),
-        Err(e) if repo_state(root) != RepoState::Clean => Err(format!("stopped with conflicts. Resolve them and stage the files, then Continue ({e})")),
+        Err(e) if run(root, &["ls-files", "--unmerged"]).is_ok_and(|files| !files.is_empty()) => Err(format!("stopped with conflicts. Resolve them and stage the files, then Continue ({e})")),
         Err(e) => Err(e),
     }
 }
@@ -676,16 +677,22 @@ pub fn rebase(root: &Path, onto: &str) -> Result<String, String> {
 
 pub fn rebase_continue(root: &Path) -> Result<String, String> {
     let result = run(root, &["rebase", "--continue"]);
-    stopped(root, result, "Rebase finished".to_owned())
+    let outcome = stopped(root, result, "Rebase finished".to_owned());
+    tidy_rebase(root);
+    outcome
 }
 
 pub fn rebase_skip(root: &Path) -> Result<String, String> {
     let result = run(root, &["rebase", "--skip"]);
-    stopped(root, result, "Rebase finished".to_owned())
+    let outcome = stopped(root, result, "Rebase finished".to_owned());
+    tidy_rebase(root);
+    outcome
 }
 
 pub fn rebase_abort(root: &Path) -> Result<String, String> {
-    run(root, &["rebase", "--abort"]).map(|_| "Rebase aborted".to_owned())
+    let result = run(root, &["rebase", "--abort"]).map(|_| "Rebase aborted".to_owned());
+    tidy_rebase(root);
+    result
 }
 
 pub fn merge(root: &Path, branch: &str) -> Result<String, String> {
@@ -947,11 +954,15 @@ pub enum TodoAction {
     Pick,
     /// Keep the changes, use this message.
     Reword(String),
+    /// Stop after this commit, for it to be changed.
+    Edit,
     /// Fold into the commit above, joining the messages.
     Squash,
     /// Fold into the commit above, dropping this message.
     Fixup,
     Drop,
+    /// Not a commit: stop here, then go on.
+    Break,
 }
 
 impl TodoAction {
@@ -959,9 +970,11 @@ impl TodoAction {
         match self {
             TodoAction::Pick => "pick",
             TodoAction::Reword(_) => "reword",
+            TodoAction::Edit => "edit",
             TodoAction::Squash => "squash",
             TodoAction::Fixup => "fixup",
             TodoAction::Drop => "drop",
+            TodoAction::Break => "break",
         }
     }
 }
@@ -986,19 +999,30 @@ pub fn rebase_commits(root: &Path, base: &str) -> Result<Vec<TodoItem>, String> 
         .collect())
 }
 
-/// The todo list git is given, or why the choices cannot be done (a squash with nothing above it).
-pub fn rebase_todo(items: &[TodoItem]) -> Result<String, String> {
+/// The todo list git is given, or why the choices cannot be done (a squash with nothing above it). `dir` is where the
+/// new messages are (see `prepare_rebase`).
+pub fn rebase_todo(items: &[TodoItem], dir: &str) -> Result<String, String> {
     let mut text = String::new();
     let mut have_commit = false;
+    let mut messages = 0;
     for item in items {
         match item.action {
+            TodoAction::Break => {
+                text.push_str("break\n");
+                continue;
+            }
             TodoAction::Drop => {}
             TodoAction::Squash | TodoAction::Fixup if !have_commit => {
                 return Err(format!("\"{}\" cannot be {}ed into a commit above it: it is the first one kept", item.subject, item.action.label()));
             }
             _ => have_commit = true,
         }
-        text.push_str(&format!("{} {} {}\n", item.action.label(), item.hash, item.subject.replace('\n', " ")));
+        let reword = matches!(item.action, TodoAction::Reword(_));
+        text.push_str(&format!("{} {} {}\n", if reword { "pick" } else { item.action.label() }, item.hash, item.subject.replace('\n', " ")));
+        if reword {
+            messages += 1;
+            text.push_str(&format!("exec sh {} {} {}\n", quoted(&format!("{dir}/reword.sh")), item.hash, quoted(&format!("{dir}/msg-{messages:03}"))));
+        }
     }
     if !have_commit {
         return Err("every commit is dropped, so there is nothing to rebase".to_owned());
@@ -1006,45 +1030,78 @@ pub fn rebase_todo(items: &[TodoItem]) -> Result<String, String> {
     Ok(text)
 }
 
-/// Rebase the current branch onto `base`, applying `items` (their order and actions). No editor opens:
-/// git's sequence editor copies our todo list in, and its commit-message editor hands out the new
-/// messages in the order git asks for them.
-pub fn interactive_rebase(root: &Path, base: &str, items: &[TodoItem]) -> Result<String, String> {
-    let todo = rebase_todo(items)?;
-    let dir = std::env::temp_dir().join(format!(
-        "forge-rebase-{}-{}",
-        std::process::id(),
-        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos())
-    ));
-    std::fs::create_dir_all(&dir).map_err(|e| format!("could not prepare the rebase: {e}"))?;
-    let result = (|| {
-        std::fs::write(dir.join("todo.txt"), &todo).map_err(|e| e.to_string())?;
-        // One file per time git opens the message editor: a reword gets its text, a squash keeps the joined message.
-        let mut queue = 0;
-        for item in items {
-            let contents = match &item.action {
-                TodoAction::Reword(message) => message.trim_end().to_owned() + "\n",
-                TodoAction::Squash => "@keep".to_owned(),
-                _ => continue,
-            };
-            queue += 1;
-            std::fs::write(dir.join(format!("msg-{queue:03}")), contents).map_err(|e| e.to_string())?;
+/// `path` as one word of a shell command.
+fn quoted(path: &str) -> String {
+    format!("'{}'", path.replace('\'', "'\\''"))
+}
+
+/// Gives the commit just picked its new message, unless it was skipped: then the last commit is another one.
+const REWORD: &str = "#!/bin/sh
+of() { git log -1 --format='%at %ae %s' \"$1\"; }
+[ \"$(of HEAD)\" = \"$(of \"$1\")\" ] || exit 0
+git commit --quiet --amend --allow-empty -F \"$2\"
+";
+
+/// Where the messages of an interactive rebase wait. In git's own folder, since a rebase that stopped may go on much later.
+fn rebase_dir(root: &Path) -> Result<std::path::PathBuf, String> {
+    Ok(root.join(run(root, &["rev-parse", "--git-dir"])?.trim()).join("bracer-rebase"))
+}
+
+/// Take the messages away once no rebase needs them.
+fn tidy_rebase(root: &Path) {
+    if repo_state(root) == RepoState::Clean {
+        if let Ok(dir) = rebase_dir(root) {
+            let _ = std::fs::remove_dir_all(dir);
         }
-        let script = "#!/bin/sh\ndir=\"$(dirname \"$0\")\"\nnext=$(ls \"$dir\"/msg-* 2>/dev/null | head -n 1)\nif [ -n \"$next\" ]; then\n  if [ \"$(head -c 5 \"$next\")\" != \"@keep\" ]; then cat \"$next\" > \"$1\"; fi\n  rm -f \"$next\"\nfi\n";
-        std::fs::write(dir.join("edit.sh"), script).map_err(|e| e.to_string())?;
-        let slash = |p: std::path::PathBuf| p.to_string_lossy().replace('\\', "/");
+    }
+}
+
+/// Rebase the current branch onto `base`, applying `items` (their order and actions). No editor opens: git's sequence
+/// editor copies our todo list in, and a new message is given to its commit by a step after it. That step is part of
+/// git's own list, so it is still there when the rebase stops on the way.
+pub fn interactive_rebase(root: &Path, base: &str, items: &[TodoItem]) -> Result<String, String> {
+    rebase_todo(items, "")?;
+    if let Some(busy) = repo_state(root).label() {
+        return Err(format!("{busy}: finish or abort it first"));
+    }
+    // A commit made since the steps were chosen is in none of them, and git would drop it.
+    let hashes = |items: &[TodoItem]| {
+        let mut hashes: Vec<String> = items.iter().filter(|i| i.action != TodoAction::Break).map(|i| i.hash.clone()).collect();
+        hashes.sort();
+        hashes
+    };
+    if hashes(items) != hashes(&rebase_commits(root, base)?) {
+        return Err("the branch has changed since these steps were chosen. Start the interactive rebase again".to_owned());
+    }
+    let dir = rebase_dir(root)?;
+    let result = prepare_rebase(&dir, items).and_then(|todo| {
         let mut cmd = command(root);
-        cmd.env("GIT_SEQUENCE_EDITOR", format!("cp \"{}\"", slash(dir.join("todo.txt"))));
-        cmd.env("GIT_EDITOR", format!("sh \"{}\"", slash(dir.join("edit.sh"))));
+        cmd.env("GIT_SEQUENCE_EDITOR", format!("cp {}", quoted(&todo)));
         cmd.args(["rebase", "-i", base]);
         run_with_input(&mut cmd, None)
-    })();
-    let outcome = stopped(root, result, format!("Rebased {} commit{}", items.iter().filter(|i| i.action != TodoAction::Drop).count(), if items.len() == 1 { "" } else { "s" }));
-    // Leave the files while the rebase waits for conflicts: later steps may still run the editor.
-    if repo_state(root) == RepoState::Clean {
-        let _ = std::fs::remove_dir_all(&dir);
-    }
+    });
+    let kept = items.iter().filter(|i| !matches!(i.action, TodoAction::Drop | TodoAction::Break)).count();
+    let outcome = stopped(root, result, format!("Rebased {kept} commit{}", if kept == 1 { "" } else { "s" }));
+    tidy_rebase(root);
     outcome
+}
+
+/// Write the todo list, the new messages and the script that uses them. Returns where the list is.
+fn prepare_rebase(dir: &Path, items: &[TodoItem]) -> Result<String, String> {
+    let _ = std::fs::remove_dir_all(dir);
+    let failed = |e: std::io::Error| format!("could not prepare the rebase: {e}");
+    std::fs::create_dir_all(dir).map_err(failed)?;
+    let slash = dir.to_string_lossy().replace('\\', "/");
+    let messages = items.iter().filter_map(|i| match &i.action {
+        TodoAction::Reword(message) => Some(message),
+        _ => None,
+    });
+    for (i, message) in messages.enumerate() {
+        std::fs::write(dir.join(format!("msg-{:03}", i + 1)), message.trim_end().to_owned() + "\n").map_err(failed)?;
+    }
+    std::fs::write(dir.join("reword.sh"), REWORD).map_err(failed)?;
+    std::fs::write(dir.join("todo.txt"), rebase_todo(items, &slash)?).map_err(failed)?;
+    Ok(format!("{slash}/todo.txt"))
 }
 
 // ---- merge conflicts: the common ancestor ----
@@ -1799,11 +1856,88 @@ hint: something
     #[test]
     fn rebase_todo_refuses_choices_git_could_not_do() {
         let item = |action: TodoAction| TodoItem { hash: "abc".into(), subject: "s".into(), action };
-        assert!(rebase_todo(&[item(TodoAction::Squash)]).unwrap_err().contains("first one kept"));
-        assert!(rebase_todo(&[item(TodoAction::Drop), item(TodoAction::Fixup)]).is_err(), "a fixup after only a drop has nothing above it");
-        assert!(rebase_todo(&[item(TodoAction::Drop)]).unwrap_err().contains("nothing to rebase"));
-        let todo = rebase_todo(&[item(TodoAction::Pick), item(TodoAction::Reword("m".into())), item(TodoAction::Squash), item(TodoAction::Drop)]).unwrap();
-        assert_eq!(todo, "pick abc s\nreword abc s\nsquash abc s\ndrop abc s\n");
+        assert!(rebase_todo(&[item(TodoAction::Squash)], "").unwrap_err().contains("first one kept"));
+        assert!(rebase_todo(&[item(TodoAction::Break), item(TodoAction::Drop), item(TodoAction::Fixup)], "").is_err(), "a fixup after only a drop has nothing above it");
+        assert!(rebase_todo(&[item(TodoAction::Drop), item(TodoAction::Break)], "").unwrap_err().contains("nothing to rebase"));
+        let todo = rebase_todo(&[item(TodoAction::Pick), item(TodoAction::Reword("m".into())), item(TodoAction::Squash), item(TodoAction::Drop), item(TodoAction::Break), item(TodoAction::Edit)], "it's").unwrap();
+        assert_eq!(todo, "pick abc s\npick abc s\nexec sh 'it'\\''s/reword.sh' abc 'it'\\''s/msg-001'\nsquash abc s\ndrop abc s\nbreak\nedit abc s\n");
+    }
+
+    #[test]
+    fn a_rebase_stops_at_an_edit_and_a_break_and_keeps_later_messages() {
+        let Some(dir) = repo("rebase-stops") else { return };
+        write(&dir, "base.txt", "base\n");
+        commit_all(&dir, "base");
+        for name in ["one", "two", "three", "four"] {
+            write(&dir, &format!("{name}.txt"), name);
+            commit_all(&dir, name);
+        }
+        let base = log(&dir, None, 10).unwrap().last().unwrap().hash.clone();
+        let mut items = rebase_commits(&dir, &base).unwrap();
+        items[0].action = TodoAction::Edit;
+        items[1].action = TodoAction::Reword("two, renamed\n\n# not a comment".into());
+        items[3].action = TodoAction::Reword("four, renamed".into());
+        items.insert(2, TodoItem { hash: "break-1".into(), subject: String::new(), action: TodoAction::Break });
+        assert!(interactive_rebase(&dir, &base, &items).unwrap().contains("stopped"));
+        assert_eq!(subjects(&dir), ["one", "base"], "it stops after the commit to edit");
+        assert!(interactive_rebase(&dir, &base, &items).unwrap_err().contains("in progress"), "a second one does not touch the first");
+        // What is staged goes into the commit it stopped at.
+        write(&dir, "one.txt", "one, edited");
+        git_ok(&dir, &["add", "."]);
+        assert!(rebase_continue(&dir).unwrap().contains("stopped"));
+        assert_eq!(subjects(&dir), ["two, renamed", "one", "base"], "then at the break");
+        assert_eq!(run(&dir, &["show", "HEAD~1:one.txt"]).unwrap(), "one, edited");
+        assert!(run(&dir, &["log", "-1", "--format=%B"]).unwrap().contains("# not a comment"));
+        assert!(rebase_dir(&dir).unwrap().is_dir());
+        assert_eq!(rebase_continue(&dir).unwrap(), "Rebase finished");
+        assert_eq!(subjects(&dir), ["four, renamed", "three", "two, renamed", "one", "base"]);
+        assert!(!rebase_dir(&dir).unwrap().exists(), "nothing is left behind");
+
+        // A commit made after the steps were chosen must not be lost.
+        let items = rebase_commits(&dir, &base).unwrap();
+        write(&dir, "five.txt", "five");
+        commit_all(&dir, "five");
+        assert!(interactive_rebase(&dir, &base, &items).unwrap_err().contains("has changed"));
+        assert_eq!(subjects(&dir).len(), 6);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_message_is_given_to_its_commit_after_a_conflict_and_to_none_when_that_is_skipped() {
+        for skip in [false, true] {
+            let Some(dir) = repo(if skip { "reword-skip" } else { "reword-conflict" }) else { return };
+            write(&dir, "a.txt", "base\n");
+            commit_all(&dir, "base");
+            for text in ["one", "two"] {
+                write(&dir, "a.txt", &format!("{text}\n"));
+                commit_all(&dir, text);
+            }
+            write(&dir, "b.txt", "three\n");
+            commit_all(&dir, "three");
+            let base = log(&dir, None, 10).unwrap().last().unwrap().hash.clone();
+            let mut items = rebase_commits(&dir, &base).unwrap();
+            items[1].action = TodoAction::Reword("two, renamed".into());
+            items[2].action = TodoAction::Reword("three, renamed".into());
+            items.swap(0, 1); // "two" does not apply without "one"
+            assert!(interactive_rebase(&dir, &base, &items).unwrap_err().contains("conflicts"));
+            let mut result = Err(String::new());
+            for _ in 0..4 {
+                if repo_state(&dir) == RepoState::Clean {
+                    break;
+                }
+                result = if skip {
+                    rebase_skip(&dir)
+                } else {
+                    write(&dir, "a.txt", &format!("resolved {}\n", subjects(&dir).len()));
+                    mark_resolved(&dir, "a.txt").unwrap();
+                    rebase_continue(&dir)
+                };
+            }
+            assert_eq!(result.unwrap(), "Rebase finished");
+            let expected: &[&str] = if skip { &["three, renamed", "one", "base"] } else { &["three, renamed", "one", "two, renamed", "base"] };
+            assert_eq!(subjects(&dir), expected);
+            std::fs::remove_dir_all(&dir).unwrap();
+        }
     }
 
     #[test]

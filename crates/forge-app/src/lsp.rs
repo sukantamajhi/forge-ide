@@ -71,8 +71,8 @@ pub enum RequestTag {
     PeekDefinition,
     /// The first step of a hierarchy request: the item under the caret.
     HierarchyPrepare(HierarchyKind),
-    /// The second step: the calls or types around that item.
-    HierarchyResult(HierarchyKind),
+    /// The second step: the calls or types around the row with this number.
+    HierarchyResult(HierarchyKind, u64),
     /// `workspace/symbol` for the Go to Symbol in Workspace picker.
     WorkspaceSymbols,
     /// `textDocument/semanticTokens/full` for the open file.
@@ -85,8 +85,8 @@ pub enum RequestTag {
     FormatOnType,
     /// `codeLens/resolve` for the lens at this index of the last answer.
     CodeLensResolve(u32),
-    /// The symbols for the Outline view (no picker is waiting for them).
-    Outline,
+    /// The symbols for the Outline view (no picker is waiting for them), and the number of the request.
+    Outline(u64),
     /// Format only the selected range.
     FormatRange,
     /// `source.organizeImports`: apply the server's edit directly.
@@ -385,8 +385,8 @@ impl LspManager {
                 if matches!(tag, RequestTag::InlayHints | RequestTag::SemanticTokens) {
                     events.push(Event::RefreshExtras);
                 }
-                if *tag == RequestTag::Definition {
-                    // Null parses to no locations, so the status bar says "No definition found".
+                if matches!(tag, RequestTag::Definition | RequestTag::PeekDefinition | RequestTag::HierarchyResult(..) | RequestTag::Outline(_)) {
+                    // Null parses to nothing, so the status bar says "No definition found"; the outline asks again.
                     events.push(Event::Response { tag: *tag, result: Value::Null });
                 }
                 false

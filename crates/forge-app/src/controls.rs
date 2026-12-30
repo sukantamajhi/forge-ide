@@ -134,7 +134,7 @@ impl Workspace {
     fn layer(&self) -> Layer {
         if self.overlay.is_some() {
             Layer::Covered
-        } else if self.conflict_page.is_some() || self.rebase_page.is_some() {
+        } else if self.conflict_page.is_some() || self.rebase_open() {
             Layer::Page
         } else if self.settings_open {
             Layer::Settings
@@ -176,10 +176,13 @@ impl Workspace {
             .child(label.to_owned())
     }
 
-    /// Settings and the page for conflicts lie over the tabs, and give way to a file that is opened. A rebase stays: what
-    /// was chosen in it would be lost.
+    /// The pages that lie over the tabs give way to a file that is opened. What was chosen for a rebase is kept, and the
+    /// status bar leads back to it.
     pub(crate) fn uncover_tabs(&mut self) {
         self.conflict_page = None;
+        if let Some(page) = self.rebase_page.as_mut() {
+            page.hidden = true;
+        }
         if self.settings_open {
             self.close_settings();
         }
@@ -221,7 +224,7 @@ impl Workspace {
     }
 
     fn place(&self) -> Place {
-        (self.focus, self.sidebar_view, self.sidebar_visible, self.rebase_page.as_ref().and_then(|p| p.focus))
+        (self.focus, self.sidebar_view, self.sidebar_visible, self.rebase_page.as_ref().filter(|p| !p.hidden).and_then(|p| p.focus).or(self.conflict_page.as_ref().and_then(|p| p.editing)))
     }
 
     /// Settle where the keyboard is, before drawing: a part asked for with F6, or back to the text when what the button

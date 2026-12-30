@@ -86,26 +86,49 @@ pub fn find(text: &str) -> Vec<Conflict> {
     found
 }
 
+impl Conflict {
+    /// The lines `choice` keeps.
+    pub fn chosen(&self, choice: Choice) -> String {
+        match choice {
+            Choice::Current => self.current.concat(),
+            Choice::Incoming => self.incoming.concat(),
+            Choice::Both => {
+                let mut text = self.current.concat();
+                // The first side may lack a final newline only at the end of a file; keep the two lines apart.
+                if !text.is_empty() && !text.ends_with('\n') {
+                    text.push('\n');
+                }
+                text + &self.incoming.concat()
+            }
+        }
+    }
+}
+
+/// `text` with the lines of `conflict`, its markers included, replaced by `by`.
+fn replace(text: &str, conflict: &Conflict, by: &str) -> String {
+    let mut lines = text.split_inclusive('\n');
+    let before: String = lines.by_ref().take(conflict.start).collect();
+    before + by + &lines.skip(conflict.end + 1 - conflict.start).collect::<String>()
+}
+
 /// `text` with conflict number `index` replaced by the chosen side. `None` if there is no such conflict.
 pub fn resolve(text: &str, index: usize, choice: Choice) -> Option<String> {
     let conflict = find(text).into_iter().nth(index)?;
-    let lines: Vec<&str> = text.split_inclusive('\n').collect();
-    let mut out = String::with_capacity(text.len());
-    lines[..conflict.start].iter().for_each(|l| out.push_str(l));
-    match choice {
-        Choice::Current => conflict.current.iter().for_each(|l| out.push_str(l)),
-        Choice::Incoming => conflict.incoming.iter().for_each(|l| out.push_str(l)),
-        Choice::Both => {
-            conflict.current.iter().for_each(|l| out.push_str(l));
-            // The first side may lack a final newline only at the end of a file; keep the two lines apart.
-            if conflict.current.last().is_some_and(|l| !l.ends_with('\n')) {
-                out.push('\n');
-            }
-            conflict.incoming.iter().for_each(|l| out.push_str(l));
-        }
+    Some(replace(text, &conflict, &conflict.chosen(choice)))
+}
+
+/// `text` with conflict number `index` replaced by lines of the user's own, which get the line endings of the file.
+pub fn resolve_with(text: &str, index: usize, lines: &str) -> Option<String> {
+    let conflict = find(text).into_iter().nth(index)?;
+    let marker = text.split_inclusive('\n').nth(conflict.start)?;
+    let mut by = lines.replace("\r\n", "\n");
+    if !by.is_empty() && !by.ends_with('\n') {
+        by.push('\n');
     }
-    lines[conflict.end + 1..].iter().for_each(|l| out.push_str(l));
-    Some(out)
+    if marker.ends_with("\r\n") {
+        by = by.replace('\n', "\r\n");
+    }
+    Some(replace(text, &conflict, &by))
 }
 
 /// Take `choice` for every conflict.
@@ -133,6 +156,16 @@ mod tests {
         assert_eq!(found[0].incoming, ["theirs\n"]);
         assert_eq!(found[0].base, None);
         assert_eq!(found[1].base.as_deref(), Some(&["b\n".to_owned()][..]));
+    }
+
+    #[test]
+    fn lines_of_ones_own_replace_a_block_with_the_line_endings_of_the_file() {
+        assert_eq!(resolve_with(TEXT, 0, "mine\n\nx").unwrap(), TEXT.replacen("<<<<<<< HEAD\nours 1\nours 2\n=======\ntheirs\n>>>>>>> feature\n", "mine\n\nx\n", 1));
+        let windows = TEXT.replace('\n', "\r\n");
+        assert_eq!(resolve_with(&windows, 1, "b\r\nc").unwrap().lines().rev().take(3).collect::<Vec<_>>(), ["bottom", "c", "b"]);
+        assert!(!resolve_with(&windows, 1, "b\nc").unwrap().replace("\r\n", "").contains('\n'));
+        assert!(resolve_with(TEXT, 0, "").unwrap().starts_with("top\nmiddle\n"));
+        assert_eq!(resolve_with(TEXT, 2, "x"), None);
     }
 
     #[test]

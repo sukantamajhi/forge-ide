@@ -384,6 +384,21 @@ impl Doc {
         self.rebuild_diagnostics();
     }
 
+    /// Keep problems on the text they are about until they are reported anew, which for some servers is on the next save.
+    fn move_diagnostics(&mut self, edits: &[TextEdit]) {
+        if self.diagnostics.is_empty() {
+            return;
+        }
+        for e in edits {
+            let at = |(line, character): (usize, usize)| Position { line, character };
+            let replaced = LspRange { start: at(e.start_utf16), end: at(e.old_end_utf16) };
+            for d in self.lsp_diagnostics.iter_mut().chain(self.ext_diagnostics.iter_mut()) {
+                d.range = d.range.after_edit(replaced, &e.inserted);
+            }
+        }
+        self.rebuild_diagnostics();
+    }
+
     pub fn rebuild_diagnostics(&mut self) {
         self.diagnostics = self.lsp_diagnostics.iter().chain(self.ext_diagnostics.iter()).cloned().collect();
     }
@@ -502,6 +517,8 @@ pub(crate) enum Focus {
 pub(crate) enum AreaId {
     Scm,
     Claude,
+    /// The lines written in place of a conflict.
+    Conflict,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -586,7 +603,7 @@ pub(crate) enum OverlayKind {
     GitWorktrees,
     GitWorktreeAdd,
     GitWorktreeRemove,
-    /// Press Enter to throw away a hunk or some lines of the working file: the patch that undoes them.
+    /// Throw away a hunk or some lines of the working file: the patch that undoes them.
     ConfirmDiscardHunk { rel: String, patch: String, what: String },
     /// A question from git (a username, password or passphrase), to be answered for the running command.
     GitCredential(String),
@@ -610,15 +627,9 @@ pub(crate) enum OverlayKind {
 }
 
 impl OverlayKind {
-    /// Whether this is a dialog in the middle of the window, with a row of buttons.
+    /// Whether this is a dialog in the middle of the window, with a row of buttons and nothing to type.
     pub fn is_dialog(&self) -> bool {
-        matches!(self, OverlayKind::ConfirmClose(_) | OverlayKind::UpdateAvailable(_) | OverlayKind::UpdateReady(_))
-    }
-
-    /// Whether this only asks a question: there is no text box, and typing does nothing.
-    pub fn is_question(&self) -> bool {
-        use OverlayKind::*;
-        self.is_dialog() || matches!(self, ConfirmDelete(_) | ConfirmMove { .. } | ConfirmDiscard { .. } | ConfirmDiscardMany { .. } | ConfirmDiscardHunk { .. } | ConfirmReplace { .. })
+        matches!(self, OverlayKind::ConfirmClose(_) | OverlayKind::UpdateAvailable(_) | OverlayKind::UpdateReady(_)) || crate::questions::question(self, "").is_some()
     }
 }
 
@@ -642,6 +653,8 @@ pub(crate) enum LangChoice {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ItemAction {
     Command(Command),
+    /// A button of a question: the first one goes ahead (see `questions`).
+    Answer,
     /// Answer the question about closing this file's tab.
     CloseTab(PathBuf, CloseAnswer),
     Update(crate::update_support::UpdateAnswer),
@@ -822,6 +835,8 @@ impl SearchPanel {
 pub(crate) struct RefEntry {
     pub location: Location,
     pub preview: String,
+    /// Set for a row of a call or type hierarchy.
+    pub node: Option<crate::hierarchy::Node>,
 }
 
 /// What a language server says about the code under the pointer, with the problems of its line above it.
@@ -964,6 +979,10 @@ pub(crate) struct Workspace {
     /// Sources (language server, extensions) that have not yet answered the open code actions request.
     pub code_actions_pending: u8,
     pub references: Vec<RefEntry>,
+    /// The last number given to a row of a hierarchy.
+    pub hierarchy_ids: u64,
+    /// A definition shown under the line of the caret.
+    pub peek: Option<crate::peek::Peek>,
     /// What the References panel lists: `REFERENCES`, `DEFINITION`, `INCOMING CALLS`...
     pub references_title: &'static str,
     /// The line of each lens of the last `textDocument/codeLens` answer (for resolving them one by one).
@@ -1026,6 +1045,9 @@ pub(crate) struct Workspace {
     pub git_tx: Sender<GitMsg>,
     pub git_rx: Receiver<GitMsg>,
     pub scm_message: forge_core::textarea::TextArea,
+    pub conflict_text: forge_core::textarea::TextArea,
+    /// Where that box was drawn.
+    pub conflict_bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<Pixels>>>,
     /// The Claude chat: its conversation, question box and running program.
     pub claude: crate::claude_view::ClaudeState,
     /// A mouse drag is selecting text in the commit message box.
@@ -1084,7 +1106,10 @@ pub(crate) struct Workspace {
     pub outline_seen: Option<(PathBuf, u64)>,
     pub outline_changed: Instant,
     /// The file a symbols request is out for.
-    pub outline_requested: Option<PathBuf>,
+    /// The number of the last request for the outline, whether its answer is awaited, and how often it failed.
+    pub outline_request: (u64, bool, u32),
+    /// The file the outline on screen came from a language server for.
+    pub outline_served: Option<PathBuf>,
     pub outline_scroll: UniformListScrollHandle,
     /// The entry the caret was in when the list last scrolled to follow it.
     pub outline_followed: std::cell::Cell<Option<usize>>,
@@ -1279,6 +1304,8 @@ impl Workspace {
             code_actions: Vec::new(),
             code_actions_pending: 0,
             references: Vec::new(),
+            hierarchy_ids: 0,
+            peek: None,
             references_title: "REFERENCES",
             test_explorer: Default::default(),
             pending_launch: None,
@@ -1334,6 +1361,8 @@ impl Workspace {
             git_tx,
             git_rx,
             scm_message: forge_core::textarea::TextArea::default(),
+            conflict_text: forge_core::textarea::TextArea::default(),
+            conflict_bounds: Default::default(),
             claude: crate::claude_view::ClaudeState { mode: claude_mode, ..Default::default() },
             scm_dragging: false,
             minimap_dragging: false,
@@ -1370,7 +1399,8 @@ impl Workspace {
             outline_key: None,
             outline_seen: None,
             outline_changed: Instant::now(),
-            outline_requested: None,
+            outline_request: (0, false, 0),
+            outline_served: None,
             outline_scroll: UniformListScrollHandle::new(),
             outline_followed: std::cell::Cell::new(None),
             titlebar_key: None,
@@ -1540,6 +1570,7 @@ impl Workspace {
         match which {
             AreaId::Scm => &self.scm_message,
             AreaId::Claude => &self.claude.input,
+            AreaId::Conflict => &self.conflict_text,
         }
     }
 
@@ -1547,6 +1578,7 @@ impl Workspace {
         match which {
             AreaId::Scm => &mut self.scm_message,
             AreaId::Claude => &mut self.claude.input,
+            AreaId::Conflict => &mut self.conflict_text,
         }
     }
 
@@ -1681,6 +1713,7 @@ impl Workspace {
         }
         self.completion = None;
         self.hover = None;
+        self.peek = None;
         self.signature = None;
         self.focus = Focus::Editor;
         self.recent_files.retain(|p| !same_path(p, path));
@@ -1841,6 +1874,7 @@ impl Workspace {
         self.groups[g].active = self.groups[g].views.len() - 1;
         self.completion = None;
         self.hover = None;
+        self.peek = None;
         self.signature = None;
         self.focus = Focus::Editor;
         cx.notify();
@@ -2158,6 +2192,7 @@ impl Workspace {
         let doc_ix = view.doc;
         self.completion = None;
         self.hover = None;
+        self.peek = None;
         if !self.docs[doc_ix].readonly && self.docs[doc_ix].path.is_file() {
             let caret = self.groups[g].views[vi].selections.primary().head;
             let path = self.docs[doc_ix].path.clone();
@@ -2227,6 +2262,7 @@ impl Workspace {
     pub fn after_edits(&mut self, doc_ix: usize, origin: Option<(usize, usize)>, edits: &[TextEdit]) {
         self.docs[doc_ix].dirty = true;
         self.docs[doc_ix].note_edits(edits);
+        self.docs[doc_ix].move_diagnostics(edits);
         for view in self.groups.iter_mut().flat_map(|g| g.views.iter_mut()).filter(|v| v.doc == doc_ix) {
             view.preview = false;
         }
@@ -2258,6 +2294,7 @@ impl Workspace {
         self.snippet_follow(doc_ix, edits);
         self.send_changes(doc_ix, edits);
         self.hover = None;
+        self.peek = None;
         self.hover_request = None;
         if self.find.open {
             self.refresh_find();
@@ -2329,6 +2366,10 @@ impl Workspace {
                 let doc = &mut self.docs[doc_ix];
                 doc.lsp_open = self.lsp.did_open(language, &doc.path, doc.lsp_version, &doc.buffer.text());
                 eprintln!("[lsp] {}: opened on server = {}", doc.path.display(), doc.lsp_open);
+                if doc.lsp_open {
+                    // The outline may have been made without the server, which was still starting.
+                    self.outline_key = None;
+                }
             }
         }
     }
@@ -2382,28 +2423,6 @@ impl Workspace {
         let Some((language, uri, at)) = self.lsp_target() else { return };
         let id = self.next_id();
         self.lsp.request(language, "textDocument/signatureHelp", text_document_position(&uri, at), RequestTag::Signature(id));
-    }
-
-    /// Put locations in the References panel under a title, without moving the caret.
-    pub fn show_in_references(&mut self, title: &'static str, locations: Vec<Location>) {
-        let entries = locations
-            .into_iter()
-            .take(500)
-            .map(|location| {
-                let preview = self.line_preview(&location);
-                RefEntry { location, preview }
-            })
-            .collect();
-        self.set_references(title, entries);
-    }
-
-    pub(crate) fn set_references(&mut self, title: &'static str, entries: Vec<RefEntry>) {
-        self.references = entries;
-        self.references_title = title;
-        self.reference_selected = 0;
-        self.panel_view = PanelView::References;
-        self.panel_visible = true;
-        self.set_status(format!("{} {}", self.references.len(), title.to_lowercase()));
     }
 
     /// Call or type hierarchy of the symbol under the caret: ask for the item, then for its calls or types.
@@ -2587,35 +2606,16 @@ impl Workspace {
                 }
             }
             RequestTag::Signature(_) => self.signature = parse_signature_help(&result),
-            RequestTag::PeekDefinition => {
-                let locations = parse_locations(&result);
-                if locations.is_empty() {
-                    self.set_status("No definition found");
-                    return;
-                }
-                self.show_in_references("DEFINITION", locations);
-            }
+            RequestTag::PeekDefinition => self.show_peek(parse_locations(&result)),
             RequestTag::HierarchyPrepare(kind) => {
-                let first = result.as_array().and_then(|a| a.first()).cloned();
+                let first = forge_lsp::parse_hierarchy_items(&result).into_iter().next();
                 let (Some(item), Some((language, _, _))) = (first, self.lsp_target()) else {
                     self.set_status(format!("{}: the language server found nothing here (or does not support it)", kind.title().to_lowercase()));
                     return;
                 };
-                self.lsp.request(language, kind.method(), serde_json::json!({ "item": item }), RequestTag::HierarchyResult(kind));
+                self.start_hierarchy(kind, item, language);
             }
-            RequestTag::HierarchyResult(kind) => {
-                let items = forge_lsp::parse_hierarchy_items(&result);
-                if items.is_empty() {
-                    self.set_status(format!("No {} found", kind.title().to_lowercase()));
-                    return;
-                }
-                let entries: Vec<RefEntry> = items
-                    .into_iter()
-                    .take(500)
-                    .map(|i| RefEntry { preview: match &i.detail { Some(d) => format!("{}  {d}", i.name), None => i.name.clone() }, location: i.location })
-                    .collect();
-                self.set_references(kind.title(), entries);
-            }
+            RequestTag::HierarchyResult(kind, id) => self.fill_branch(kind, id, forge_lsp::parse_hierarchy_items(&result)),
             RequestTag::References => {
                 let locations = parse_locations(&result);
                 if locations.is_empty() {
@@ -2628,7 +2628,7 @@ impl Workspace {
                     .take(500)
                     .map(|location| {
                         let preview = self.line_preview(&location);
-                        RefEntry { location, preview }
+                        RefEntry { location, preview, node: None }
                     })
                     .collect();
                 self.reference_selected = 0;
@@ -2678,16 +2678,7 @@ impl Workspace {
                 self.ws_symbols = forge_lsp::parse_workspace_symbols(&result).into_iter().take(100).collect();
                 self.refresh_overlay();
             }
-            RequestTag::Outline => {
-                let symbols = parse_document_symbols(&result);
-                // Only while the file it was asked for is still the one in front.
-                if self.outline_requested.take().is_some_and(|p| self.active_doc().is_some_and(|d| same_path(&d.path, &p))) && !symbols.is_empty() {
-                    self.outline_items = symbols
-                        .iter()
-                        .map(|s| forge_core::outline::OutlineItem { name: s.name.clone(), kind: s.kind_label(), line: s.range.start.line, col: s.range.start.character, depth: s.depth, end: Some(s.end) })
-                        .collect();
-                }
-            }
+            RequestTag::Outline(id) => self.apply_outline(id, &result),
             RequestTag::FormatRange => {
                 let edits = parse_text_edits(&result);
                 match self.active_ix().map(|(g, vi)| self.groups[g].views[vi].doc) {
@@ -2764,7 +2755,7 @@ impl Workspace {
                     .take(200)
                     .map(|location| {
                         let preview = self.line_preview(&location);
-                        RefEntry { location, preview }
+                        RefEntry { location, preview, node: None }
                     })
                     .collect();
                 self.open_overlay(OverlayKind::Definitions, "");

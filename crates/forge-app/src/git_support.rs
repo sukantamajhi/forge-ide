@@ -899,6 +899,7 @@ impl Workspace {
                 self.open_overlay(OverlayKind::GitMerge, "");
                 self.git_request_branches();
             }
+            GitInteractiveRebase if self.rebase_page.as_ref().is_some_and(|p| p.hidden) => self.show_rebase_page(),
             GitInteractiveRebase => {
                 self.history.clear();
                 self.history_path = None;

@@ -119,11 +119,15 @@ impl Workspace {
             cx.notify();
             return;
         }
-        if self.rebase_page.is_some() && self.overlay.is_none() && self.rebase_key(k, cx) {
+        if self.rebase_open() && self.overlay.is_none() && self.rebase_key(k, cx) {
             cx.notify();
             return;
         }
         if self.conflict_page.is_some() && self.overlay.is_none() {
+            if self.focus == Focus::Editor && self.conflict_text_key(k, cx) {
+                cx.notify();
+                return;
+            }
             if k.key == "escape" {
                 self.conflict_page = None;
                 cx.notify();
@@ -209,6 +213,9 @@ impl Workspace {
                 }
                 _ => {}
             }
+        }
+        if plain && !m.shift && self.peek_key(&k.key, cx) {
+            return true;
         }
         if k.key == "escape" && plain {
             if self.notices.close_newest() {
@@ -341,6 +348,7 @@ impl Workspace {
         self.focus = Focus::Editor;
         self.completion = None;
         self.hover = None;
+        self.peek = None;
         self.signature = None;
         let Some(vi) = self.groups.get(g).map(|gr| gr.active) else { return };
         let view = &mut self.groups[g].views[vi];
@@ -370,6 +378,7 @@ impl Workspace {
         self.focus = Focus::Editor;
         self.completion = None;
         self.hover = None;
+        self.peek = None;
         self.signature = None;
         let Some(vi) = self.groups.get(g).map(|gr| gr.active) else { return };
 
@@ -811,48 +820,13 @@ impl Workspace {
                 overlay.note = Some(format!("Rename {}", path.display()));
                 Vec::new()
             }
-            OverlayKind::ConfirmMove { from, dir } => {
-                let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string());
-                overlay.note = Some(format!("Press Enter to move '{}' into '{}', Escape to cancel (hold Ctrl while dropping to copy instead)", name(from), name(dir)));
-                Vec::new()
-            }
             kind @ (OverlayKind::UpdateAvailable(_) | OverlayKind::UpdateReady(_)) => Self::update_items(kind),
             OverlayKind::ConfirmClose(path) => {
                 let answer = |label: &str, answer| Item { label: label.to_owned(), detail: String::new(), positions: Vec::new(), action: ItemAction::CloseTab(path.clone(), answer) };
                 vec![answer("Save", CloseAnswer::Save), answer("Don't Save", CloseAnswer::Discard), answer("Cancel", CloseAnswer::Cancel)]
             }
-            OverlayKind::ConfirmDelete(path) => {
-                overlay.note = Some(format!("Press Enter to move '{}' to the {}, Escape to cancel", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), fileops::TRASH));
-                Vec::new()
-            }
-            OverlayKind::ConfirmReplace { matches, files } => {
-                let with = self.search.replace.text();
-                overlay.note = Some(format!(
-                    "Replace {matches} matches in {files} files with '{}'? Files with unsaved changes are skipped. Enter to replace, Escape to cancel",
-                    if with.is_empty() { "nothing (delete the matches)" } else { with }
-                ));
-                Vec::new()
-            }
-            OverlayKind::ConfirmDiscard { rel, untracked } => {
-                overlay.note = Some(if *untracked {
-                    format!("Press Enter to move the untracked file '{rel}' to the {}, Escape to cancel", fileops::TRASH)
-                } else {
-                    format!("Press Enter to discard ALL unstaged changes in '{rel}'. This cannot be undone. Escape to cancel")
-                });
-                Vec::new()
-            }
-            OverlayKind::ConfirmDiscardMany { files } => {
-                let untracked = files.iter().filter(|(_, u)| *u).count();
-                overlay.note = Some(if untracked > 0 {
-                    format!("Press Enter to discard the changes in {} files ({untracked} untracked, which go to the {}). This cannot be undone. Escape to cancel", files.len(), fileops::TRASH)
-                } else {
-                    format!("Press Enter to discard ALL unstaged changes in {} files. This cannot be undone. Escape to cancel", files.len())
-                });
-                Vec::new()
-            }
-            OverlayKind::ConfirmDiscardHunk { rel, what, .. } => {
-                overlay.note = Some(format!("Press Enter to discard {what} in '{rel}'. This cannot be undone. Escape to cancel"));
-                Vec::new()
+            kind @ (OverlayKind::ConfirmDelete(_) | OverlayKind::ConfirmMove { .. } | OverlayKind::ConfirmReplace { .. } | OverlayKind::ConfirmDiscard { .. } | OverlayKind::ConfirmDiscardMany { .. } | OverlayKind::ConfirmDiscardHunk { .. }) => {
+                self.question(kind).map(|q| q.items()).unwrap_or_default()
             }
             OverlayKind::GitCreateBranch => {
                 overlay.note = Some("Creates the branch from HEAD and switches to it".to_owned());
@@ -1151,7 +1125,7 @@ impl Workspace {
                 return true;
             }
             _ => {
-                if overlay.kind.is_question() {
+                if overlay.kind.is_dialog() {
                     return true;
                 }
                 // A password box never gives its text back: no copy, no cut.
@@ -1184,8 +1158,12 @@ impl Workspace {
     pub(crate) fn accept_overlay(&mut self, cx: &mut Context<Self>) {
         let Some(overlay) = self.overlay.take() else { return };
         let text = overlay.input.text().trim().to_owned();
-        if let Some(item) = overlay.items.get(overlay.selected) {
+        if let Some(item) = overlay.items.get(overlay.selected).filter(|i| i.action != ItemAction::Answer) {
             self.perform_item(item.action.clone(), cx);
+            return;
+        }
+        // The second button of a question is Cancel.
+        if self.question(&overlay.kind).is_some() && overlay.selected != 0 {
             return;
         }
         match overlay.kind {
@@ -1287,6 +1265,8 @@ impl Workspace {
                 self.save_ui_state();
                 self.run_command(c, false, cx);
             }
+            // `accept_overlay` has the answer to a question.
+            ItemAction::Answer => {}
             ItemAction::Update(answer) => self.answer_update(answer, cx),
             ItemAction::CloseTab(path, answer) => self.answer_close(&path, answer, cx),
             ItemAction::File(path) => self.open_file(&path, None, cx),

@@ -17,6 +17,8 @@ use crate::workspace::{Focus, Item, ItemAction, OverlayKind, SidebarView, Worksp
 
 /// How long the file has to stay unchanged before its outline is rebuilt.
 const SETTLE: Duration = Duration::from_millis(350);
+/// How often a server that answers with an error is asked again.
+const OUTLINE_TRIES: u32 = 3;
 const HEADER_HEIGHT: f32 = 26.0;
 const BODY_HEIGHT: f32 = 240.0;
 const ROW_HEIGHT: f32 = 22.0;
@@ -68,14 +70,50 @@ impl Workspace {
             return false;
         }
         self.outline_key = Some(key.clone());
-        self.outline_items = self.active_doc().map(|d| scan(&key.0, &d.buffer.text())).unwrap_or_default();
-        self.outline_followed.set(None);
-        // A language server knows better (it sees methods, fields, ...): ask, and swap its answer in.
-        if let Some((language, uri, _)) = self.lsp_target() {
-            self.outline_requested = Some(key.0);
-            self.lsp.request(language, "textDocument/documentSymbol", document_symbol_params(&uri), RequestTag::Outline);
+        self.outline_request.1 = false;
+        let target = self.lsp_target();
+        // What the server said last stays while it is asked again: a quick scan in between would make the list jump.
+        let served = target.is_some() && self.outline_served.as_ref() == Some(&key.0);
+        if !served {
+            self.scan_outline();
         }
-        true
+        // A language server knows better (it sees methods, fields, ...): ask, and swap its answer in.
+        if let Some((language, uri, _)) = target {
+            self.outline_request = (self.outline_request.0 + 1, true, if served { self.outline_request.2 } else { 0 });
+            self.lsp.request(language, "textDocument/documentSymbol", document_symbol_params(&uri), RequestTag::Outline(self.outline_request.0));
+        }
+        !served
+    }
+
+    fn scan_outline(&mut self) {
+        self.outline_served = None;
+        self.outline_items = self.active_doc().map(|d| scan(&d.path, &d.buffer.text())).unwrap_or_default();
+        self.outline_followed.set(None);
+    }
+
+    /// The server's answer to outline request `id`. An error (the file changed meanwhile) comes as null.
+    pub(crate) fn apply_outline(&mut self, id: u64, result: &serde_json::Value) {
+        if self.outline_request.0 != id || !self.outline_request.1 {
+            return;
+        }
+        self.outline_request.1 = false;
+        let symbols = forge_lsp::parse_document_symbols(result);
+        if symbols.is_empty() {
+            if result.is_null() && self.outline_request.2 < OUTLINE_TRIES {
+                self.outline_request.2 += 1;
+                self.outline_key = None;
+                self.outline_changed = Instant::now();
+            } else if self.outline_served.is_some() {
+                self.scan_outline();
+            }
+            return;
+        }
+        self.outline_request.2 = 0;
+        self.outline_served = self.outline_key.as_ref().map(|(path, _)| path.clone());
+        self.outline_items = symbols
+            .iter()
+            .map(|s| OutlineItem { name: s.name.clone(), kind: s.kind_label(), line: s.range.start.line, col: s.range.start.character, depth: s.depth, end: Some(s.end) })
+            .collect();
     }
 
     /// Open the Outline section and show the Explorer (the Outline command).

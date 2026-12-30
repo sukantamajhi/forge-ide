@@ -17,12 +17,17 @@ pub(crate) struct RebasePage {
     /// The message boxes of rewords, one per item, and which one has the keyboard.
     pub messages: Vec<LineInput>,
     pub focus: Option<usize>,
+    /// A file was opened over it; the choices are kept.
+    pub hidden: bool,
+    /// How many breaks were added, to tell them apart.
+    breaks: usize,
 }
 
 /// What can be done with a commit, and what that means.
-const ACTIONS: [(&str, &str); 5] = [
+const ACTIONS: [(&str, &str); 6] = [
     ("pick", "Keep the commit as it is"),
     ("reword", "Keep the commit with another message"),
+    ("edit", "Stop after the commit, so that you can change it"),
     ("squash", "Fold it into the commit above and join their messages"),
     ("fixup", "Fold it into the commit above and drop its message"),
     ("drop", "Remove the commit"),
@@ -31,6 +36,7 @@ const ACTIONS: [(&str, &str); 5] = [
 fn action_from(label: &str, message: &str) -> TodoAction {
     match label {
         "reword" => TodoAction::Reword(message.to_owned()),
+        "edit" => TodoAction::Edit,
         "squash" => TodoAction::Squash,
         "fixup" => TodoAction::Fixup,
         "drop" => TodoAction::Drop,
@@ -41,7 +47,35 @@ fn action_from(label: &str, message: &str) -> TodoAction {
 impl Workspace {
     pub(crate) fn open_rebase_page(&mut self, base: String, label: String, items: Vec<TodoItem>) {
         let messages = items.iter().map(|i| LineInput::new(&i.subject)).collect();
-        self.rebase_page = Some(RebasePage { base, label, items, messages, focus: None });
+        self.rebase_page = Some(RebasePage { base, label, items, messages, focus: None, hidden: false, breaks: 0 });
+    }
+
+    /// Whether the page is on screen.
+    pub(crate) fn rebase_open(&self) -> bool {
+        self.rebase_page.as_ref().is_some_and(|p| !p.hidden)
+    }
+
+    pub(crate) fn show_rebase_page(&mut self) {
+        self.uncover_tabs();
+        if let Some(page) = self.rebase_page.as_mut() {
+            page.hidden = false;
+        }
+    }
+
+    /// Stop after step `i`.
+    fn rebase_add_break(&mut self, i: usize) {
+        let Some(page) = self.rebase_page.as_mut() else { return };
+        page.breaks += 1;
+        page.items.insert(i + 1, TodoItem { hash: format!("break-{}", page.breaks), subject: String::new(), action: TodoAction::Break });
+        page.messages.insert(i + 1, LineInput::new(""));
+        page.focus = None;
+    }
+
+    fn rebase_remove_break(&mut self, i: usize) {
+        let Some(page) = self.rebase_page.as_mut().filter(|p| p.items.get(i).is_some_and(|item| item.action == TodoAction::Break)) else { return };
+        page.items.remove(i);
+        page.messages.remove(i);
+        page.focus = None;
     }
 
     fn rebase_set_action(&mut self, i: usize, label: &str) {
@@ -75,7 +109,7 @@ impl Workspace {
                 _ => item.clone(),
             })
             .collect();
-        if let Err(problem) = git::rebase_todo(&items) {
+        if let Err(problem) = git::rebase_todo(&items, "") {
             self.set_status(problem);
             return;
         }
@@ -110,10 +144,11 @@ impl Workspace {
     }
 
     pub(crate) fn render_rebase_page(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        let page = self.rebase_page.as_ref()?;
+        let page = self.rebase_page.as_ref().filter(|p| !p.hidden)?;
         let t = self.theme.clone();
         let left = if self.sidebar_visible { self.sidebar_width() } else { 0.0 };
-        let count = page.items.len();
+        let steps = page.items.len();
+        let count = page.items.iter().filter(|i| i.action != TodoAction::Break).count();
 
         let stop = self.stop_in(Layer::Page);
         let rows: Vec<AnyElement> = page
@@ -123,6 +158,7 @@ impl Workspace {
             .map(|(i, item)| {
                 let current = item.action.label();
                 let dropped = current == "drop";
+                let is_break = item.action == TodoAction::Break;
                 let chips: Vec<AnyElement> = ACTIONS.iter().map(|(label, meaning)| {
                     let (label, chosen) = (*label, *label == current);
                     div()
@@ -165,6 +201,23 @@ impl Workspace {
                         }))
                         .child(crate::icons::glyph(icon, 1.0, if enabled { t.text } else { t.border }))
                 };
+                let small = |id: String, label: &str, tip: &str| {
+                    div()
+                        .id(SharedString::from(id))
+                        .flex_none()
+                        .px_2()
+                        .h(rems(1.5))
+                        .flex()
+                        .items_center()
+                        .rounded_sm()
+                        .cursor_pointer()
+                        .text_xs()
+                        .text_color(rgb(t.dim))
+                        .hover(|s| s.bg(rgb(t.border)))
+                        .tooltip(self.tooltip(tip, None))
+                        .control(&stop)
+                        .child(label.to_owned())
+                };
                 let subject: AnyElement = if matches!(item.action, TodoAction::Reword(_)) {
                     let focused = page.focus == Some(i);
                     div()
@@ -192,10 +245,25 @@ impl Workspace {
                     .border_b_1()
                     .border_color(rgb(t.border))
                     .child(arrow(format!("rebase-up-{}", item.hash).into(), crate::codicons::ARROW_UP, "Move Up", -1, i > 0, cx))
-                    .child(arrow(format!("rebase-down-{}", item.hash).into(), crate::codicons::ARROW_DOWN, "Move Down", 1, i + 1 < count, cx))
-                    .child(div().flex().flex_row().gap_1().flex_none().children(chips))
-                    .child(div().flex_none().w(rems(4.5)).text_xs().font_family(self.code_font.clone()).text_color(rgb(t.dim)).child(item.hash.chars().take(8).collect::<String>()))
-                    .child(subject)
+                    .child(arrow(format!("rebase-down-{}", item.hash).into(), crate::codicons::ARROW_DOWN, "Move Down", 1, i + 1 < steps, cx))
+                    .map(|d| {
+                        if is_break {
+                            return d
+                                .child(div().flex_none().px_2().h(rems(1.5)).flex().items_center().rounded_sm().text_xs().bg(rgb(t.selection)).child("break"))
+                                .child(crate::icons::label("Stop here until you continue").flex_1().text_color(rgb(t.dim)))
+                                .child(small(format!("rebase-remove-{}", item.hash), "Remove", "Remove This Break").on_click(cx.listener(move |this, _, _, cx| {
+                                    this.rebase_remove_break(i);
+                                    cx.notify();
+                                })));
+                        }
+                        d.child(div().flex().flex_row().gap_1().flex_none().children(chips))
+                            .child(div().flex_none().w(rems(4.5)).text_xs().font_family(self.code_font.clone()).text_color(rgb(t.dim)).child(item.hash.chars().take(8).collect::<String>()))
+                            .child(subject)
+                            .child(small(format!("rebase-break-{}", item.hash), "Add break", "Add a Break After This Commit").on_click(cx.listener(move |this, _, _, cx| {
+                                this.rebase_add_break(i);
+                                cx.notify();
+                            })))
+                    })
                     .into_any_element()
             })
             .collect();
