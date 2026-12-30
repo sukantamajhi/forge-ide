@@ -50,7 +50,7 @@
   <main id="main" tabindex="-1">
     <div class="wrap page-head">
       <h1>Install Bracer</h1>
-      <p class="lead">Version 0.6.0, for Windows and Linux.</p>
+      <p class="lead">Version 0.6.1, for Windows and Linux.</p>
     </div>
     <div class="wrap doc">
       <details class="outline" open>
@@ -71,9 +71,9 @@
 <div class="table"><table class="stack">
   <thead><tr><th scope="col">System</th><th scope="col">Download</th><th scope="col">Size</th></tr></thead>
   <tbody>
-    <tr><th scope="row">Windows 10 or 11, 64-bit</th><td><a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.0/Bracer-Setup-0.6.0.exe">Bracer-Setup-0.6.0.exe</a></td><td>8 MB</td></tr>
-    <tr><th scope="row">Ubuntu 22.04 or newer, Debian 12 or newer</th><td><a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.0/bracer_0.6.0_amd64.deb">bracer_0.6.0_amd64.deb</a></td><td>11 MB</td></tr>
-    <tr><th scope="row">Other Linux, 64-bit, glibc 2.35 or newer</th><td><a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.0/bracer-0.6.0-linux-x86_64.tar.gz">bracer-0.6.0-linux-x86_64.tar.gz</a></td><td>14 MB</td></tr>
+    <tr><th scope="row">Windows 10 or 11, 64-bit</th><td><a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.1/Bracer-Setup-0.6.1.exe">Bracer-Setup-0.6.1.exe</a></td><td>8 MB</td></tr>
+    <tr><th scope="row">Ubuntu 22.04 or newer, Debian 12 or newer</th><td><a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.1/bracer_0.6.1_amd64.deb">bracer_0.6.1_amd64.deb</a></td><td>11 MB</td></tr>
+    <tr><th scope="row">Other Linux, 64-bit, glibc 2.35 or newer</th><td><a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.1/bracer-0.6.1-linux-x86_64.tar.gz">bracer-0.6.1-linux-x86_64.tar.gz</a></td><td>14 MB</td></tr>
   </tbody>
 </table></div>
 <p style="margin-top: 1rem">There is no macOS version yet. Older versions are on the <a href="https://github.com/sukantamajhi/forge-ide/releases">releases page</a>.</p>
@@ -82,7 +82,7 @@
       <section aria-labelledby="windows">
 <h2 id="windows">Windows</h2>
 <ol class="steps">
-  <li><a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.0/Bracer-Setup-0.6.0.exe">Download the installer</a> and run it. It needs no administrator rights.</li>
+  <li><a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.1/Bracer-Setup-0.6.1.exe">Download the installer</a> and run it. It needs no administrator rights.</li>
   <li>If Windows says “Windows protected your PC”, choose <strong>More info</strong>, then <strong>Run anyway</strong>. This appears because the installer is not signed.</li>
   <li>Pick the extras you want: a desktop icon, <strong>Open with Bracer</strong> in right-click menus, and <code>bracer</code> on your <code>PATH</code>.</li>
 </ol>
@@ -99,11 +99,11 @@
 <div class="cmd"><pre><code data-install>curl -fsSL __SITE_URL__/install.sh | sh</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
 <p>You can <a href="/install.sh">read the script</a> before you run it.</p>
 <h3 id="ubuntu-and-debian">Ubuntu and Debian</h3>
-<p>To install for everyone on the computer, download <a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.0/bracer_0.6.0_amd64.deb">the .deb file</a> and run this in the same folder.</p>
-<div class="cmd"><pre><code>sudo apt install ./bracer_0.6.0_amd64.deb</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
+<p>To install for everyone on the computer, download <a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.1/bracer_0.6.1_amd64.deb">the .deb file</a> and run this in the same folder.</p>
+<div class="cmd"><pre><code>sudo apt install ./bracer_0.6.1_amd64.deb</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
 <h3>By hand</h3>
-<p>Unpack <a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.0/bracer-0.6.0-linux-x86_64.tar.gz">the .tar.gz file</a> and run its installer.</p>
-<div class="cmd"><pre><code>tar -xzf bracer-0.6.0-linux-x86_64.tar.gz</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
+<p>Unpack <a href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.6.1/bracer-0.6.1-linux-x86_64.tar.gz">the .tar.gz file</a> and run its installer.</p>
+<div class="cmd"><pre><code>tar -xzf bracer-0.6.1-linux-x86_64.tar.gz</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
 <p>Then run <code>./install.sh</code> in the folder it made.</p>
 <h3>Uninstall</h3>
 <p>Run <code>sudo apt remove bracer</code> if you used the .deb file. Otherwise run <code>./install.sh --uninstall</code> in the unpacked folder. Your settings stay in <code>~/.config/forge</code>.</p>
@@ -155,9 +155,9 @@
 <h2 id="verify">Check a download</h2>
 <p>GitHub shows a SHA-256 beside each file on the <a href="https://github.com/sukantamajhi/forge-ide/releases/latest">releases page</a>. Compare it with the one you get here.</p>
 <h3>Windows, in PowerShell</h3>
-<div class="cmd"><pre><code>Get-FileHash .\Bracer-Setup-0.6.0.exe</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
+<div class="cmd"><pre><code>Get-FileHash .\Bracer-Setup-0.6.1.exe</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
 <h3>Linux</h3>
-<div class="cmd"><pre><code>sha256sum bracer_0.6.0_amd64.deb</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
+<div class="cmd"><pre><code>sha256sum bracer_0.6.1_amd64.deb</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
       </section>
 
       <section aria-labelledby="build">
