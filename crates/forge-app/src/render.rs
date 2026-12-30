@@ -2384,7 +2384,7 @@ impl Workspace {
                     .bg(rgb(t.sidebar))
                     .child(tab(format!("PROBLEMS {problem_count}"), PanelView::Problems, cx))
                     .child(tab("TERMINAL".to_owned(), PanelView::Terminal, cx))
-                    .child(tab(format!("REFERENCES {}", self.references.len()), PanelView::References, cx))
+                    .child(tab(format!("{} {}", self.references_title, self.references.len()), PanelView::References, cx))
                     .child(tab("DEBUG".to_owned(), PanelView::Debug, cx))
                     .child(tab("GRAPH".to_owned(), PanelView::Graph, cx))
                     .child(tab("TIMELINE".to_owned(), PanelView::Timeline, cx))

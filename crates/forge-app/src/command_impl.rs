@@ -10,7 +10,7 @@ use forge_text::words::word_range_at;
 use forge_text::{Selection, SelectionSet};
 use gpui::{ClipboardItem, Context, PathPromptOptions};
 
-use crate::lsp::RequestTag;
+use crate::lsp::{HierarchyKind, RequestTag};
 use crate::workspace::{same_path, Focus, Group, OverlayKind, PanelView, SidebarView, View, Workspace};
 
 impl Workspace {
@@ -275,6 +275,11 @@ impl Workspace {
             TriggerParameterHints => self.request_signature(),
             ShowHover => self.show_hover_at_caret(),
             Rename => self.rename_symbol(),
+            PeekDefinition => self.request_at("textDocument/definition", RequestTag::PeekDefinition),
+            ShowIncomingCalls => self.request_hierarchy(HierarchyKind::IncomingCalls),
+            ShowOutgoingCalls => self.request_hierarchy(HierarchyKind::OutgoingCalls),
+            ShowSupertypes => self.request_hierarchy(HierarchyKind::Supertypes),
+            ShowSubtypes => self.request_hierarchy(HierarchyKind::Subtypes),
             FindReferences => self.request_at("textDocument/references", RequestTag::References),
             QuickFix => self.quick_fix(),
             FormatDocument => self.format_document(false),

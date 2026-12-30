@@ -861,6 +861,8 @@ pub(crate) struct Workspace {
     pub symbols: Vec<Symbol>,
     pub code_actions: Vec<CodeAction>,
     pub references: Vec<RefEntry>,
+    /// What the References panel lists: `REFERENCES`, `DEFINITION`, `INCOMING CALLS`...
+    pub references_title: &'static str,
     /// The candidates offered by the Definitions picker.
     pub definitions: Vec<RefEntry>,
     /// The last answer to `workspace/symbol`.
@@ -1151,6 +1153,7 @@ impl Workspace {
             symbols: Vec::new(),
             code_actions: Vec::new(),
             references: Vec::new(),
+            references_title: "REFERENCES",
             definitions: Vec::new(),
             reference_selected: 0,
             problem_selected: 0,
@@ -2156,6 +2159,33 @@ impl Workspace {
         self.lsp.request(language, "textDocument/signatureHelp", text_document_position(&uri, at), RequestTag::Signature(id));
     }
 
+    /// Put locations in the References panel under a title, without moving the caret.
+    pub fn show_in_references(&mut self, title: &'static str, locations: Vec<Location>) {
+        let entries = locations
+            .into_iter()
+            .take(500)
+            .map(|location| {
+                let preview = self.line_preview(&location);
+                RefEntry { location, preview }
+            })
+            .collect();
+        self.set_references(title, entries);
+    }
+
+    pub(crate) fn set_references(&mut self, title: &'static str, entries: Vec<RefEntry>) {
+        self.references = entries;
+        self.references_title = title;
+        self.reference_selected = 0;
+        self.panel_view = PanelView::References;
+        self.panel_visible = true;
+        self.set_status(format!("{} {}", self.references.len(), title.to_lowercase()));
+    }
+
+    /// Call or type hierarchy of the symbol under the caret: ask for the item, then for its calls or types.
+    pub fn request_hierarchy(&mut self, kind: crate::lsp::HierarchyKind) {
+        self.request_at(kind.prepare_method(), RequestTag::HierarchyPrepare(kind));
+    }
+
     pub fn request_at(&mut self, method: &str, tag: RequestTag) {
         let Some((language, uri, at)) = self.lsp_target() else {
             let language = self.active_doc().and_then(|d| d.language);
@@ -2311,12 +2341,42 @@ impl Workspace {
                 }
             }
             RequestTag::Signature(_) => self.signature = parse_signature_help(&result),
+            RequestTag::PeekDefinition => {
+                let locations = parse_locations(&result);
+                if locations.is_empty() {
+                    self.set_status("No definition found");
+                    return;
+                }
+                self.show_in_references("DEFINITION", locations);
+            }
+            RequestTag::HierarchyPrepare(kind) => {
+                let first = result.as_array().and_then(|a| a.first()).cloned();
+                let (Some(item), Some((language, _, _))) = (first, self.lsp_target()) else {
+                    self.set_status(format!("{}: the language server found nothing here (or does not support it)", kind.title().to_lowercase()));
+                    return;
+                };
+                self.lsp.request(language, kind.method(), serde_json::json!({ "item": item }), RequestTag::HierarchyResult(kind));
+            }
+            RequestTag::HierarchyResult(kind) => {
+                let items = forge_lsp::parse_hierarchy_items(&result);
+                if items.is_empty() {
+                    self.set_status(format!("No {} found", kind.title().to_lowercase()));
+                    return;
+                }
+                let entries: Vec<RefEntry> = items
+                    .into_iter()
+                    .take(500)
+                    .map(|i| RefEntry { preview: match &i.detail { Some(d) => format!("{}  {d}", i.name), None => i.name.clone() }, location: i.location })
+                    .collect();
+                self.set_references(kind.title(), entries);
+            }
             RequestTag::References => {
                 let locations = parse_locations(&result);
                 if locations.is_empty() {
                     self.set_status("No references found");
                     return;
                 }
+                self.references_title = "REFERENCES";
                 self.references = locations
                     .into_iter()
                     .take(500)

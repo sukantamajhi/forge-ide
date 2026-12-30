@@ -20,6 +20,41 @@ type Response = Receiver<Result<Value, Value>>;
 
 /// What a pending request was for, so its response can be routed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HierarchyKind {
+    IncomingCalls,
+    OutgoingCalls,
+    Supertypes,
+    Subtypes,
+}
+
+impl HierarchyKind {
+    pub fn prepare_method(self) -> &'static str {
+        match self {
+            Self::IncomingCalls | Self::OutgoingCalls => "textDocument/prepareCallHierarchy",
+            Self::Supertypes | Self::Subtypes => "textDocument/prepareTypeHierarchy",
+        }
+    }
+
+    pub fn method(self) -> &'static str {
+        match self {
+            Self::IncomingCalls => "callHierarchy/incomingCalls",
+            Self::OutgoingCalls => "callHierarchy/outgoingCalls",
+            Self::Supertypes => "typeHierarchy/supertypes",
+            Self::Subtypes => "typeHierarchy/subtypes",
+        }
+    }
+
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::IncomingCalls => "INCOMING CALLS",
+            Self::OutgoingCalls => "OUTGOING CALLS",
+            Self::Supertypes => "SUPERTYPES",
+            Self::Subtypes => "SUBTYPES",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RequestTag {
     /// Carries the request number so stale responses can be dropped.
     Completion(u64),
@@ -32,6 +67,12 @@ pub enum RequestTag {
     /// Format the document; save afterwards when set (format on save).
     Format { then_save: bool },
     Symbols,
+    /// `textDocument/definition` shown in the References panel without leaving the file.
+    PeekDefinition,
+    /// The first step of a hierarchy request: the item under the caret.
+    HierarchyPrepare(HierarchyKind),
+    /// The second step: the calls or types around that item.
+    HierarchyResult(HierarchyKind),
     /// `workspace/symbol` for the Go to Symbol in Workspace picker.
     WorkspaceSymbols,
     /// `textDocument/semanticTokens/full` for the open file.

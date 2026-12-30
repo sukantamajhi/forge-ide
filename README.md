@@ -450,7 +450,7 @@ run yet**: that is the next step and needs you to choose which ones.
 - **Workbench:** Remove Folder from Workspace and `.code-workspace` files, drag-and-drop of text, restoring
   a second editor group's tabs after a restart, Alt+letter access keys for the menu bar, Share / Open Changes /
   Open on Remote / Timeline / Add to Chat entries in the Explorer menus.
-- **Language features:** Peek Definition / References, Call Hierarchy, Type
+- **Language features:** an inline Peek widget (Peek Definition lists in the References panel instead), expandable hierarchy trees, Type
   Hierarchy, Code Lens, Linked Editing, workspace symbol search (Ctrl+T), a permanent Outline view (only a symbol picker),
   bookmarks, a Search Editor, spell checking.
 - **Not verified against a running server:** Format Selection and Organize Imports (they build and send the requests, but were

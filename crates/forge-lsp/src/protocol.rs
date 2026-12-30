@@ -332,6 +332,31 @@ pub fn parse_workspace_edit(edit: &Value) -> Vec<FileEdits> {
     out
 }
 
+/// An entry of a call or type hierarchy.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HierarchyItem {
+    pub name: String,
+    pub detail: Option<String>,
+    pub kind: u32,
+    pub location: Location,
+}
+
+/// `callHierarchy/incomingCalls` (`{ from }`), `outgoingCalls` (`{ to }`) and `typeHierarchy/supertypes` / `subtypes`
+/// (plain items) answers, or the items of a `prepare...Hierarchy` answer.
+pub fn parse_hierarchy_items(result: &Value) -> Vec<HierarchyItem> {
+    let Some(entries) = result.as_array() else { return Vec::new() };
+    entries
+        .iter()
+        .filter_map(|e| {
+            let item = e.get("from").or_else(|| e.get("to")).unwrap_or(e);
+            let name = string_field(item, "name")?;
+            let uri = uri_to_path(item.get("uri")?.as_str()?)?;
+            let r = item.get("selectionRange").or_else(|| item.get("range")).and_then(range)?;
+            Some(HierarchyItem { name, detail: string_field(item, "detail").filter(|d| !d.is_empty()), kind: item.get("kind").and_then(Value::as_u64).unwrap_or(0) as u32, location: Location { path: uri, range: r } })
+        })
+        .collect()
+}
+
 /// One answer of `workspace/symbol`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WorkspaceSymbol {
@@ -751,6 +776,24 @@ mod tests {
 
 #[cfg(test)]
 mod extras_tests {
+    #[test]
+    fn hierarchy_answers_in_every_shape() {
+        let item = |n: &str| serde_json::json!({ "name": n, "kind": 12, "detail": "mod a", "uri": "file:///p/a.rs",
+            "range": { "start": { "line": 1, "character": 0 }, "end": { "line": 9, "character": 1 } },
+            "selectionRange": { "start": { "line": 2, "character": 3 }, "end": { "line": 2, "character": 6 } } });
+        let incoming = serde_json::json!([{ "from": item("caller"), "fromRanges": [] }]);
+        let outgoing = serde_json::json!([{ "to": item("callee"), "fromRanges": [] }]);
+        let plain = serde_json::json!([item("Base")]);
+        for (v, name) in [(incoming, "caller"), (outgoing, "callee"), (plain, "Base")] {
+            let out = parse_hierarchy_items(&v);
+            assert_eq!(out.len(), 1);
+            assert_eq!(out[0].name, name);
+            assert_eq!(out[0].location.range.start.line, 2, "the selection range wins over the whole range");
+            assert_eq!(out[0].detail.as_deref(), Some("mod a"));
+        }
+        assert!(parse_hierarchy_items(&serde_json::json!(null)).is_empty());
+    }
+
     #[test]
     fn workspace_symbols_accept_both_shapes() {
         let result = serde_json::json!([

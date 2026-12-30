@@ -176,6 +176,11 @@ commands! {
     TriggerParameterHints, "editor.action.triggerParameterHints", "Trigger Parameter Hints", ["ctrl+shift+space"];
     ShowHover, "editor.action.showHover", "Show or Focus Hover", ["ctrl+k ctrl+i"];
     Rename, "editor.action.rename", "Rename Symbol", ["f2"];
+    PeekDefinition, "editor.action.peekDefinition", "Peek Definition", ["alt+f12"];
+    ShowIncomingCalls, "references-view.showCallHierarchy", "Show Call Hierarchy (Incoming Calls)", ["shift+alt+h"];
+    ShowOutgoingCalls, "references-view.showOutgoingCalls", "Show Outgoing Calls", [];
+    ShowSupertypes, "references-view.showSupertypes", "Show Supertypes", [];
+    ShowSubtypes, "references-view.showSubtypes", "Show Subtypes", [];
     FindReferences, "editor.action.goToReferences", "Go to References", ["shift+f12"];
     QuickFix, "editor.action.quickFix", "Quick Fix...", ["ctrl+."];
     FormatDocument, "editor.action.formatDocument", "Format Document", ["shift+alt+f"];

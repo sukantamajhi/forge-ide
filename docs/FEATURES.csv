@@ -26,8 +26,8 @@ F-024,Navigation,Zen mode,Done,,App,Hides side bar and panel only,,2026-10-30
 F-025,Navigation,Compare two files,Done,,App,Uses git diff --no-index; git must be installed,,2026-10-30
 F-026,Navigation,Outline (symbol picker),Partial,Medium,App,Picker only; no permanent tree view,,2026-10-30
 F-027,Navigation,Workspace symbol search (Ctrl+T),Not started,Medium,,Needs workspace/symbol request and an overlay,,2026-10-30
-F-028,Navigation,Peek Definition / References,Not started,Medium,,,,2026-10-30
-F-029,Navigation,Call Hierarchy and Type Hierarchy,Not started,Low,,,,2026-10-30
+F-028,Navigation,Peek Definition / References,Partial,Medium,Tests,Peek Definition (Alt+F12) lists the result in the References panel without moving the caret; it is a panel not an inline widget; not driven against a server,,2026-12-30
+F-029,Navigation,Call Hierarchy and Type Hierarchy,Partial,Low,Tests,Incoming/Outgoing calls and Supertypes/Subtypes in the References panel; parser unit-tested; not driven against a server; no expandable tree,,2026-12-30
 F-030,Navigation,Search Editor,Not started,Low,,,,2026-10-30
 F-031,Workbench,Menu bar (File Edit Selection View Go Run Terminal Help),Done,,App,Mouse only,,2026-10-30
 F-032,Workbench,Menu bar access keys (Alt+F etc.),Not started,Low,,,,2026-10-30
