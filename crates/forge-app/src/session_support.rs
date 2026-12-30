@@ -17,7 +17,7 @@ impl Workspace {
         let mut active = 0;
         for (vi, view) in group.views.iter().enumerate() {
             let doc = &self.docs[view.doc];
-            if doc.readonly || !doc.path.is_file() {
+            if !doc.shows_file() || !doc.path.is_file() {
                 continue;
             }
             if vi == group.active {

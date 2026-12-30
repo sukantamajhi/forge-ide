@@ -14,7 +14,7 @@ pub(crate) enum Part {
     Title,
     Sidebar,
     Tabs,
-    /// The text of the editor, which has no buttons.
+    /// The text of the editor, which has no buttons, or a page that takes its place.
     Editor,
     Find,
     Panel,
@@ -118,7 +118,7 @@ impl Stop {
 
 impl Workspace {
     fn layer(&self) -> Layer {
-        if self.overlay.is_some() || self.image_page.is_some() || self.conflict_page.is_some() || self.rebase_page.is_some() {
+        if self.overlay.is_some() || self.conflict_page.is_some() || self.rebase_page.is_some() {
             Layer::Covered
         } else if self.settings_open {
             Layer::Settings
@@ -233,13 +233,20 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Whether the tab in front is a page: an extension, a picture, or a diff side by side.
+    pub(crate) fn shows_page(&self) -> bool {
+        self.active_doc().is_some_and(|d| d.is_page()) || (self.settings.diff_side_by_side && self.active_diff_target().is_some())
+    }
+
     /// Whether Tab leaves the text for the buttons beside it. In an editor and a terminal it is a key like any other.
     fn tab_leaves_text(&self, back: bool) -> bool {
         match self.layer() {
             Layer::Covered => false,
             Layer::Settings => true,
             Layer::Window => match self.focus {
-                Focus::Editor | Focus::Terminal => false,
+                // A page has buttons and no text.
+                Focus::Editor => self.shows_page(),
+                Focus::Terminal => false,
                 Focus::Explorer | Focus::Scm | Focus::Extensions => true,
                 // Tab goes to the box for the replacement first.
                 Focus::Search => !self.search.replace_open || self.search.replace_focused != back,

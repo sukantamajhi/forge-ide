@@ -63,6 +63,13 @@ impl Workspace {
             })
     }
 
+    /// The width of the text beside an extension's icon. Inside a list that scrolls, a text is shortened with "…" only when
+    /// its width is given.
+    fn ext_text_width(&self) -> f32 {
+        let rem = 16.0 * self.settings.font_size / 14.0;
+        (self.sidebar_width() - 1.0 - (0.75 + 2.5 + 0.5) * rem - crate::scroll::ROW_END).max(40.0)
+    }
+
     fn ext_heading(&self, text: String) -> AnyElement {
         div().px_3().pt_2().pb_1().text_xs().font_weight(FontWeight::BOLD).text_color(rgb(self.theme.dim)).child(text).into_any_element()
     }
@@ -122,9 +129,9 @@ impl Workspace {
                         div()
                             .flex()
                             .flex_col()
-                            .flex_1()
-                            .min_w_0()
-                            .child(div().flex().flex_row().gap_1().items_baseline().child(crate::icons::label(name).font_weight(FontWeight::MEDIUM)).child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(e.manifest.version.clone())))
+                            .flex_none()
+                            .w(px(self.ext_text_width() - 2.25 * 16.0 * self.settings.font_size / 14.0))
+                            .child(div().flex().flex_row().gap_1().items_center().child(crate::icons::label(name).font_weight(FontWeight::MEDIUM)).child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(e.manifest.version.clone())))
                             .child(crate::icons::label(summary).text_xs().text_color(rgb(t.dim)))
                             .child(crate::icons::label(e.id()).text_xs().text_color(rgb(t.dim))),
                     )
@@ -236,9 +243,9 @@ impl Workspace {
                 div()
                     .flex()
                     .flex_col()
-                    .flex_1()
-                    .min_w_0()
-                    .child(div().flex().flex_row().gap_1().items_baseline().child(crate::icons::label(listing.display_name.clone()).font_weight(FontWeight::MEDIUM)).child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(listing.version.clone())))
+                    .flex_none()
+                    .w(px(self.ext_text_width()))
+                    .child(div().flex().flex_row().gap_1().items_center().child(crate::icons::label(listing.display_name.clone()).font_weight(FontWeight::MEDIUM)).child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(listing.version.clone())))
                     .child(crate::icons::label(listing.description.clone()).text_xs().text_color(rgb(t.dim)))
                     .child(
                         div()
@@ -399,7 +406,7 @@ impl Workspace {
         let d = self.docs.get(doc_ix)?.ext_page.as_deref()?;
         let (id, state) = (d.id.clone(), d.list.clone());
         let row = cx.processor(move |this: &mut Workspace, ix: usize, _: &mut Window, cx: &mut Context<Workspace>| this.ext_page_row(&id, ix, cx));
-        Some(div().size_full().bg(rgb(self.theme.bg)).text_color(rgb(self.theme.text)).child(list(state, row).size_full()).into_any_element())
+        Some(div().size_full().bg(rgb(self.theme.bg)).text_color(rgb(self.theme.text)).font_family(self.ui_font.clone()).child(list(state, row).size_full()).into_any_element())
     }
 
     /// Row `ix` of the extension page `id`, centred in a column.

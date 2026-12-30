@@ -366,7 +366,7 @@ impl Workspace {
                     cx.stop_propagation();
                     this.open_tab_context_menu(g, vi, ev.position, cx);
                 }))
-                .child(if doc.ext_page.is_some() { crate::icons::glyph(crate::codicons::EXTENSIONS, 1.0, t.dim) } else { file_icon(self.icon_theme.as_ref(), &doc.name()) })
+                .child(if doc.ext_page.is_some() { crate::icons::glyph(crate::codicons::EXTENSIONS, 1.0, t.dim) } else { file_icon(self.icon_theme.as_ref(), &crate::diff_view::parse_target(&doc.path).map_or_else(|| doc.name(), |d| d.rel)) })
                 .child(div().when(view.preview, |d| d.italic()).child(doc.name()))
                 .child(
                     div()
@@ -502,7 +502,7 @@ impl Workspace {
         };
         let mut crumbs: Vec<gpui::Stateful<Div>> = Vec::new();
         if let Some(doc) = doc {
-            let inside = doc.path.strip_prefix(self.root()).ok().filter(|_| !doc.readonly && !doc.untitled);
+            let inside = doc.path.strip_prefix(self.root()).ok().filter(|_| doc.shows_file() && !doc.untitled);
             if let Some(path) = inside {
                 let mut folder = self.root().to_path_buf();
                 let names: Vec<String> = path.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
@@ -524,7 +524,7 @@ impl Workspace {
                     );
                 }
             } else {
-                let name = if doc.readonly || doc.untitled { doc.name() } else { doc.path.display().to_string() };
+                let name = if !doc.shows_file() || doc.untitled { doc.name() } else { doc.path.display().to_string() };
                 crumbs.push(crumb(("crumb-path", g * 1000), None, name));
             }
             // The symbols are those of the editor that has the keyboard.
@@ -571,13 +571,13 @@ impl Workspace {
     fn render_group(&mut self, g: usize, cx: &mut Context<Self>) -> Div {
         let t = self.theme.clone();
         let has_views = !self.groups[g].views.is_empty();
-        let ext_page = self.groups[g].views.get(self.groups[g].active).map(|v| v.doc).filter(|&d| self.docs[d].ext_page.is_some());
         let diff = if self.settings.diff_side_by_side && has_views { self.diff_target_in(g) } else { None };
         if self.full_preview_shown(g) {
             self.ensure_markdown(g);
             self.ensure_csv(g);
         }
-        let body: AnyElement = if let Some(page) = ext_page.and_then(|d| self.render_ext_page(d, cx)) {
+        let page = has_views.then(|| self.groups[g].views[self.groups[g].active].doc);
+        let body: AnyElement = if let Some(page) = page.and_then(|d| self.render_ext_page(d, cx).or_else(|| self.render_image_page(d, cx))) {
             page
         } else if let Some(page) = self.full_preview_shown(g).then(|| if self.is_csv(g) { self.render_csv_full(g, cx) } else { self.render_markdown_full(g, cx) }).flatten() {
             page
@@ -614,6 +614,7 @@ impl Workspace {
                     .on_drop(cx.listener(move |this, dragged: &crate::explorer_dnd::DraggedTab, _, cx| {
                         this.move_tab(dragged.group, dragged.index, g, None, cx);
                     }))
+                    .children((g == self.focused_group && self.shows_page()).then(|| self.part_marker(Part::Editor)))
                     .child(body).children((g == self.focused_group && self.find.open && has_views).then(|| self.render_find_widget(cx))))
     }
 
@@ -781,7 +782,7 @@ impl Workspace {
         }
         let view = self.groups.get(g)?.views.get(self.groups[g].active)?;
         let doc = &self.docs[view.doc];
-        if doc.diff || doc.ext_page.is_some() || view.wrap.is_some() {
+        if doc.diff || doc.is_page() || view.wrap.is_some() {
             return None;
         }
         let line_h = self.line_height();
@@ -820,16 +821,7 @@ impl Workspace {
                             (None, Some(tm)) => tm.highlight_lines(doc.buffer.rope(), line..line + 1),
                             (None, None) => Vec::new(),
                         };
-                        let runs: Vec<(Range<usize>, HighlightStyle)> = spans
-                            .first()
-                            .map(|spans| {
-                                spans
-                                    .iter()
-                                    .filter(|s| s.end_col < byte_of_col.len())
-                                    .map(|s| (byte_of_col[s.start_col]..byte_of_col[s.end_col], HighlightStyle { color: Some(rgb(t.syntax_color(s.class)).into()), ..Default::default() }))
-                                    .collect()
-                            })
-                            .unwrap_or_default();
+                        let runs = spans.first().map(|spans| crate::code_colors::runs(spans, &byte_of_col, t)).unwrap_or_default();
                         (shown, runs)
                     })
                     .clone();
@@ -2636,10 +2628,10 @@ impl Workspace {
     }
 
     fn render_terminal(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = &self.theme;
         let Some(terminal) = self.terminals.get(self.active_terminal) else {
-            return div().p_3().text_color(rgb(t.dim)).child("No terminal is running. Press Ctrl+` to start one.").into_any_element();
+            return self.empty_panel(crate::codicons::TERMINAL, "No terminal is running", "", Some(("New Terminal", Command::NewTerminal)), cx);
         };
+        let t = &self.theme;
         let (rows, _) = terminal.size();
         let (scrolled, history) = terminal.scroll_position();
         // The caret belongs to the live screen: hide it while looking at older output.
@@ -2728,7 +2720,6 @@ impl Workspace {
     }
 
     fn render_problems(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = &self.theme;
         let mut rows: Vec<(std::path::PathBuf, usize, usize, Severity, String)> = Vec::new();
         for doc in &self.docs {
             for d in doc.diagnostics.iter().filter(|d| d.severity != Severity::Hint) {
@@ -2737,7 +2728,7 @@ impl Workspace {
         }
         rows.sort_by(|a, b| (a.3 as u8, &a.0, a.1).cmp(&(b.3 as u8, &b.0, b.1)));
         if rows.is_empty() {
-            return div().p_3().text_color(rgb(t.dim)).child("No problems have been detected in the open files.").into_any_element();
+            return self.empty_panel(crate::codicons::CHECK, "No problems found", "Errors and warnings in the files you have open are listed here.", None, cx);
         }
         let count = rows.len();
         let selected = self.problem_selected;
@@ -2786,9 +2777,8 @@ impl Workspace {
     }
 
     fn render_references(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = &self.theme;
         if self.references.is_empty() {
-            return div().p_3().text_color(rgb(t.dim)).child("No references. Put the cursor on a symbol and press Shift+F12.").into_any_element();
+            return self.empty_panel(crate::codicons::REFERENCES, "No references to show", "Put the caret on a name in the code, then look for every place it is used.", Some(("Go to References", Command::FindReferences)), cx);
         }
         let list = uniform_list(
             "references",
@@ -2865,6 +2855,7 @@ impl Workspace {
         let rows = state.visible_window().map(|ix| {
             let item = &state.items[ix];
             let selected = ix == state.selected;
+            let (icon, color) = crate::completion::kind_icon(item.kind, t);
             div()
                 .id(("completion", ix))
                 .cursor_pointer()
@@ -2879,16 +2870,31 @@ impl Workspace {
                 }))
                 .flex()
                 .flex_row()
-                .gap_3()
-                .px_2()
+                .gap_2()
+                .pl_2()
+                .pr_3()
                 .h(rems(1.375))
                 .items_center()
                 .whitespace_nowrap()
                 .bg(rgb(if selected { t.selection } else { t.popup }))
-                .child(item.label.clone())
-                .children(item.detail.clone().map(|d| div().text_color(rgb(if selected { t.text } else { t.dim })).text_xs().child(d)))
+                .child(crate::icons::glyph(icon, 1.0, if selected { t.text } else { color }))
+                .child(crate::icons::label(item.label.clone()).max_w(rems(31.0)))
+                .child(div().flex_1())
+                .children(item.detail.clone().filter(|d| *d != item.label).map(|d| {
+                    // What it is comes second to its name, so it gives way first.
+                    let mut detail = crate::icons::label(d).ml_2().max_w(rems(18.0)).font_family(self.ui_font.clone()).text_color(rgb(if selected { t.text } else { t.dim })).text_xs();
+                    detail.style().flex_shrink = Some(1000.0);
+                    detail
+                }))
         });
-        Some(div().absolute().left(x).top(y).min_w(rems(17.5)).max_w(rems(35.0)).py_1().bg(rgb(t.popup)).border_1().border_color(rgb(t.border)).rounded_md().shadow_lg().occlude().children(rows))
+        // There are more than fit: show where these are among them.
+        let (shown, total) = (state.visible_window(), state.items.len());
+        let bar = (shown.len() < total).then(|| {
+            let thumb = (shown.len() as f32 / total as f32).max(0.1);
+            let top = shown.start as f32 / (total - shown.len()) as f32 * (1.0 - thumb);
+            div().absolute().top_1().bottom_1().right(px(2.0)).w(px(4.0)).child(div().absolute().w_full().rounded_full().bg(rgb(t.dim)).opacity(0.6).top(relative(top)).h(relative(thumb)))
+        });
+        Some(div().absolute().left(x).top(y).min_w(rems(17.5)).max_w(rems(35.0)).py_1().bg(rgb(t.popup)).border_1().border_color(rgb(t.border)).rounded_md().shadow_lg().occlude().children(rows).children(bar))
     }
 
     fn render_hover(&self) -> Option<Div> {
@@ -3142,6 +3148,8 @@ impl Workspace {
         let (errors, warnings) = self.docs.iter().fold((0, 0), |(e, w), d| {
             (e + d.diagnostics.iter().filter(|x| x.severity == Severity::Error).count(), w + d.diagnostics.iter().filter(|x| x.severity == Severity::Warning).count())
         });
+        // A page has no lines, and is in no language.
+        let doc = doc.filter(|d| !d.is_page());
         let has_doc = doc.is_some() && view.is_some();
         let mut parts: Vec<String> = Vec::new();
         if let Some(p) = &self.lsp_progress {
@@ -3301,6 +3309,8 @@ impl Render for Workspace {
         self.note_window(window);
         self.settle_focus(window, cx);
         self.measure_font(cx);
+        // A tooltip must not lie over what its button opened.
+        crate::icons::hide_tips(self.overlay.is_some() || self.context_menu.is_some());
         if std::mem::take(&mut self.product_dirty) {
             let loaded = crate::ext_support::resolve_product_icons(&self.extensions, &self.settings.product_icon_theme)
                 .and_then(|theme| crate::product_icons::apply(theme.as_ref(), cx));
@@ -3379,7 +3389,6 @@ impl Render for Workspace {
             .children(self.render_hover())
             .children(signature.as_ref().and_then(|s| self.render_signature(s)))
             .children(self.render_settings(cx))
-            .children(self.render_image_page(cx))
             .children(self.render_conflict_page(cx))
             .children(self.render_rebase_page(cx))
             .children(self.render_debug_toolbar(f32::from(window.viewport_size().width), cx))

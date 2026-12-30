@@ -240,6 +240,64 @@ impl Patch {
     }
 }
 
+/// The two versions of the file that `rows` (all of a patch, side by side) are taken from, line by line: the old one and
+/// the new one. `file` is the new version if it is at hand. When it is not, or is no longer what the patch was made
+/// from, only the lines in the patch are known and the others are empty.
+pub fn whole_sides(rows: &[SideRow], file: Option<&str>) -> [Vec<String>; 2] {
+    let plain = |s: &str| s.trim_end_matches('\r').to_owned();
+    let left: Vec<&Cell> = rows.iter().filter_map(|r| r.left.as_ref()).collect();
+    let right: Vec<&Cell> = rows.iter().filter_map(|r| r.right.as_ref()).collect();
+    let agrees = |lines: &[String], cells: &[&Cell]| cells.iter().all(|c| c.number.checked_sub(1).and_then(|i| lines.get(i)).is_some_and(|l| *l == plain(&c.text)));
+    if let Some(new) = file.map(|f| f.split('\n').map(plain).collect::<Vec<String>>()) {
+        // The old version is the new one with the patch taken back.
+        let mut old: Vec<String> = Vec::with_capacity(new.len());
+        let mut next = 0;
+        for row in rows {
+            if let Some(c) = &row.left {
+                while old.len() + 1 < c.number && next < new.len() {
+                    old.push(new[next].clone());
+                    next += 1;
+                }
+                old.push(plain(&c.text));
+            }
+            if let Some(c) = &row.right {
+                while next + 1 < c.number && next < new.len() {
+                    old.push(new[next].clone());
+                    next += 1;
+                }
+                next = c.number;
+            }
+        }
+        old.extend(new.iter().skip(next).cloned());
+        if agrees(&new, &right) && agrees(&old, &left) {
+            return [old, new];
+        }
+    }
+    let known = |cells: &[&Cell]| {
+        let mut lines: Vec<String> = Vec::new();
+        for c in cells {
+            lines.resize(lines.len().max(c.number), String::new());
+            if let Some(line) = c.number.checked_sub(1).and_then(|i| lines.get_mut(i)) {
+                *line = plain(&c.text);
+            }
+        }
+        lines
+    };
+    [known(&left), known(&right)]
+}
+
+/// What differs between a removed line and the added line beside it, as columns of each. `None` when they have so little
+/// in common that all of it is new.
+pub fn changed_part(old: &str, new: &str) -> Option<(std::ops::Range<usize>, std::ops::Range<usize>)> {
+    let (old, new): (Vec<char>, Vec<char>) = (old.trim_end_matches('\r').chars().collect(), new.trim_end_matches('\r').chars().collect());
+    let shorter = old.len().min(new.len());
+    let start = (0..shorter).take_while(|&i| old[i] == new[i]).count();
+    let end = (0..shorter - start).take_while(|&i| old[old.len() - 1 - i] == new[new.len() - 1 - i]).count();
+    let written = |line: &[char]| line.iter().filter(|c| !c.is_whitespace()).count();
+    let same = written(&new[..start]) + written(&new[new.len() - end..]);
+    (same * 3 >= written(&old).max(written(&new)) && same > 0).then(|| (start..old.len() - end, start..new.len() - end))
+}
+
 enum Keep {
     Drop,
     Context,
@@ -315,6 +373,39 @@ mod tests {
         let patch = p.hunk_patch(0).unwrap();
         assert!(patch.contains("\n-two\r\n+TWO\r\n"), "{patch:?}");
         assert_eq!(p.side_by_side()[1].left.as_ref().unwrap().text, "two\r");
+    }
+
+    #[test]
+    fn the_old_version_is_the_new_one_with_the_patch_taken_back() {
+        let new = "one\nTWO\nthree\nfour\n5\n6\n7\n8\n9\nten\nten-and-a-half\neleven\ntwelve";
+        let old = "one\ntwo\nthree\nfour\n5\n6\n7\n8\n9\nten\neleven\ntwelve";
+        let rows = parse(DIFF).unwrap().side_by_side();
+        assert_eq!(whole_sides(&rows, Some(new)).map(|s| s.join("\n")), [old, new]);
+        assert_eq!(whole_sides(&rows, Some(&new.replace('\n', "\r\n"))).map(|s| s.join("\n")), [old, new]);
+        // A removal at the very start, and lines after the last hunk.
+        let diff = "--- a/f\n+++ b/f\n@@ -1,3 +1,2 @@\n-gone\n a\n b\n";
+        let rows = parse(diff).unwrap().side_by_side();
+        assert_eq!(whole_sides(&rows, Some("a\nb\nc")).map(|s| s.join("\n")), ["gone\na\nb\nc", "a\nb\nc"]);
+    }
+
+    #[test]
+    fn without_the_file_the_patch_gives_the_lines_it_has() {
+        let rows = parse(DIFF).unwrap().side_by_side();
+        for file in [None, Some("something\nelse")] {
+            let [old, new] = whole_sides(&rows, file);
+            assert_eq!((old.len(), new.len()), (12, 13));
+            assert_eq!((old[1].as_str(), new[1].as_str(), new[10].as_str()), ("two", "TWO", "ten-and-a-half"));
+            assert_eq!(old[6], "");
+        }
+    }
+
+    #[test]
+    fn the_changed_part_of_a_line_leaves_out_what_both_have() {
+        assert_eq!(changed_part("let a = 1;", "let a = 20;"), Some((8..9, 8..10)));
+        assert_eq!(changed_part("call(x)", "call(x, y)"), Some((6..6, 6..9)));
+        assert_eq!(changed_part("aa", "aaa"), Some((2..2, 2..3)), "the ends must not overlap");
+        assert_eq!(changed_part("    return None;", "    if ready {"), None);
+        assert_eq!(changed_part("", ""), None);
     }
 
     #[test]

@@ -30,6 +30,11 @@ pub(crate) struct Selectable<'a> {
 impl Selectable<'_> {
     /// Register a drawn text: its highlight runs get the selected part painted, and it takes the next place in the order.
     pub(crate) fn register(&self, text: &str, runs: Vec<(Range<usize>, HighlightStyle)>) -> StyledText {
+        self.register_with(text, runs, |text, runs| StyledText::new(text).with_highlights(runs))
+    }
+
+    /// `register`, for a text that `draw` makes from its runs.
+    pub(crate) fn register_with(&self, text: &str, runs: Vec<(Range<usize>, HighlightStyle)>, draw: impl FnOnce(String, Vec<(Range<usize>, HighlightStyle)>) -> StyledText) -> StyledText {
         let index = self.texts.borrow().len();
         let runs = match selected_range(self.sel, index, text.len()) {
             Some(range) => {
@@ -38,7 +43,7 @@ impl Selectable<'_> {
             }
             None => runs,
         };
-        let styled = StyledText::new(text.to_owned()).with_highlights(runs);
+        let styled = draw(text.to_owned(), runs);
         self.texts.borrow_mut().push(Registered { layout: styled.layout().clone(), text: text.to_owned() });
         styled
     }

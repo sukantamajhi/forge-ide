@@ -105,6 +105,8 @@ pub(crate) struct Doc {
     pub parse_pending: bool,
     /// Set when the tab shows an extension's page instead of text.
     pub ext_page: Option<Box<ExtDetail>>,
+    /// Set when the tab shows a picture.
+    pub image: Option<Box<crate::image_view::ImagePage>>,
     /// Colours from the language server's semantic tokens, per line, laid over the syntax colours; lines edited since
     /// they arrived are listed in `semantic_skip` and keep only the syntax colours.
     pub semantic: Vec<Vec<forge_syntax::Span>>,
@@ -172,6 +174,7 @@ impl Doc {
             ext_lang: None,
             tm: None,
             ext_page: None,
+            image: None,
             semantic: Vec::new(),
             semantic_skip: Default::default(),
             hints: Default::default(),
@@ -268,7 +271,28 @@ impl Doc {
 
     /// Not worth colouring: a page, not text.
     pub fn readonly_text_only(&self) -> bool {
-        self.ext_page.is_some()
+        self.is_page()
+    }
+
+    /// The tab shows a page (an extension, a picture) and has no text.
+    pub fn is_page(&self) -> bool {
+        self.ext_page.is_some() || self.image.is_some()
+    }
+
+    /// The tab shows a file, not something generated (a diff, a commit, an extension's page).
+    pub fn shows_file(&self) -> bool {
+        !self.readonly || self.image.is_some()
+    }
+
+    /// The tab of a picture.
+    pub fn new_image(path: PathBuf) -> Self {
+        let page = crate::image_view::ImagePage::read(&path);
+        let mut doc = Self::new(path, "");
+        doc.language = None;
+        doc.syntax = None;
+        doc.readonly = true;
+        doc.image = Some(Box::new(page));
+        doc
     }
 
     /// Bracket nesting at the start of every line, kept until the text changes. `None` for very large files.
@@ -1100,7 +1124,7 @@ pub(crate) struct Workspace {
     /// The Settings page is showing, and the model field's text and focus.
     pub settings_open: bool,
     /// The image shown in the viewer over the editor.
-    pub image_page: Option<PathBuf>,
+    pub code_colors: crate::code_colors::CodeColors,
     /// The text boxes of the Settings page, the one being typed in, and how Tab gets to each.
     pub(crate) settings_inputs: [LineInput; 4],
     pub(crate) settings_field: Option<crate::settings_view::SettingsField>,
@@ -1367,7 +1391,7 @@ impl Workspace {
             ai_pending: false,
             ai_key: None,
             settings_open: false,
-            image_page: None,
+            code_colors: Default::default(),
             settings_inputs: Default::default(),
             settings_field: None,
             settings_handles: std::array::from_fn(|_| cx.focus_handle().tab_index(0).tab_stop(true)),
@@ -1589,11 +1613,6 @@ impl Workspace {
 
     /// Open `path` in the focused group (or switch to it). `at` is a `(line, UTF-16 column)`.
     pub fn open_file(&mut self, path: &Path, at: Option<(usize, usize)>, cx: &mut Context<Self>) {
-        if crate::image_view::is_image(path) {
-            self.open_image(path, cx);
-            return;
-        }
-        self.image_page = None;
         let switching = self.active_doc().is_none_or(|d| !same_path(&d.path, path));
         if switching {
             self.auto_save_on_focus_change();
@@ -1606,6 +1625,12 @@ impl Workspace {
             self.groups[group].active = vi;
         } else if let Some(doc) = self.doc_index(path) {
             self.groups[group].views.push(View::new(doc));
+            self.groups[group].active = self.groups[group].views.len() - 1;
+        } else if crate::image_view::is_image(path) && path.is_file() {
+            // The picture may have changed since it was last shown.
+            gpui::ImageSource::from(path.to_path_buf()).remove_asset(cx);
+            self.docs.push(Doc::new_image(path.to_path_buf()));
+            self.groups[group].views.push(View::new(self.docs.len() - 1));
             self.groups[group].active = self.groups[group].views.len() - 1;
         } else {
             match crate::prof::time("open: read file", || Self::read_file(path)) {
@@ -1800,7 +1825,6 @@ impl Workspace {
     fn open_untitled(&mut self, n: usize, cx: &mut Context<Self>) {
         self.auto_save_on_focus_change();
         self.mark_jump();
-        self.image_page = None;
         self.docs.push(Doc::new_untitled(n));
         let doc = self.docs.len() - 1;
         let g = self.focused_group;

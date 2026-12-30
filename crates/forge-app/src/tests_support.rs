@@ -217,7 +217,8 @@ impl Workspace {
             .child(div().flex_1())
             .child(div().text_xs().text_color(rgb(t.dim)).child(if busy { "Working...".to_owned() } else { format!("{} tests: {passed} passed, {failed} failed", ex.items.len()) }));
         let list: AnyElement = if ex.items.is_empty() {
-            div().p_3().text_color(rgb(t.dim)).child(if busy { "Looking for tests..." } else { "No tests found. Rust (#[test]) and Python (test_*) are recognised." }).into_any_element()
+            let (title, hint) = if busy { ("Looking for tests...", "") } else { ("No tests found", "Rust tests (#[test]) and Python tests (test_*) in this folder are listed here.") };
+            self.empty_panel(crate::codicons::BEAKER, title, hint, None, cx)
         } else {
             uniform_list(
                 "tests-list",

@@ -157,13 +157,12 @@ impl Workspace {
     }
 
     pub(crate) fn render_graph(&self, cx: &mut Context<Self>) -> AnyElement {
-        let t = &self.theme;
         if self.git.is_none() {
-            return div().p_3().text_color(rgb(t.dim)).child("This folder is not a git repository.").into_any_element();
+            return self.no_repository(cx);
         }
         if self.graph.is_empty() {
-            let message = if self.graph_pending { "Loading the commit graph..." } else { "No commits yet." };
-            return div().p_3().text_color(rgb(t.dim)).child(message).into_any_element();
+            let (title, hint) = if self.graph_pending { ("Loading the commit graph...", "") } else { ("No commits yet", "The commits you make in Source Control are drawn here.") };
+            return self.empty_panel(crate::codicons::GIT_COMMIT, title, hint, None, cx);
         }
         let lanes = self.graph_rows.iter().map(GraphRow::width).max().unwrap_or(1).min(MAX_LANES);
         let count = self.graph.len();
@@ -217,14 +216,14 @@ impl Workspace {
     pub(crate) fn render_timeline(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = &self.theme;
         if self.git.is_none() {
-            return div().p_3().text_color(rgb(t.dim)).child("This folder is not a git repository.").into_any_element();
+            return self.no_repository(cx);
         }
         let Some((rel, commits)) = self.timeline.as_ref() else {
-            let message = if self.timeline_pending { "Loading the history of this file..." } else { "Open a file to see its history here." };
-            return div().p_3().text_color(rgb(t.dim)).child(message).into_any_element();
+            let (title, hint) = if self.timeline_pending { ("Loading the history of this file...", "") } else { ("No file to show", "Open a file in the repository to see the commits that changed it.") };
+            return self.empty_panel(crate::codicons::HISTORY, title, hint, None, cx);
         };
         if commits.is_empty() {
-            return div().p_3().text_color(rgb(t.dim)).child(format!("{rel} has no commits yet.")).into_any_element();
+            return self.empty_panel(crate::codicons::HISTORY, &format!("{rel} has no commits yet"), "", None, cx);
         }
         let (rel, count, height) = (rel.clone(), commits.len(), self.line_height());
         let header = div().px_3().py_1().text_xs().text_color(rgb(t.dim)).child(format!("Timeline: {rel} ({count} commit{})", if count == 1 { "" } else { "s" }));

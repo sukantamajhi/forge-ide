@@ -384,7 +384,7 @@ impl Workspace {
     pub fn open_tab_menu(&mut self, g: usize, position: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(doc) = self.groups.get(g).and_then(|gr| gr.views.get(gr.active)).map(|v| &self.docs[v.doc]) else { return };
         // A generated document (a diff, a commit) has no file to copy the path of.
-        let on_disk = !doc.readonly && doc.path.is_file();
+        let on_disk = doc.shows_file() && doc.path.is_file();
         let target = on_disk.then(|| (doc.path.clone(), false));
         let git = self.git.is_some() && on_disk;
         let entries = vec![
@@ -415,7 +415,7 @@ impl Workspace {
         let Some(view) = group.views.get(vi) else { return };
         let doc = &self.docs[view.doc];
         // A generated document (a diff, a commit, an extension page) has no file to copy the path of.
-        let on_disk = !doc.readonly && doc.path.is_file();
+        let on_disk = doc.shows_file() && doc.path.is_file();
         let pinned = view.pinned;
         let count = group.views.len();
         let can_close = |i: usize| !group.views[i].pinned;

@@ -1845,6 +1845,7 @@ dependencies = [
  "forge-syntax",
  "forge-text",
  "gpui",
+ "image",
  "raw-window-handle",
  "serde_json",
  "ttf-parser 0.25.1",

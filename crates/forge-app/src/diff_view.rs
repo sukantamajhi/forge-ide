@@ -1,12 +1,12 @@
 //! The side-by-side diff of a file from the Git view: removed lines on the left, added lines on
 //! the right, with buttons to stage (or unstage) a whole hunk or just the lines you click.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use forge_core::git;
 use forge_core::patch::{self, LineKind, Patch, SideRow};
-use gpui::{div, prelude::*, px, rems, rgb, rgba, uniform_list, AnyElement, Context, FontWeight, SharedString};
+use gpui::{div, prelude::*, px, rems, rgb, rgba, uniform_list, AnyElement, Context, FontWeight, HighlightStyle, SharedString, StyledText};
 
 use crate::controls::Control;
 use crate::workspace::{Doc, GitMsg, Workspace};
@@ -38,6 +38,29 @@ pub(crate) struct DiffCache {
     pub items: Vec<DiffItem>,
     /// How far both columns are scrolled sideways, in pixels. They move together.
     pub scroll_x: std::cell::Cell<f32>,
+    /// The old and the new version of the file, for their syntax colours. `None` when it is too long.
+    sides: Option<[Doc; 2]>,
+    /// The colours of the lines drawn so far, by side and line number.
+    spans: std::cell::RefCell<HashMap<(usize, usize), Vec<forge_syntax::Span>>>,
+}
+
+/// Longer files are shown without syntax colours.
+const MAX_COLOURED: usize = 512 * 1024;
+
+impl DiffCache {
+    fn spans(&self, side: usize, number: usize) -> Vec<forge_syntax::Span> {
+        let Some(doc) = self.sides.as_ref().map(|s| &s[side]) else { return Vec::new() };
+        let Some(line) = number.checked_sub(1).filter(|l| *l < doc.buffer.len_lines()) else { return Vec::new() };
+        self.spans
+            .borrow_mut()
+            .entry((side, number))
+            .or_insert_with(|| match (&doc.syntax, &doc.tm) {
+                (Some(s), _) => s.highlight_lines(doc.buffer.rope(), line..line + 1).pop().unwrap_or_default(),
+                (None, Some(tm)) => tm.highlight_lines(doc.buffer.rope(), line..line + 1).pop().unwrap_or_default(),
+                (None, None) => Vec::new(),
+            })
+            .clone()
+    }
 }
 
 /// `git:diff:Staged:src/main.rs` and its siblings, the names diff tabs are opened under.
@@ -70,6 +93,27 @@ impl Workspace {
         self.diff_target_in(self.focused_group)
     }
 
+    /// The file's old and new version, to colour. What the file holds now is used if that is what the diff was made from.
+    fn diff_sides(&self, rel: &str, rows: &[SideRow]) -> Option<[Doc; 2]> {
+        let path = self.git.as_ref()?.root.join(rel);
+        let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= MAX_COLOURED as u64);
+        let file = small.then(|| std::fs::read_to_string(&path).ok()).flatten();
+        let texts = patch::whole_sides(rows, file.as_deref()).map(|lines| lines.join("\n"));
+        if texts.iter().any(|t| t.len() > MAX_COLOURED) {
+            return None;
+        }
+        Some(texts.map(|text| {
+            let mut doc = Doc::new(path.clone(), &text);
+            self.attach_ext_language(&mut doc);
+            if doc.language.is_none() && doc.ext_lang.is_none() {
+                if let Some(found) = forge_syntax::Language::from_content(&text) {
+                    doc.set_language(Some(found));
+                }
+            }
+            doc
+        }))
+    }
+
     fn ensure_diff_cache(&self, doc_ix: usize) {
         let doc = &self.docs[doc_ix];
         let mut cache = self.diff_cache.borrow_mut();
@@ -87,7 +131,8 @@ impl Workspace {
             }
             items.push(DiffItem::Row(i));
         }
-        *cache = Some(DiffCache { path: doc.path.clone(), revision: doc.revision, patch, rows, items, scroll_x: std::cell::Cell::new(0.0) });
+        let sides = parse_target(&doc.path).and_then(|target| self.diff_sides(&target.rel, &rows));
+        *cache = Some(DiffCache { path: doc.path.clone(), revision: doc.revision, patch, rows, items, scroll_x: std::cell::Cell::new(0.0), sides, spans: Default::default() });
     }
 
     pub fn toggle_diff_layout(&mut self) {
@@ -244,6 +289,7 @@ impl Workspace {
             .bg(rgb(t.sidebar))
             .border_b_1()
             .border_color(rgb(t.border))
+            .font_family(self.ui_font.clone())
             .child(div().font_weight(FontWeight::MEDIUM).child(target.rel.clone()))
             .child(div().text_xs().text_color(rgb(t.dim)).child(state))
             .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_xs().text_color(rgb(t.dim)).child(hint))
@@ -355,6 +401,8 @@ impl Workspace {
                         .bg(rgb(if primary { t.button } else { t.tab_active }))
                         .text_color(rgb(if primary { t.button_text } else { t.text }))
                         .hover(|s| s.opacity(0.85))
+                        .font_family(self.ui_font.clone())
+                        .control(&self.stop())
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if discard {
                                 this.diff_discard(h, only);
@@ -392,6 +440,11 @@ impl Workspace {
             Some(DiffItem::Row(r)) => {
                 let Some(row) = cache.rows.get(r) else { return div().into_any_element() };
                 let hunk = row.hunk;
+                // In a changed line, the part that is different stands out.
+                let part = match (&row.left, &row.right) {
+                    (Some(old), Some(new)) if old.kind == LineKind::Del && new.kind == LineKind::Add => patch::changed_part(&old.text, &new.text),
+                    _ => None,
+                };
                 let cell = |side: usize, cell: &Option<patch::Cell>, cx: &mut Context<Self>| {
                     let base = div().id(("diff-cell", r * 2 + side)).flex_1().min_w_0().h_full().flex().flex_row().items_center().overflow_hidden();
                     let Some(c) = cell else { return base.bg(rgba((t.sidebar << 8) | 0x80)) };
@@ -402,6 +455,12 @@ impl Workspace {
                     };
                     let chosen = self.diff_selected.contains(&(hunk, c.line));
                     let line = c.line;
+                    let (shown, byte_of_col) = forge_text::columns::expand_tabs_mapped(c.text.trim_end_matches('\r'));
+                    let mut runs = crate::code_colors::runs(&cache.spans(side, c.number), &byte_of_col, &t);
+                    let part = part.as_ref().map(|(old, new)| if side == 0 { old } else { new }).filter(|p| !p.is_empty() && p.end < byte_of_col.len());
+                    if let (Some(part), Some(color)) = (part, tint) {
+                        runs = crate::claude_select::paint_background(runs, byte_of_col[part.start]..byte_of_col[part.end], HighlightStyle::default(), move |s| s.background_color = Some(rgba((color << 8) | 0x4d).into()));
+                    }
                     base.when_some(tint, |d, color| d.bg(rgba((color << 8) | if chosen { 0x80 } else { solid })))
                         .when(chosen, |d| d.border_l_2().border_color(rgb(t.info)))
                         .when(stageable && c.kind != LineKind::Context, |d| {
@@ -412,7 +471,7 @@ impl Workspace {
                         })
                         .child(div().flex_none().w(rems(3.25)).pr_2().flex().justify_end().text_xs().text_color(rgb(t.dim)).child(c.number.to_string()))
                         .child(
-                            div().flex_1().min_w_0().h_full().overflow_hidden().child(div().relative().left(px(-scroll_x)).flex_none().whitespace_nowrap().child(c.text.replace('\t', "    ").replace('\r', ""))),
+                            div().flex_1().min_w_0().h_full().overflow_hidden().child(div().relative().left(px(-scroll_x)).flex_none().whitespace_nowrap().child(StyledText::new(shown).with_highlights(runs))),
                         )
                 };
                 row_box().child(cell(0, &row.left, cx)).child(div().flex_none().w(px(1.0)).h_full().bg(rgb(t.border))).child(cell(1, &row.right, cx)).into_any_element()

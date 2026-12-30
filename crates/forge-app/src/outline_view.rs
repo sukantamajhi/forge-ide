@@ -45,7 +45,7 @@ pub(crate) fn kind_icon(kind: &str, t: &Theme) -> (char, u32, &'static str) {
 impl Workspace {
     /// Rebuild the outline when the file in front, or its text, changed and has settled. True if the list changed.
     pub fn refresh_outline(&mut self) -> bool {
-        let current = self.active_doc().filter(|d| !d.diff && d.ext_page.is_none()).map(|d| (d.path.clone(), d.revision));
+        let current = self.active_doc().filter(|d| !d.diff && !d.is_page()).map(|d| (d.path.clone(), d.revision));
         let Some(key) = current else {
             let had = !self.outline_items.is_empty();
             self.outline_items.clear();

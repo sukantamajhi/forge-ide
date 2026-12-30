@@ -32,6 +32,37 @@ impl CompletionState {
     }
 }
 
+/// The icon and its colour for what the language server says a suggestion is (`CompletionItemKind`).
+pub(crate) fn kind_icon(kind: Option<u32>, t: &forge_core::theme::Theme) -> (char, u32) {
+    use crate::codicons::*;
+    match kind.unwrap_or(0) {
+        1 => (SYMBOL_STRING, t.dim),
+        2..=4 => (SYMBOL_METHOD, t.info),
+        5 => (SYMBOL_FIELD, t.info),
+        6 => (SYMBOL_VARIABLE, t.info),
+        7 => (SYMBOL_CLASS, t.accent),
+        8 => (SYMBOL_INTERFACE, t.accent),
+        9 => (SYMBOL_NAMESPACE, t.dim),
+        10 => (SYMBOL_PROPERTY, t.info),
+        11 => (SYMBOL_RULER, t.dim),
+        12 => (SYMBOL_ENUM_MEMBER, t.dim),
+        13 => (SYMBOL_ENUM, t.accent),
+        14 => (SYMBOL_KEYWORD, t.dim),
+        15 => (SYMBOL_SNIPPET, t.dim),
+        16 => (SYMBOL_COLOR, t.dim),
+        17 => (SYMBOL_FILE, t.dim),
+        18 => (REFERENCES, t.dim),
+        19 => (FOLDER_OPENED, t.dim),
+        20 => (SYMBOL_ENUM_MEMBER, t.info),
+        21 => (SYMBOL_CONSTANT, t.info),
+        22 => (SYMBOL_STRUCT, t.accent),
+        23 => (SYMBOL_EVENT, t.accent),
+        24 => (SYMBOL_OPERATOR, t.dim),
+        25 => (SYMBOL_TYPE, t.accent),
+        _ => (SYMBOL_MISC, t.dim),
+    }
+}
+
 pub fn is_identifier_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }

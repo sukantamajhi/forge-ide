@@ -3,6 +3,7 @@
 //! rests on an icon button, naming it and giving its shortcut.
 
 use std::borrow::Cow;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use gpui::{div, prelude::*, rems, rgb, AnyView, App, Context, Div, SharedString, Window};
 
@@ -53,6 +54,13 @@ pub struct TipColors {
     pub border: u32,
 }
 
+/// Tooltips are hidden while a menu or a picker is open.
+static TIPS_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+pub fn hide_tips(hide: bool) {
+    TIPS_HIDDEN.store(hide, Ordering::Relaxed);
+}
+
 struct Tip {
     text: SharedString,
     colors: TipColors,
@@ -60,6 +68,9 @@ struct Tip {
 
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        if TIPS_HIDDEN.load(Ordering::Relaxed) {
+            return div();
+        }
         div()
             .px_2()
             .py_1()

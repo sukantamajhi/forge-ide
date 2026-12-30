@@ -21,5 +21,7 @@ gpui = "=0.2.2"
 raw-window-handle = "0.6"
 ttf-parser = "0.25"
 flate2 = "1"
+# The version and formats GPUI itself uses; here only for the size of a picture.
+image = { version = "0.25", default-features = false }
 anyhow.workspace = true
 serde_json.workspace = true

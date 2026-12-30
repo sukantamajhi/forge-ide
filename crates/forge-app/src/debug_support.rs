@@ -926,7 +926,7 @@ impl Workspace {
         let t = &self.theme;
         let Some(session) = self.debug.as_ref() else {
             if self.debug_console.is_empty() {
-                return div().p_3().text_color(rgb(t.dim)).child("No debug session. Open a Python file and press F5. F9 sets a breakpoint, or click the margin left of a line number.").into_any_element();
+                return self.empty_panel(crate::codicons::DEBUG_ALT, "Nothing is being debugged", "Click the margin left of a line number, or press F9, to set a breakpoint there. Then start debugging.", Some(("Start Debugging", forge_core::commands::Command::DebugStart)), cx);
             }
             // The last session is over, but what it printed is still worth reading.
             let lines = self.debug_console.iter().enumerate().map(|(i, (error, text))| div().id(("debug-last", i)).px_2().whitespace_nowrap().text_color(rgb(if *error { t.error } else { t.text })).child(text.clone()));

@@ -62,7 +62,7 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
   change markers in the editor gutter that update as you type, status decorations in the explorer, and the
   branch with ahead/behind in the status bar. Everything is also in the Command Palette as `Git: ...`. Also:
   - **Side-by-side diffs.** Clicking a changed file opens a two-column diff (removed lines left, added lines right, changed
-    lines paired). The **Inline** button, `Diff: Toggle Side by Side`, or `diffEditor.renderSideBySide` switch to the one-column view.
+    lines paired), with the colours of the file's language and the changed part of a line marked. The **Inline** button, `Diff: Toggle Side by Side`, or `diffEditor.renderSideBySide` switch to the one-column view.
   - **Stage hunks or lines.** In a diff, **Stage Hunk** stages one block, or click lines to pick them and press **Stage
     Selected**. In a staged diff the same buttons say **Unstage**. Bracer builds a small patch and runs `git apply --cached`
     (reversed for unstaging), so the rest of the file is untouched. The diff updates after every change. Files with Windows
@@ -113,12 +113,14 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
   - **Cancel.** While git runs, a **Cancel** button (Source Control view and status bar, or `Git: Cancel Running
     Operation`) stops the command and anything it started.
 - **Markdown preview** (Ctrl+K V, or `Markdown: Open Preview to the Side`): a live preview beside the editor with headings,
-  emphasis, links, lists and task lists, quotes, code blocks, tables and rules. Links are clickable (web and mail links open
+  emphasis, links, lists and task lists, quotes, code blocks (coloured when the fence names a language), tables and rules. Links are clickable (web and mail links open
   in your browser or mail app, links to project files open in Bracer; `file:` and other schemes are refused), and the
   editor and preview scroll together. Raw HTML is not drawn.
 - **Reopening:** Bracer remembers each folder's open files (tab order, the active tab, and the caret in each) in
   `%APPDATA%\Forge\session.json` and brings them back when you open that folder again. Started with no argument, it reopens
   the last folder. Unsaved edits are not restored, and only the first editor group's tabs are.
+- **Pictures** (PNG, JPEG, GIF, BMP, WebP, ICO) open in a tab, with their size in pixels. Zoom with the buttons, Ctrl + the wheel, or
+  `+` and `-`; `0` fits the picture to the tab and `1` shows it at its actual size. A checkerboard shows where it is see-through.
 - **Closing a file with unsaved changes** asks first: Save (closes once the file is written), Don't Save, or Cancel. Arrow keys or
   Tab move between the buttons, S / D / C press them, Esc cancels.
 - **Editor buttons** at the right of the tab bar: Open Preview (Markdown files only), Split Editor, and a **...** menu with
@@ -359,7 +361,7 @@ Message with AI`). Bracer fills the message box with a one-line subject you can 
 
 ## Claude
 
-The Claude chat opens in a panel on the right of the editor (**Ctrl+Alt+C**, the chat button in the title bar, or View, Claude). To hide it, press **Ctrl+Alt+B**, click the **x** in its header, or use the title bar button again; the conversation is kept while it is hidden. Whether it is open, and its width, are remembered for the next time. Code blocks in answers are not wrapped: scroll them sideways with Shift+wheel or a sideways gesture, a little wider than the Explorer, and you can drag its left edge to change its width (it is remembered). It is a chat with [Claude Code](https://docs.claude.com/claude-code), like its VS Code extension. It runs the `claude` program headless in your project folder (`claude -p --output-format stream-json`), so it uses your own Claude Code sign-in and settings. Install the program and sign in once (`npm install -g @anthropic-ai/claude-code`, then run `claude`).
+The Claude chat opens in a panel on the right of the editor (**Ctrl+Alt+C**, the chat button in the title bar, or View, Claude). To hide it, press **Ctrl+Alt+B**, click the **x** in its header, or use the title bar button again; the conversation is kept while it is hidden. Whether it is open, and its width, are remembered for the next time. Drag its left edge to change its width. Code blocks in answers are coloured and not wrapped: scroll them sideways with Shift+wheel or a sideways gesture. It is a chat with [Claude Code](https://docs.claude.com/claude-code), like its VS Code extension. It runs the `claude` program headless in your project folder (`claude -p --output-format stream-json`), so it uses your own Claude Code sign-in and settings. Install the program and sign in once (`npm install -g @anthropic-ai/claude-code`, then run `claude`).
 
 - Answers stream in as Markdown. The tools Claude uses (Read, Edit, Bash...) show as rows; click one to open its file.
 - The open file and your selection go along with each question (click the chip under the chat to leave it out). **Alt+K** (Claude: Ask About Selection) adds an `@file#L1-9` reference to the question.

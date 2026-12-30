@@ -128,12 +128,11 @@ impl Workspace {
             cx.notify();
             return;
         }
-        if self.image_page.is_some() && self.overlay.is_none() && k.key == "escape" {
-            self.image_page = None;
+        if self.settings_open && self.overlay.is_none() && self.settings_key(k, cx) {
             cx.notify();
             return;
         }
-        if self.settings_open && self.overlay.is_none() && self.settings_key(k, cx) {
+        if self.overlay.is_none() && self.focus == Focus::Editor && self.pending_chord.is_empty() && self.image_key(k) {
             cx.notify();
             return;
         }

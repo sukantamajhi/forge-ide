@@ -7,8 +7,9 @@ use std::path::{Path, PathBuf};
 
 use forge_core::markdown::{Block, Span};
 use forge_core::theme::Theme;
-use gpui::{div, point, prelude::*, px, rems, rgb, AnyElement, Context, Entity, FontStyle, FontWeight, HighlightStyle, InteractiveText, StrikethroughStyle, StyledText, UnderlineStyle};
+use gpui::{div, point, prelude::*, px, rems, rgb, AnyElement, Context, Entity, FontStyle, FontWeight, HighlightStyle, InteractiveText, SharedString, StrikethroughStyle, StyledText, TextStyle, UnderlineStyle};
 
+use crate::code_colors::{self, CodeColors};
 use crate::resize::{Edge, Resize};
 use crate::workspace::Workspace;
 
@@ -21,6 +22,31 @@ struct Ctx<'a> {
     next_id: Cell<usize>,
     /// Set in the Claude chat, where the text can be selected with the mouse.
     select: Option<crate::claude_select::Selectable<'a>>,
+    ui_font: SharedString,
+    code_font: SharedString,
+    colors: &'a CodeColors,
+}
+
+impl Ctx<'_> {
+    /// `content` in the interface's font, with the parts in `code` in the code font.
+    fn styled(&self, content: String, highlights: Vec<(Range<usize>, HighlightStyle)>, code: &[Range<usize>]) -> StyledText {
+        let style = |mono: bool| TextStyle { color: rgb(self.t.text).into(), font_family: if mono { self.code_font.clone() } else { self.ui_font.clone() }, ..Default::default() };
+        let mut runs = Vec::with_capacity(highlights.len() * 2 + 1);
+        let mut at = 0;
+        for (range, highlight) in highlights {
+            if at < range.start {
+                runs.push(style(false).to_run(range.start - at));
+            }
+            // What is code always has a highlight, for its background.
+            let mono = code.iter().any(|c| c.contains(&range.start));
+            runs.push(style(mono).highlight(highlight).to_run(range.len()));
+            at = range.end;
+        }
+        if at < content.len() {
+            runs.push(style(false).to_run(content.len() - at));
+        }
+        StyledText::new(content).with_runs(runs)
+    }
 }
 
 /// One paragraph's worth of spans as wrapping text with styled runs; links in it can be clicked.
@@ -30,6 +56,7 @@ fn text(ctx: &Ctx, spans: &[Span], bold_all: bool) -> AnyElement {
     let mut runs: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
     let mut link_ranges: Vec<Range<usize>> = Vec::new();
     let mut link_urls: Vec<String> = Vec::new();
+    let mut code: Vec<Range<usize>> = Vec::new();
     for span in spans {
         if span.text.is_empty() {
             continue;
@@ -54,6 +81,7 @@ fn text(ctx: &Ctx, spans: &[Span], bold_all: bool) -> AnyElement {
             style.background_color = Some(rgb(t.border).into());
             style.color = Some(rgb(t.accent).into());
             styled = true;
+            code.push(start..content.len());
         }
         if let Some(url) = &span.link {
             style.color = Some(rgb(t.info).into());
@@ -67,8 +95,8 @@ fn text(ctx: &Ctx, spans: &[Span], bold_all: bool) -> AnyElement {
         }
     }
     let styled = match &ctx.select {
-        Some(select) => select.register(&content, runs),
-        None => StyledText::new(content).with_highlights(runs),
+        Some(select) => select.register_with(&content, runs, |content, runs| ctx.styled(content, runs, &code)),
+        None => ctx.styled(content, runs, &code),
     };
     if link_ranges.is_empty() {
         return styled.into_any_element();
@@ -125,6 +153,7 @@ fn block(ctx: &Ctx, b: &Block) -> AnyElement {
             ctx.next_id.set(id + 1);
             let mut lines = div().id(("md-code", id)).flex().flex_col().items_start().w_full().overflow_x_scroll();
             lines.style().restrict_scroll_to_axis = Some(true);
+            let colors = ctx.colors.lines(lang, code);
             div()
             .w_full()
             .my(rems(0.5))
@@ -137,12 +166,14 @@ fn block(ctx: &Ctx, b: &Block) -> AnyElement {
             .flex_col()
             .overflow_hidden()
             .text_sm()
-            .when(!lang.is_empty(), |d| d.child(div().pb_1().text_xs().text_color(rgb(t.dim)).child(lang.clone())))
-            .child(lines.children(code.split('\n').map(|line| {
+            .font_family(ctx.code_font.clone())
+            .when(!lang.is_empty(), |d| d.child(div().pb_1().font_family(ctx.ui_font.clone()).text_xs().text_color(rgb(t.dim)).child(lang.clone())))
+            .child(lines.children(code.split('\n').enumerate().map(|(n, line)| {
+                let runs = colors.as_ref().and_then(|c| c.get(n)).map(|spans| code_colors::runs(spans, &code_colors::byte_offsets(line), t)).unwrap_or_default();
                 let row = div().flex_none().whitespace_nowrap().min_h(rems(1.25)).text_color(rgb(t.text));
                 match &ctx.select {
-                    Some(select) => row.child(select.register(line, Vec::new())),
-                    None => row.child(line.to_owned()),
+                    Some(select) => row.child(select.register(line, runs)),
+                    None => row.child(StyledText::new(line.to_owned()).with_highlights(runs)),
                 }
             })))
             .into_any_element()
@@ -163,10 +194,19 @@ fn block(ctx: &Ctx, b: &Block) -> AnyElement {
             .flex_col()
             .children(items.iter().enumerate().map(|(i, item)| {
                 let marker = match (item.checked, start) {
-                    (Some(true), _) => "☑".to_owned(),
-                    (Some(false), _) => "☐".to_owned(),
-                    (None, Some(first)) => format!("{}.", first + i as u64),
-                    (None, None) => "•".to_owned(),
+                    (Some(done), _) => div()
+                        .mt(rems(0.3125))
+                        .size(rems(0.875))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_sm()
+                        .border_1()
+                        .border_color(rgb(if done { t.button } else { t.dim }))
+                        .when(done, |d| d.bg(rgb(t.button)).child(crate::icons::glyph(crate::codicons::CHECK, 0.75, t.button_text)))
+                        .into_any_element(),
+                    (None, Some(first)) => format!("{}.", first + i as u64).into_any_element(),
+                    (None, None) => "•".into_any_element(),
                 };
                 div()
                     .flex()
@@ -233,16 +273,20 @@ pub(crate) fn classify_link(url: &str, base: &Path) -> LinkTarget {
 }
 
 impl Workspace {
+    fn markdown_ctx<'a>(&'a self, base: PathBuf, id_seed: usize, select: Option<crate::claude_select::Selectable<'a>>, cx: &mut Context<Self>) -> Ctx<'a> {
+        Ctx { t: &self.theme, workspace: cx.entity(), base, next_id: Cell::new(id_seed), select, ui_font: self.ui_font.clone(), code_font: self.code_font.clone(), colors: &self.code_colors }
+    }
+
     /// One Markdown block drawn like the preview, for pages that lay out their blocks lazily.
     /// `id_seed` keeps the ids of clickable links unique across blocks.
     pub(crate) fn markdown_block(&self, b: &Block, base: PathBuf, id_seed: usize, cx: &mut Context<Self>) -> AnyElement {
-        let ctx = Ctx { t: &self.theme, workspace: cx.entity(), base, next_id: Cell::new(id_seed), select: None };
+        let ctx = self.markdown_ctx(base, id_seed, None, cx);
         block(&ctx, b)
     }
 
     /// As [`Self::markdown_block`], for the Claude chat: its text can be selected with the mouse.
     pub(crate) fn claude_markdown_block(&self, b: &Block, base: PathBuf, id_seed: usize, cx: &mut Context<Self>) -> AnyElement {
-        let ctx = Ctx { t: &self.theme, workspace: cx.entity(), base, next_id: Cell::new(id_seed), select: Some(self.claude_selectable()) };
+        let ctx = self.markdown_ctx(base, id_seed, Some(self.claude_selectable()), cx);
         block(&ctx, b)
     }
 
@@ -270,7 +314,7 @@ impl Workspace {
         }
         let (_, _, blocks) = self.md_cache.as_ref()?;
         let doc = self.active_doc()?;
-        let ctx = Ctx { t: &self.theme, workspace: cx.entity(), base: doc.path.parent().map(Path::to_path_buf).unwrap_or_default(), next_id: Cell::new(0), select: None };
+        let ctx = self.markdown_ctx(doc.path.parent().map(Path::to_path_buf).unwrap_or_default(), 0, None, cx);
         let t = &self.theme;
         let title = doc.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         Some(
@@ -282,6 +326,7 @@ impl Workspace {
                 .h_full()
                 .flex()
                 .flex_col()
+                .font_family(self.ui_font.clone())
                 .child(self.resize_handle(("resize", 2), Resize::Preview, Edge::Left, cx))
                 .border_l_1()
                 .border_color(rgb(t.border))
@@ -380,7 +425,7 @@ impl Workspace {
     pub fn render_markdown_full(&self, g: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let (_, _, blocks) = self.md_cache.as_ref()?;
         let doc = self.active_doc()?;
-        let ctx = Ctx { t: &self.theme, workspace: cx.entity(), base: doc.path.parent().map(Path::to_path_buf).unwrap_or_default(), next_id: Cell::new(0), select: None };
+        let ctx = self.markdown_ctx(doc.path.parent().map(Path::to_path_buf).unwrap_or_default(), 0, None, cx);
         let t = &self.theme;
         Some(
             div()
@@ -388,6 +433,7 @@ impl Workspace {
                 .size_full()
                 .when(self.md_link_hover, |d| d.cursor_pointer())
                 .bg(rgb(t.bg))
+                .font_family(self.ui_font.clone())
                 .track_scroll(&self.preview_scroll)
                 .overflow_y_scroll()
                 .flex()
