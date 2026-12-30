@@ -223,6 +223,9 @@ impl Workspace {
                 c("Step Out", DebugStepOut),
                 sep(),
                 c("Toggle Breakpoint", ToggleBreakpoint),
+                c("Edit Breakpoint Condition...", EditBreakpoint),
+                c("Add Watch Expression...", AddWatch),
+                c("Remove All Watch Expressions", RemoveWatches),
                 c("Remove All Breakpoints", ClearBreakpoints),
             ],
             6 => vec![

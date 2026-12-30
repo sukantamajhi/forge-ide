@@ -497,6 +497,10 @@ pub(crate) enum OverlayKind {
     Palette,
     QuickOpen,
     GoToLine,
+    /// The condition (or `log: message`) of the breakpoint on this line.
+    BreakpointCondition { path: PathBuf, line: usize },
+    /// An expression to watch while debugging.
+    AddWatch,
     Symbols,
     /// Folders opened before.
     OpenRecent,
@@ -988,6 +992,10 @@ pub(crate) struct Workspace {
     /// A `cargo build` for a Rust debug session is running on a background thread.
     pub debug_build_rx: Option<Receiver<forge_core::cargo_build::BuildOutcome>>,
     pub breakpoints: std::collections::BTreeMap<PathBuf, std::collections::BTreeSet<usize>>,
+    /// Conditions and log messages of breakpoints (0-based lines), by file.
+    /// Watch expressions, evaluated in the selected frame at every stop.
+    pub watches: Vec<String>,
+    pub breakpoint_meta: std::collections::BTreeMap<PathBuf, std::collections::BTreeMap<usize, crate::debug_support::BpMeta>>,
     /// Whether the Staged Changes and Changes sections are expanded.
     pub scm_staged_open: bool,
     pub scm_changes_open: bool,
@@ -1237,6 +1245,8 @@ impl Workspace {
             debug_console: Vec::new(),
             debug_build_rx: None,
             breakpoints: Default::default(),
+            breakpoint_meta: Default::default(),
+            watches: Vec::new(),
             scm_staged_open: true,
             scm_changes_open: true,
             ai_pending: false,

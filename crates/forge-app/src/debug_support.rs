@@ -1,7 +1,7 @@
 //! The debugger: a session with a debug adapter (Python through debugpy), breakpoints, stepping,
 //! the call stack, variables and the debug console. The protocol client is `forge_lsp::dap`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
@@ -14,9 +14,58 @@ use gpui::{div, prelude::*, px, relative, rems, rgb, rgba, AnyElement, Context, 
 use serde_json::{json, Value};
 
 use crate::resize::{Edge, Resize};
-use crate::workspace::{same_path, PanelView, Workspace};
+use crate::workspace::{same_path, OverlayKind, PanelView, Workspace};
 
 const MAX_CONSOLE_LINES: usize = 2_000;
+
+/// A breakpoint's extras: stop only when `condition` is true, or print `log` instead of stopping.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct BpMeta {
+    pub condition: Option<String>,
+    pub log: Option<String>,
+}
+
+impl BpMeta {
+    /// `x > 5` is a condition; `log: value is {x}` is a logpoint; blank is neither.
+    pub fn parse(text: &str) -> Option<BpMeta> {
+        let t = text.trim();
+        if t.is_empty() {
+            return None;
+        }
+        if let Some(rest) = t.strip_prefix("log:") {
+            let rest = rest.trim();
+            return if rest.is_empty() { None } else { Some(BpMeta { condition: None, log: Some(rest.to_owned()) }) };
+        }
+        Some(BpMeta { condition: Some(t.to_owned()), log: None })
+    }
+
+    pub fn to_text(&self) -> String {
+        match (&self.log, &self.condition) {
+            (Some(l), _) => format!("log: {l}"),
+            (None, Some(c)) => c.clone(),
+            _ => String::new(),
+        }
+    }
+}
+
+/// The DAP `breakpoints` array for one file (1-based lines in the output).
+pub(crate) fn breakpoint_json(lines: &BTreeSet<usize>, meta: Option<&BTreeMap<usize, BpMeta>>) -> Vec<Value> {
+    lines
+        .iter()
+        .map(|&l| {
+            let mut b = json!({ "line": l + 1 });
+            if let Some(m) = meta.and_then(|m| m.get(&l)) {
+                if let Some(c) = &m.condition {
+                    b["condition"] = json!(c);
+                }
+                if let Some(t) = &m.log {
+                    b["logMessage"] = json!(t);
+                }
+            }
+            b
+        })
+        .collect()
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Frame {
@@ -48,6 +97,8 @@ enum Pending {
     Scopes,
     /// The children of the row with this `variablesReference`.
     Variables(i64),
+    /// The value of the watch expression at this index.
+    Watch(usize),
     Disconnect,
     Other,
 }
@@ -80,6 +131,8 @@ pub(crate) struct DebugSession {
     pub frames: Vec<Frame>,
     pub selected_frame: usize,
     pub vars: Vec<VarRow>,
+    /// Watch expressions and their last value (`None` while it is being evaluated).
+    pub watch_values: Vec<(String, Option<Result<String, String>>)>,
     /// Console lines, `true` for error output.
     pub console: Vec<(bool, String)>,
     /// Where execution is stopped, for the editor to mark.
@@ -121,6 +174,7 @@ impl DebugSession {
             frames: Vec::new(),
             selected_frame: 0,
             vars: Vec::new(),
+            watch_values: Vec::new(),
             console: Vec::new(),
             stopped_at: None,
             stopping: None,
@@ -170,6 +224,9 @@ impl DebugSession {
     }
 
     fn clear_stop(&mut self) {
+        for w in &mut self.watch_values {
+            w.1 = None;
+        }
         self.frames.clear();
         self.vars.clear();
         self.stopped_at = None;
@@ -194,10 +251,48 @@ impl Workspace {
         if !set.remove(&line) {
             set.insert(line);
         }
+        let removed = !set.contains(&line);
         if set.is_empty() {
             self.breakpoints.remove(&path);
         }
+        if removed {
+            if let Some(m) = self.breakpoint_meta.get_mut(&path) {
+                m.remove(&line);
+            }
+        }
         self.send_breakpoints(&path);
+    }
+
+    pub fn add_watch(&mut self, expression: &str) {
+        let e = expression.trim();
+        if e.is_empty() || self.watches.iter().any(|w| w == e) {
+            return;
+        }
+        self.watches.push(e.to_owned());
+        self.refresh_watches();
+        self.set_status(format!("Watching {e}"));
+    }
+
+    pub fn remove_watches(&mut self) {
+        self.watches.clear();
+        if let Some(s) = self.debug.as_mut() {
+            s.watch_values.clear();
+        }
+        self.set_status("All watch expressions removed");
+    }
+
+    /// Evaluate every watch expression in the selected frame (when the program is stopped).
+    pub(crate) fn refresh_watches(&mut self) {
+        let watches = self.watches.clone();
+        let Some(session) = self.debug.as_mut() else { return };
+        session.watch_values = watches.iter().map(|w| (w.clone(), None)).collect();
+        if session.running {
+            return;
+        }
+        let Some(frame) = session.frames.get(session.selected_frame).map(|f| f.id) else { return };
+        for (i, w) in watches.iter().enumerate() {
+            session.request(Pending::Watch(i), "evaluate", json!({ "expression": w, "frameId": frame, "context": "watch" }));
+        }
     }
 
     pub fn toggle_breakpoint_at_caret(&mut self) {
@@ -207,10 +302,41 @@ impl Workspace {
         self.toggle_breakpoint(path, line);
     }
 
+    /// F9's sibling: give the breakpoint on the caret's line a condition or a log message (creating the breakpoint).
+    pub fn edit_breakpoint_at_caret(&mut self) {
+        let Some((view, doc)) = self.active_view().zip(self.active_doc()) else { return };
+        let (line, _) = doc.buffer.offset_to_point(view.selections.primary().head);
+        let path = doc.path.clone();
+        let current = self.breakpoint_meta.get(&path).and_then(|m| m.get(&line)).map(BpMeta::to_text).unwrap_or_default();
+        self.open_overlay(OverlayKind::BreakpointCondition { path, line }, &current);
+    }
+
+    pub fn set_breakpoint_meta(&mut self, path: PathBuf, line: usize, text: &str) {
+        let meta = BpMeta::parse(text);
+        self.breakpoints.entry(path.clone()).or_default().insert(line);
+        let map = self.breakpoint_meta.entry(path.clone()).or_default();
+        match meta {
+            Some(m) => {
+                map.insert(line, m);
+            }
+            None => {
+                map.remove(&line);
+            }
+        }
+        if map.is_empty() {
+            self.breakpoint_meta.remove(&path);
+        }
+        self.send_breakpoints(&path);
+    }
+
+    fn breakpoint_args(&self, path: &Path) -> Vec<Value> {
+        let empty = BTreeSet::new();
+        breakpoint_json(self.breakpoints.get(path).unwrap_or(&empty), self.breakpoint_meta.get(path))
+    }
+
     fn send_breakpoints(&mut self, path: &Path) {
-        let lines: Vec<usize> = self.breakpoints.get(path).map(|s| s.iter().map(|l| l + 1).collect()).unwrap_or_default();
+        let breakpoints = self.breakpoint_args(path);
         if let Some(session) = self.debug.as_mut() {
-            let breakpoints: Vec<Value> = lines.iter().map(|l| json!({ "line": l })).collect();
             for client in 0..session.clients.len() {
                 session.request_on(client, Pending::Breakpoints, "setBreakpoints", json!({ "source": { "path": path }, "breakpoints": breakpoints }));
             }
@@ -220,6 +346,7 @@ impl Workspace {
     pub fn clear_all_breakpoints(&mut self) {
         let paths: Vec<PathBuf> = self.breakpoints.keys().cloned().collect();
         self.breakpoints.clear();
+        self.breakpoint_meta.clear();
         for path in paths {
             self.send_breakpoints(&path);
         }
@@ -457,6 +584,7 @@ impl Workspace {
         session.vars.clear();
         session.request(Pending::Scopes, "scopes", json!({ "frameId": frame.id }));
         self.show_frame(&frame, cx);
+        self.refresh_watches();
     }
 
     fn show_frame(&mut self, frame: &Frame, cx: &mut Context<Self>) {
@@ -499,7 +627,7 @@ impl Workspace {
                         "initialized" => {
                             let files: Vec<PathBuf> = self.breakpoints.keys().cloned().collect();
                             for path in files {
-                                let lines: Vec<Value> = self.breakpoints[&path].iter().map(|l| json!({ "line": l + 1 })).collect();
+                                let lines: Vec<Value> = self.breakpoint_args(&path);
                                 session.request_on(ci, Pending::Breakpoints, "setBreakpoints", json!({ "source": { "path": path }, "breakpoints": lines }));
                             }
                             let filters = session.exception_filters();
@@ -626,7 +754,11 @@ impl Workspace {
                 // Frames inside Node itself ("deemphasize") are noise when stepping through your own code.
                 session.frames = body["stackFrames"].as_array().map(|f| f.iter().filter(|v| v["presentationHint"] != "deemphasize").map(frame_from).collect()).unwrap_or_default();
                 session.selected_frame = 0;
+                session.watch_values = self.watches.iter().map(|w| (w.clone(), None)).collect();
                 if let Some(frame) = session.frames.first().cloned() {
+                    for (i, w) in self.watches.iter().enumerate() {
+                        session.request_on(ci, Pending::Watch(i), "evaluate", json!({ "expression": w, "frameId": frame.id, "context": "watch" }));
+                    }
                     session.request_on(ci, Pending::Scopes, "scopes", json!({ "frameId": frame.id }));
                     if let Some(path) = frame.path.clone().filter(|p| p.is_file()) {
                         session.stopped_at = Some((path.clone(), frame.line));
@@ -671,6 +803,11 @@ impl Workspace {
                 session.vars.extend(children);
                 session.vars.extend(tail);
             }
+            (Pending::Watch(i), result) => {
+                if let Some(slot) = session.watch_values.get_mut(i) {
+                    slot.1 = Some(result.map(|b| b["result"].as_str().unwrap_or("").to_owned()));
+                }
+            }
             (Pending::Breakpoints | Pending::ConfigurationDone | Pending::Disconnect | Pending::Other, Ok(_)) => {}
             (Pending::Launch | Pending::Initialize, Err(error)) => {
                 session.log(true, format!("The debugger could not start: {error}"));
@@ -708,6 +845,16 @@ impl Workspace {
                 .child(div().px_2().h(rems(1.75)).flex().items_center().text_xs().font_weight(FontWeight::BOLD).text_color(rgb(t.dim)).child(title))
         };
 
+        let watch_rows = session.watch_values.iter().enumerate().map(|(i, (expr, value))| {
+            let (text, color) = match value {
+                None => ("...".to_owned(), t.dim),
+                Some(Ok(v)) => (v.clone(), t.dim),
+                Some(Err(e)) => (e.lines().next().unwrap_or("").to_owned(), t.error),
+            };
+            div().id(("debug-watch", i)).flex().flex_row().gap(rems(0.375)).items_center().h(rems(1.5)).px_2().whitespace_nowrap().overflow_hidden()
+                .child(div().text_color(rgb(t.warning)).child(expr.clone()))
+                .child(div().text_color(rgb(color)).child(format!("= {text}")))
+        }).collect::<Vec<_>>();
         let variables = session.vars.iter().enumerate().map(|(i, v)| {
             let expandable = v.reference != 0;
             div()
@@ -762,7 +909,7 @@ impl Workspace {
             .flex()
             .flex_row()
             .size_full()
-            .child(column(0, "VARIABLES", cx).child(div().id("debug-vars").flex_1().min_h_0().overflow_y_scroll().children(variables)))
+            .child(column(0, "VARIABLES", cx).child(div().id("debug-vars").flex_1().min_h_0().overflow_y_scroll().children(watch_rows).children(variables)))
             .child(column(1, "CALL STACK", cx).child(div().px_2().pb_1().text_xs().text_color(rgb(t.dim)).child(status)).child(div().id("debug-frames").flex_1().min_h_0().overflow_y_scroll().children(frames)))
             .child(column(2, "DEBUG CONSOLE", cx).child(div().id("debug-console").flex_1().min_h_0().overflow_y_scroll().text_sm().children(console)))
             .into_any_element()
@@ -830,6 +977,28 @@ pub(crate) fn tint(color: u32, alpha: u8) -> gpui::Rgba {
 
 #[cfg(test)]
 mod tests {
+    use super::{breakpoint_json, BpMeta};
+    use std::collections::{BTreeMap, BTreeSet};
+
+    #[test]
+    fn breakpoint_text_becomes_a_condition_or_a_logpoint() {
+        assert_eq!(BpMeta::parse("  "), None);
+        assert_eq!(BpMeta::parse("log:"), None);
+        assert_eq!(BpMeta::parse("x > 5"), Some(BpMeta { condition: Some("x > 5".into()), log: None }));
+        assert_eq!(BpMeta::parse("log: x is {x}"), Some(BpMeta { condition: None, log: Some("x is {x}".into()) }));
+        assert_eq!(BpMeta::parse("log: x is {x}").unwrap().to_text(), "log: x is {x}");
+    }
+
+    #[test]
+    fn dap_breakpoints_carry_condition_and_log_message() {
+        let lines: BTreeSet<usize> = [2, 9].into_iter().collect();
+        let mut meta = BTreeMap::new();
+        meta.insert(9, BpMeta { condition: Some("i == 3".into()), log: None });
+        let out = breakpoint_json(&lines, Some(&meta));
+        assert_eq!(out[0], serde_json::json!({ "line": 3 }));
+        assert_eq!(out[1], serde_json::json!({ "line": 10, "condition": "i == 3" }));
+    }
+
     use super::*;
 
     fn session() -> DebugSession {

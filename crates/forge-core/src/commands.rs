@@ -165,6 +165,9 @@ commands! {
     DebugInstallJs, "forge.debug.installJavaScript", "Debug: Install JavaScript Debugger", [];
     DebugInstallRust, "forge.debug.installRust", "Debug: Install Rust Debugger (CodeLLDB)", [];
     ToggleBreakpoint, "editor.debug.action.toggleBreakpoint", "Debug: Toggle Breakpoint", ["f9"];
+    EditBreakpoint, "editor.debug.action.editBreakpoint", "Debug: Edit Breakpoint Condition or Logpoint...", [];
+    AddWatch, "workbench.debug.viewlet.action.addWatchExpression", "Debug: Add Watch Expression...", [];
+    RemoveWatches, "workbench.debug.viewlet.action.removeAllWatchExpressions", "Debug: Remove All Watch Expressions", [];
     ClearBreakpoints, "workbench.debug.viewlet.action.removeAllBreakpoints", "Debug: Remove All Breakpoints", [];
     TriggerSuggest, "editor.action.triggerSuggest", "Trigger Suggest", ["ctrl+space"];
     TriggerParameterHints, "editor.action.triggerParameterHints", "Trigger Parameter Hints", ["ctrl+shift+space"];

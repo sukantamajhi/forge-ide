@@ -541,6 +541,8 @@ impl Workspace {
             OverlayKind::Palette => "Type the name of a command to run",
             OverlayKind::QuickOpen => "Search files by name (append : to go to line, > for commands, @ for symbols)",
             OverlayKind::GoToLine => "Type a line number, or line:column",
+            OverlayKind::AddWatch => "Expression to watch (evaluated at every stop)",
+            OverlayKind::BreakpointCondition { .. } => "Condition (x > 5), or log: message with {expressions}; empty removes it",
             OverlayKind::Symbols => "Go to symbol in editor",
             OverlayKind::OpenRecent => "Select a folder to open (Ctrl+Enter: in a new window)",
             OverlayKind::SnippetFiles => "Select a language for the snippets file, or a global one",
@@ -670,6 +672,14 @@ impl Workspace {
             OverlayKind::GoToLine => {
                 let (total, current) = self.active_doc().zip(self.active_view()).map_or((0, 0), |(d, v)| (d.buffer.len_lines(), d.buffer.offset_to_point(v.selections.primary().head).0));
                 overlay.note = Some(format!("Current line: {}. Type a line number between 1 and {total}.", current + 1));
+                Vec::new()
+            }
+            OverlayKind::AddWatch => {
+                overlay.note = Some("Enter adds it to the Watch list of the Debug panel".to_owned());
+                Vec::new()
+            }
+            OverlayKind::BreakpointCondition { line, .. } => {
+                overlay.note = Some(format!("Line {}: Enter saves, an empty text clears the condition", line + 1));
                 Vec::new()
             }
             OverlayKind::Symbols => {
@@ -1128,6 +1138,8 @@ impl Workspace {
                     self.set_status(format!("That does not look like a {} API key: it needs at least 8 characters and no spaces, quotes or backslashes. Paste only the key.", provider.label()));
                 }
             }
+            OverlayKind::AddWatch => self.add_watch(&text),
+            OverlayKind::BreakpointCondition { path, line } => self.set_breakpoint_meta(path, line, &text),
             OverlayKind::Rename => {
                 if !text.is_empty() {
                     self.send_rename(&text);
