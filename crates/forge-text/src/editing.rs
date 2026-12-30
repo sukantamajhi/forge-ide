@@ -839,6 +839,36 @@ impl Buffer {
         self.remap_selections_through(selections, reps)
     }
 
+    /// `files.insertFinalNewline` / `files.trimFinalNewlines`: make the file end in exactly one newline (insert),
+    /// and/or cut a run of newlines at the end down to one (trim). An empty file stays empty.
+    pub fn normalize_final_newline(&mut self, selections: &SelectionSet, insert: bool, trim: bool) -> SelectionSet {
+        let n = self.len_chars();
+        if n == 0 {
+            return selections.clone();
+        }
+        let rope = self.rope();
+        let mut end = n;
+        while end > 0 && rope.char(end - 1) == '\n' {
+            end -= 1;
+            if end > 0 && rope.char(end - 1) == '\r' {
+                end -= 1;
+            }
+        }
+        // `end` is where the text ends; what follows is the run of line breaks.
+        let tail_len = n - end;
+        let breaks = rope.slice(end..n).chars().filter(|c| *c == '\n').count();
+        let reps = if breaks == 0 {
+            if insert { vec![(n, n, "\n".to_owned())] } else { Vec::new() }
+        } else if trim && breaks > 1 {
+            // Keep the first line break of the run.
+            let first = rope.slice(end..n).chars().position(|c| c == '\n').map_or(1, |p| p + 1);
+            vec![(end + first, end + tail_len, String::new())]
+        } else {
+            Vec::new()
+        };
+        self.remap_selections_through(selections, reps)
+    }
+
     /// Swap the two chars around each caret (or the last two at a line end).
     pub fn transpose(&mut self, selections: &SelectionSet) -> SelectionSet {
         let reps: Vec<(usize, usize, String)> = selections
@@ -1232,6 +1262,34 @@ mod tests {
         let mut end = Buffer::new("abc");
         end.transpose(&caret(3));
         assert_eq!(end.text(), "acb");
+    }
+}
+
+#[cfg(test)]
+mod final_newline_tests {
+    use crate::{Buffer, SelectionSet};
+
+    fn run(text: &str, insert: bool, trim: bool) -> String {
+        let mut b = Buffer::new(text);
+        b.normalize_final_newline(&SelectionSet::single(crate::Selection { anchor: 0, head: 0 }), insert, trim);
+        b.text()
+    }
+
+    #[test]
+    fn a_missing_final_newline_is_added_only_when_asked() {
+        assert_eq!(run("a\nb", true, false), "a\nb\n");
+        assert_eq!(run("a\nb", false, false), "a\nb");
+        assert_eq!(run("a\nb\n", true, false), "a\nb\n");
+        assert_eq!(run("", true, true), "");
+    }
+
+    #[test]
+    fn extra_final_newlines_are_cut_to_one() {
+        assert_eq!(run("a\n\n\n", false, true), "a\n");
+        assert_eq!(run("a\n\n\n", false, false), "a\n\n\n");
+        assert_eq!(run("a\r\n\r\n", false, true), "a\r\n");
+        assert_eq!(run("a\n\n", true, true), "a\n");
+        assert_eq!(run("\n\n", false, true), "\n");
     }
 }
 

@@ -653,6 +653,10 @@ impl Workspace {
         if self.settings.trim_trailing_whitespace {
             self.mutate(cx, |b, s| b.trim_trailing_whitespace(s));
         }
+        if self.settings.insert_final_newline || self.settings.trim_final_newlines {
+            let (ins, trim) = (self.settings.insert_final_newline, self.settings.trim_final_newlines);
+            self.mutate(cx, |b, s| b.normalize_final_newline(s, ins, trim));
+        }
         let lang_id = self.docs[doc_ix].language.map(|l| l.vscode_id());
         if self.settings.format_on_save_for(lang_id) && self.docs[doc_ix].lsp_open {
             self.format_document(true);

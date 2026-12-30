@@ -99,3 +99,4 @@ F-097,Debugging,Conditional breakpoints and logpoints,Partial,Medium,Tests,Debug
 F-098,Debugging,Watch expressions,Partial,Medium,Tests,Debug: Add Watch Expression...; evaluated per stop and per selected frame; not run against a live adapter,,2026-12-30
 F-099,Navigation,Go to Symbol in Workspace (Ctrl+T),Partial,Medium,Tests,workspace/symbol parser unit-tested; picker not driven against a running server,,2026-12-30
 F-100,Workbench,tasks.json runner (Run Task / Run Build Task),Partial,High,Tests,Parsing / variables / dependsOn / shell quoting unit-tested; terminal launch not driven in a window; no problem matchers or input variables,,2026-12-30
+F-101,Editing,files.insertFinalNewline / files.trimFinalNewlines on save,Done,,Tests,Buffer logic unit-tested (LF and CRLF); applied by Save,,2026-12-30

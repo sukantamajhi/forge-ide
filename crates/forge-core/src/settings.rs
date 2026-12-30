@@ -67,6 +67,10 @@ pub struct Settings {
     /// `diffEditor.renderSideBySide`: show file diffs in two columns instead of one.
     pub diff_side_by_side: bool,
     pub trim_trailing_whitespace: bool,
+    /// `files.insertFinalNewline`: end the file with a newline when saving.
+    pub insert_final_newline: bool,
+    /// `files.trimFinalNewlines`: cut extra newlines at the end of the file when saving.
+    pub trim_final_newlines: bool,
     pub format_on_save: bool,
     /// `languageServers` in settings.json: VS Code language id to command and arguments.
     pub language_servers: std::collections::BTreeMap<String, (String, Vec<String>)>,
@@ -138,6 +142,8 @@ impl Default for Settings {
             product_icon_theme: BUILTIN_PRODUCT_ICON_THEME.to_owned(),
             diff_side_by_side: true,
             trim_trailing_whitespace: false,
+            insert_final_newline: false,
+            trim_final_newlines: false,
             format_on_save: false,
             language_servers: Default::default(),
             minimap: true,
@@ -350,6 +356,12 @@ impl Settings {
         if let Some(v) = map.get("diffEditor.renderSideBySide").and_then(Value::as_bool) {
             s.diff_side_by_side = v;
         }
+        if let Some(v) = map.get("files.insertFinalNewline").and_then(Value::as_bool) {
+            s.insert_final_newline = v;
+        }
+        if let Some(v) = map.get("files.trimFinalNewlines").and_then(Value::as_bool) {
+            s.trim_final_newlines = v;
+        }
         if let Some(v) = map.get("files.trimTrailingWhitespace").and_then(Value::as_bool) {
             s.trim_trailing_whitespace = v;
         }
@@ -516,6 +528,9 @@ mod tests {
         assert_eq!(s.tab_size_for(None), 4);
         assert_eq!(Settings::parse(r#"{ "files.autoSave": "onWindowChange" }"#).auto_save, AutoSave::OnFocusChange);
         assert_eq!(Settings::parse(r#"{ "files.autoSave": "nonsense" }"#).auto_save, AutoSave::Off);
+        let f = Settings::parse(r#"{ "files.insertFinalNewline": true, "files.trimFinalNewlines": true }"#);
+        assert!(f.insert_final_newline && f.trim_final_newlines);
+        assert!(!Settings::default().insert_final_newline);
         assert!(Settings::default().confirm_drag_and_drop);
         assert!(Settings::default().snippet_suggestions && Settings::default().builtin_snippets);
         assert!(!Settings::parse(r#"{ "editor.builtInSnippets": false }"#).builtin_snippets);
