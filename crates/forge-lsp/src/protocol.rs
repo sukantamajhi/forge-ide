@@ -332,6 +332,38 @@ pub fn parse_workspace_edit(edit: &Value) -> Vec<FileEdits> {
     out
 }
 
+/// One answer of `workspace/symbol`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkspaceSymbol {
+    pub name: String,
+    pub kind: u32,
+    /// The enclosing type or module, when the server says.
+    pub container: Option<String>,
+    pub location: Location,
+}
+
+impl WorkspaceSymbol {
+    pub fn kind_label(&self) -> &'static str {
+        Symbol { name: String::new(), kind: self.kind, range: self.location.range, depth: 0 }.kind_label()
+    }
+}
+
+/// `workspace/symbol`: `SymbolInformation[]` or `WorkspaceSymbol[]` (whose location may have no range).
+pub fn parse_workspace_symbols(result: &Value) -> Vec<WorkspaceSymbol> {
+    let Some(items) = result.as_array() else { return Vec::new() };
+    items
+        .iter()
+        .filter_map(|item| {
+            let name = string_field(item, "name")?;
+            let kind = item.get("kind").and_then(Value::as_u64)? as u32;
+            let loc = item.get("location")?;
+            let path = uri_to_path(loc.get("uri")?.as_str()?)?;
+            let r = loc.get("range").and_then(range).unwrap_or(Range { start: Position { line: 0, character: 0 }, end: Position { line: 0, character: 0 } });
+            Some(WorkspaceSymbol { name, kind, container: string_field(item, "containerName").filter(|c| !c.is_empty()), location: Location { path, range: r } })
+        })
+        .collect()
+}
+
 /// `textDocument/documentSymbol`: hierarchical `DocumentSymbol[]` or flat `SymbolInformation[]`.
 pub fn parse_document_symbols(result: &Value) -> Vec<Symbol> {
     fn walk(items: &[Value], depth: usize, out: &mut Vec<Symbol>) {
@@ -719,6 +751,22 @@ mod tests {
 
 #[cfg(test)]
 mod extras_tests {
+    #[test]
+    fn workspace_symbols_accept_both_shapes() {
+        let result = serde_json::json!([
+            { "name": "Buffer", "kind": 23, "containerName": "text", "location": { "uri": "file:///p/a.rs", "range": { "start": { "line": 4, "character": 1 }, "end": { "line": 4, "character": 7 } } } },
+            { "name": "len", "kind": 6, "containerName": "", "location": { "uri": "file:///p/b.rs" } },
+            { "name": "bad" }
+        ]);
+        let out = parse_workspace_symbols(&result);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[0].container.as_deref(), Some("text"));
+        assert_eq!(out[0].location.range.start.line, 4);
+        assert_eq!(out[0].kind_label(), "struct");
+        assert_eq!(out[1].container, None);
+        assert_eq!(out[1].location.range.start.line, 0);
+    }
+
     use super::*;
     use serde_json::json;
 

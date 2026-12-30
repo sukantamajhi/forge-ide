@@ -497,6 +497,8 @@ pub(crate) enum OverlayKind {
     Palette,
     QuickOpen,
     GoToLine,
+    /// Symbols from every file the language server knows (Ctrl+T).
+    WorkspaceSymbols,
     /// The condition (or `log: message`) of the breakpoint on this line.
     BreakpointCondition { path: PathBuf, line: usize },
     /// An expression to watch while debugging.
@@ -579,6 +581,8 @@ pub(crate) enum ItemAction {
     CodeAction(usize),
     Definition(usize),
     Symbol(usize, usize),
+    /// An entry of `ws_symbols`.
+    WorkspaceSymbol(usize),
     GitBranch(usize),
     GitRebaseOnto(usize),
     GitMergeBranch(usize),
@@ -855,6 +859,8 @@ pub(crate) struct Workspace {
     pub references: Vec<RefEntry>,
     /// The candidates offered by the Definitions picker.
     pub definitions: Vec<RefEntry>,
+    /// The last answer to `workspace/symbol`.
+    pub ws_symbols: Vec<forge_lsp::WorkspaceSymbol>,
     pub reference_selected: usize,
     pub problem_selected: usize,
     pub problems_scroll: UniformListScrollHandle,
@@ -1247,6 +1253,7 @@ impl Workspace {
             breakpoints: Default::default(),
             breakpoint_meta: Default::default(),
             watches: Vec::new(),
+            ws_symbols: Vec::new(),
             scm_staged_open: true,
             scm_changes_open: true,
             ai_pending: false,
@@ -2352,6 +2359,10 @@ impl Workspace {
             }
             RequestTag::SemanticTokens => self.apply_semantic_tokens(result),
             RequestTag::InlayHints => self.apply_inlay_hints(result),
+            RequestTag::WorkspaceSymbols => {
+                self.ws_symbols = forge_lsp::parse_workspace_symbols(&result).into_iter().take(100).collect();
+                self.refresh_overlay();
+            }
             RequestTag::Outline => {
                 let symbols = parse_document_symbols(&result);
                 // Only while the file it was asked for is still the one in front.

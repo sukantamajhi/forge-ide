@@ -544,6 +544,7 @@ impl Workspace {
             OverlayKind::AddWatch => "Expression to watch (evaluated at every stop)",
             OverlayKind::BreakpointCondition { .. } => "Condition (x > 5), or log: message with {expressions}; empty removes it",
             OverlayKind::Symbols => "Go to symbol in editor",
+            OverlayKind::WorkspaceSymbols => "Search symbols in the whole project (needs a running language server)",
             OverlayKind::OpenRecent => "Select a folder to open (Ctrl+Enter: in a new window)",
             OverlayKind::SnippetFiles => "Select a language for the snippets file, or a global one",
             OverlayKind::Language => "Select the language mode for the file, or Auto Detect",
@@ -673,6 +674,21 @@ impl Workspace {
                 let (total, current) = self.active_doc().zip(self.active_view()).map_or((0, 0), |(d, v)| (d.buffer.len_lines(), d.buffer.offset_to_point(v.selections.primary().head).0));
                 overlay.note = Some(format!("Current line: {}. Type a line number between 1 and {total}.", current + 1));
                 Vec::new()
+            }
+            OverlayKind::WorkspaceSymbols => {
+                if self.ws_symbols.is_empty() {
+                    overlay.note = Some(if text.is_empty() { "Type a name; the language server searches the project" } else { "No symbols (or the server is still loading)" }.to_owned());
+                }
+                self.ws_symbols
+                    .iter()
+                    .enumerate()
+                    .map(|(n, s)| Item {
+                        label: s.name.clone(),
+                        detail: format!("{} {}{}:{}", s.kind_label(), s.container.as_ref().map(|c| format!("{c} ")).unwrap_or_default(), self.display_path(&s.location.path), s.location.range.start.line + 1),
+                        positions: Vec::new(),
+                        action: ItemAction::WorkspaceSymbol(n),
+                    })
+                    .collect()
             }
             OverlayKind::AddWatch => {
                 overlay.note = Some("Enter adds it to the Watch list of the Debug panel".to_owned());
@@ -1028,17 +1044,33 @@ impl Workspace {
                 if let Some(overlay) = self.overlay.as_mut() {
                     overlay.selected = 0;
                 }
+                self.request_workspace_symbols();
                 self.refresh_overlay();
             }
             _ => {}
         }
     }
 
+    /// Ask the language server for the symbols matching the Ctrl+T picker's text.
+    pub(crate) fn request_workspace_symbols(&mut self) {
+        let Some(overlay) = self.overlay.as_ref().filter(|o| o.kind == OverlayKind::WorkspaceSymbols) else { return };
+        let query = overlay.input.text().to_owned();
+        if let Some((language, _, _)) = self.lsp_target() {
+            self.lsp.request(language, "workspace/symbol", serde_json::json!({ "query": query }), crate::lsp::RequestTag::WorkspaceSymbols);
+        }
+    }
+
+    pub fn open_workspace_symbols(&mut self) {
+        self.ws_symbols.clear();
+        self.open_overlay(OverlayKind::WorkspaceSymbols, "");
+        self.request_workspace_symbols();
+    }
+
     /// Returns true when the overlay consumed the key.
     fn overlay_key(&mut self, k: &Keystroke, pressed: &str, cx: &mut Context<Self>) -> bool {
         // The pickers can be switched between without closing first.
         if let Resolution::Run { command, .. } = self.keymap.resolve("", pressed) {
-            if matches!(command, Command::CommandPalette | Command::QuickOpen | Command::GoToLine | Command::GoToSymbol) {
+            if matches!(command, Command::CommandPalette | Command::QuickOpen | Command::GoToLine | Command::GoToSymbol | Command::GoToWorkspaceSymbol) {
                 self.overlay = None;
                 return false;
             }
@@ -1228,6 +1260,11 @@ impl Workspace {
                 }
             }
             ItemAction::Symbol(line, col) => self.place_caret_utf16(line, col),
+            ItemAction::WorkspaceSymbol(i) => {
+                if let Some(l) = self.ws_symbols.get(i).map(|s| s.location.clone()) {
+                    self.open_file(&l.path, Some((l.range.start.line, l.range.start.character)), cx);
+                }
+            }
             ItemAction::GitBranch(i) => {
                 if let Some(branch) = self.branches.get(i).cloned() {
                     self.git_checkout_branch(branch);

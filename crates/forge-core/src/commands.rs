@@ -92,6 +92,7 @@ commands! {
     QuickOpen, "workbench.action.quickOpen", "Go to File...", ["ctrl+p"];
     CommandPalette, "workbench.action.showCommands", "Show All Commands", ["ctrl+shift+p", "f1"];
     GoToSymbol, "workbench.action.gotoSymbol", "Go to Symbol in Editor...", ["ctrl+shift+o"];
+    GoToWorkspaceSymbol, "workbench.action.showAllSymbols", "Go to Symbol in Workspace...", ["ctrl+t"];
     GoToBracket, "editor.action.jumpToBracket", "Go to Bracket", ["ctrl+shift+\\"];
     NextProblem, "editor.action.marker.next", "Go to Next Problem", ["f8"];
     PreviousProblem, "editor.action.marker.prev", "Go to Previous Problem", ["shift+f8"];

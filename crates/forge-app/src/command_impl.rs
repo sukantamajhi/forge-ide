@@ -160,6 +160,7 @@ impl Workspace {
             QuickOpen => self.open_overlay(OverlayKind::QuickOpen, ""),
             CommandPalette => self.open_overlay(OverlayKind::Palette, ""),
             GoToSymbol => self.open_symbols(),
+            GoToWorkspaceSymbol => self.open_workspace_symbols(),
             NextProblem => self.jump_to_problem(true, cx),
             PreviousProblem => self.jump_to_problem(false, cx),
 

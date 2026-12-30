@@ -206,6 +206,7 @@ impl Workspace {
                 sep(),
                 c("Go to File...", QuickOpen),
                 c("Go to Symbol in Editor...", GoToSymbol),
+                c("Go to Symbol in Workspace...", GoToWorkspaceSymbol),
                 c("Go to Definition", GoToDefinition),
                 c("Go to References", FindReferences),
                 c("Go to Line/Column...", GoToLine),

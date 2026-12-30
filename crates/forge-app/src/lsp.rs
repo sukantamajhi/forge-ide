@@ -32,6 +32,8 @@ pub enum RequestTag {
     /// Format the document; save afterwards when set (format on save).
     Format { then_save: bool },
     Symbols,
+    /// `workspace/symbol` for the Go to Symbol in Workspace picker.
+    WorkspaceSymbols,
     /// `textDocument/semanticTokens/full` for the open file.
     SemanticTokens,
     /// `textDocument/inlayHint` for the open file.
