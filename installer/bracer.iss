@@ -2,7 +2,9 @@
 ; Installs for the current user only (no admin prompt) to %LOCALAPPDATA%\Programs\Bracer.
 
 #define AppName "Bracer"
-#define AppVersion "0.2.0"
+#ifndef AppVersion
+  #error Run installer\build.ps1: it passes the version from Cargo.toml
+#endif
 #define AppExe "bracer.exe"
 
 [Setup]
@@ -13,6 +15,9 @@ AppPublisher=Bracer
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+; Up to 0.2.0 this was Forge, with the same AppId: installing over it is an upgrade that keeps its folder and choices,
+; but the Start menu entry goes in a Bracer group.
+UsePreviousGroup=no
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
@@ -43,11 +48,24 @@ Name: "addtopath"; Description: "Add to PATH (so you can run ""bracer ."" from a
 Source: "..\target\release\bracer.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\bracer.ico"; DestDir: "{app}"; Flags: ignoreversion
 
+; What a Forge installation (up to 0.2.0) leaves behind, so no shortcut keeps opening the old version.
+[InstallDelete]
+Type: files; Name: "{app}\forge.exe"
+Type: files; Name: "{app}\forge.ico"
+Type: files; Name: "{autodesktop}\Forge.lnk"
+Type: files; Name: "{autoprograms}\Forge\Forge.lnk"
+Type: dirifempty; Name: "{autoprograms}\Forge"
+
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
+; Entries of a Forge installation (up to 0.2.0)
+Root: HKA; Subkey: "Software\Classes\*\shell\OpenWithForge"; ValueType: none; Flags: deletekey
+Root: HKA; Subkey: "Software\Classes\Directory\shell\OpenWithForge"; ValueType: none; Flags: deletekey
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OpenWithForge"; ValueType: none; Flags: deletekey
+Root: HKA; Subkey: "Software\Classes\Applications\forge.exe"; ValueType: none; Flags: deletekey
 ; Right-click a file: Open with Bracer
 Root: HKA; Subkey: "Software\Classes\*\shell\OpenWithBracer"; ValueType: string; ValueName: ""; ValueData: "Open with Bracer"; Flags: uninsdeletekey; Tasks: contextfiles
 Root: HKA; Subkey: "Software\Classes\*\shell\OpenWithBracer"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"""; Tasks: contextfiles

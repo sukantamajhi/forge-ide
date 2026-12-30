@@ -8,9 +8,11 @@ An original, GPU-rendered code editor written in Rust on [GPUI](https://crates.i
 aiming for Zed-class responsiveness and VS Code-style editing. See
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and for what is and is not built.
 
+**[Install or upgrade Bracer](docs/INSTALL.md)** on Windows or Linux. Moving from Forge 0.1.0 or 0.2.0 is covered there too.
+
 ## Build and run
 
-Bracer is built and released for **Windows**. A **Linux** build is set up through the Makefile but has not been compiled or run yet (see "Linux" below); macOS is not supported yet.
+Bracer is built and released for **Windows** and **Linux**; macOS is not supported yet.
 
 **Windows:** needs Rust (stable) and Visual Studio Build Tools with the C++ workload.
 
@@ -24,13 +26,14 @@ cargo build --release -p forge-app            # LTO; slow first build
 
 | Command | What it does |
 |---|---|
-| `make release-windows` | Windows build, `target
-eleaseorge.exe` (run on Windows) |
+| `make release-windows` | Windows build, `target/release/bracer.exe` (run on Windows) |
 | `make release-linux` | Linux build. On Linux it builds in place; on Windows it runs inside WSL2 and writes to `target-linux/` |
 | `make release-all` | both, from Windows with WSL2 |
 | `make package-windows` | `dist/Bracer-Setup-<version>.exe` (needs Inno Setup 6) |
 | `make package-linux` | `dist/bracer-<version>-linux-x86_64.tar.gz`: the program, a launcher entry, the icon and `install.sh` |
-| `make package-all` | both packages |
+| `make package-deb` | `dist/bracer_<version>_amd64.deb` for Ubuntu and Debian |
+| `make package-all` | all three packages |
+| `make set-version V=0.4.0` | set the version for the next release (see [docs/RELEASING.md](docs/RELEASING.md)) |
 | `make linux-deps` | install the libraries the Linux build needs (Ubuntu / Debian, asks for sudo) |
 
 **Linux:** needs Rust and the system libraries from `make linux-deps` (fontconfig, Wayland, xkbcommon, X11/xcb, Vulkan loader, OpenSSL, ALSA), and a Vulkan-capable graphics driver to run. From Windows, install Rust inside your WSL distribution first, then `make linux-deps` and `make package-linux`. Unpack the archive and run `./install.sh` to install for the current user (`./install.sh --uninstall` removes it).
@@ -270,7 +273,7 @@ The Windows installer can only be built in a **Windows** container (Docker Deskt
 ## Installer
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File installer\build.ps1     # writes dist\Bracer-Setup-0.2.0.exe
+powershell -ExecutionPolicy Bypass -File installer\build.ps1     # writes dist\Bracer-Setup-<version>.exe
 ```
 
 Needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`). The setup installs for the
@@ -288,8 +291,9 @@ If there is a newer one, **Download** fetches its setup while you keep working, 
 and then offers **Restart and Update**: Bracer closes, updates and opens the same folder again with unsaved edits kept. A copy that the
 setup did not install (built from source, or Linux) gets **Open Download Page** instead.
 
-To publish an update: raise `version` in `Cargo.toml` and `AppVersion` in `installer\bracer.iss`, build the installer, and attach
-`Bracer-Setup-<version>.exe` to a GitHub release tagged `v<version>`. Versions up to 0.2.0 have no updater, so moving off them is by hand.
+To publish an update, follow [docs/RELEASING.md](docs/RELEASING.md): pushing a tag such as `v0.4.0` builds the Windows and Linux files on
+GitHub and puts them in a draft release. Versions up to 0.2.0 have no updater, so moving off them is by hand, once
+([docs/INSTALL.md](docs/INSTALL.md#upgrading)).
 
 ## Configuration
 
@@ -492,7 +496,7 @@ untested, and each is likely to need fixes.
 - **Completions** from language servers are inserted as plain text (a server's own snippet-format completions are not expanded); snippet transforms do not update live as you type.
 - **Language servers:** rust-analyzer, gopls, clangd, jdtls, csharp-ls, ruby-lsp, lua-language-server, taplo and sqls are
   configured but you install them yourself; `.env`, INI, Makefile, ignore files and diffs get highlighting only.
-- **Packaging:** the installer in `dist\` was built before the latest changes and has not been rebuilt.
+- **Packaging:** the Windows setup is not signed, and Linux copies are told about a new version but do not install it themselves.
 
 ## Performance notes
 

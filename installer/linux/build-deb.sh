@@ -30,6 +30,7 @@ glibc=$(objdump -T "$binary" 2>/dev/null | grep -o 'GLIBC_[0-9][0-9.]*' | sed 's
 glibc=${glibc:-2.31}
 size=$(du -sk "$stage" | cut -f1)
 mkdir -p "$stage/DEBIAN"
+# Up to 0.2.0 the package was called forge: this one takes its place.
 cat > "$stage/DEBIAN/control" <<CONTROL
 Package: bracer
 Version: $version
@@ -39,6 +40,8 @@ Architecture: $arch
 Installed-Size: $size
 Depends: libc6 (>= $glibc), libvulkan1, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libfreetype6, libfontconfig1, libwayland-client0
 Recommends: git
+Conflicts: forge (<< 0.3.0)
+Replaces: forge (<< 0.3.0)
 Maintainer: Bracer <noreply@bracer.invalid>
 Homepage: https://github.com/sukantamajhi/forge-ide
 Description: A fast, GPU-rendered code editor
@@ -58,6 +61,6 @@ HOOK
 done
 
 mkdir -p "$out"
-file="$out/forge_${version}_${arch}.deb"
+file="$out/bracer_${version}_${arch}.deb"
 dpkg-deb --root-owner-group --build "$stage" "$file" >/dev/null
 echo "Built $file"

@@ -17,7 +17,7 @@
 #   FORGE_REPO      GitHub repository to download from      (default sukantamajhi/forge-ide)
 #   FORGE_TARBALL   install from this local .tar.gz instead of downloading (offline installs, testing)
 #
-#   curl -fsSL https://<your-site>/install.sh | sh -s -- --version 0.2.0
+#   curl -fsSL https://<your-site>/install.sh | sh -s -- --version 0.3.0
 set -eu
 
 REPO="${FORGE_REPO:-sukantamajhi/forge-ide}"

@@ -318,10 +318,10 @@ impl Settings {
             };
         }
         if let Some(v) = map.get("workbench.colorTheme").and_then(Value::as_str) {
-            s.theme = v.to_owned();
+            s.theme = current_theme_name(v);
         }
         if let Some(v) = map.get("workbench.iconTheme").and_then(Value::as_str) {
-            s.icon_theme = v.to_owned();
+            s.icon_theme = current_theme_name(v);
         }
         if let Some(v) = map.get("workbench.productIconTheme").and_then(Value::as_str) {
             s.product_icon_theme = v.to_owned();
@@ -546,6 +546,14 @@ fn value_length(rest: &str) -> usize {
     lead + body[..end].trim_end().len()
 }
 
+/// The built-in themes were called "Forge ..." up to 0.2.0, and settings from then still say so.
+fn current_theme_name(name: &str) -> String {
+    match name {
+        "Forge Dark" | "Forge Light" | "Forge High Contrast" | "Forge Badges" => name.replacen("Forge", "Bracer", 1),
+        _ => name.to_owned(),
+    }
+}
+
 /// Where user configuration lives: `%APPDATA%\Forge` on Windows, `~/.config/forge` elsewhere
 /// (or `FORGE_CONFIG_DIR`).
 pub fn config_dir() -> PathBuf {
@@ -566,6 +574,13 @@ pub fn config_dir() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn theme_names_from_before_the_rename_still_work() {
+        let s = Settings::parse(r#"{ "workbench.colorTheme": "Forge Light", "workbench.iconTheme": "Forge Badges" }"#);
+        assert_eq!((s.theme.as_str(), s.icon_theme.as_str()), ("Bracer Light", BUILTIN_ICON_THEME));
+        assert_eq!(Settings::parse(r#"{ "workbench.colorTheme": "Forge of Empires" }"#).theme, "Forge of Empires");
+    }
 
     #[test]
     fn auto_save_and_per_language_blocks_are_read() {

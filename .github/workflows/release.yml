@@ -1,0 +1,91 @@
+# Builds the Windows and Linux packages. A pushed tag (v0.4.0) also gets a draft release with them, to be published by hand.
+# Started from the Actions page instead, it only builds. The steps around it are in docs/RELEASING.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        name: Read the version and check it against the tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          if [ "$REF_TYPE" = tag ]; then
+            [ "$REF_NAME" = "v$version" ] || { echo "::error::The tag is $REF_NAME but Cargo.toml says $version (make set-version)"; exit 1; }
+            [ -f "docs/releases/$version.md" ] || { echo "::error::docs/releases/$version.md is missing: it is the text of the release"; exit 1; }
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Inno Setup
+        run: choco install innosetup --version=6.7.1 --no-progress --yes
+      - name: Build the setup
+        shell: powershell
+        run: installer\build.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/Bracer-Setup-${{ needs.version.outputs.version }}.exe
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      # In an Ubuntu 22.04 container, so the program also runs on systems older than the runner's.
+      - name: Build the archive and the .deb
+        run: HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose run --rm package-linux
+      - name: Check that the .deb installs and every library is found
+        run: |
+          docker run --rm -v "$PWD/dist:/dist:ro" ubuntu:22.04 sh -ec '
+            apt-get update -qq
+            apt-get install -y -qq /dist/bracer_*_amd64.deb > /dev/null
+            ! ldd /usr/bin/bracer | grep "not found"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/bracer-${{ needs.version.outputs.version }}-linux-x86_64.tar.gz*
+            dist/bracer_${{ needs.version.outputs.version }}_amd64.deb*
+          if-no-files-found: error
+
+  draft:
+    needs: [version, windows, linux]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" files/* --draft --verify-tag \
+            --title "Bracer $VERSION" --notes-file "docs/releases/$VERSION.md"

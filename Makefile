@@ -7,7 +7,8 @@
 #   make release-all       both, from a Windows machine with WSL2, or one at a time on each system
 #   make package-linux     dist/bracer-<version>-linux-x86_64.tar.gz (for site/install.sh)
 #   make package-deb       dist/bracer_<version>_amd64.deb
-#   make package-all       dist/Bracer-Setup-<version>.exe and dist/bracer-<version>-linux-x86_64.tar.gz
+#   make package-all       all three
+#   make set-version V=x   the version, before a release (see docs/RELEASING.md)
 
 CARGO  ?= cargo
 APP    := forge-app
@@ -27,6 +28,12 @@ endif
 
 # Linux builds made from Windows (through WSL2) go in their own folder so they never mix with the Windows ones.
 LINUX_TARGET_DIR ?= target-linux
+# Where the Linux program ends up: seen from Windows (WSL2) or built in place.
+ifeq ($(HOST),windows)
+LINUX_BIN   := $(LINUX_TARGET_DIR)/release/bracer
+else
+LINUX_BIN   := $(or $(CARGO_TARGET_DIR),target)/release/bracer
+endif
 LINUX_NAME  := bracer-$(VERSION)-linux-x86_64
 LINUX_STAGE := dist/$(LINUX_NAME)
 # The Windows-style path of this folder, which `wsl --cd` wants.
@@ -38,7 +45,7 @@ LINUX_DEPS := build-essential pkg-config clang cmake libfontconfig-dev libwaylan
 
 .DEFAULT_GOAL := help
 .PHONY: help run build release release-windows release-linux release-all test check fmt fmt-check lint clean \
-        installer package-windows package-linux package-deb package-all docker-package-linux docker-package-windows docker-site linux-deps site site-docker-build site-docker-run
+        installer package-windows package-linux package-deb package-all set-version docker-package-linux docker-package-windows docker-site linux-deps site site-docker-build site-docker-run
 
 help: ## List the available tasks
 	@grep -E '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  make %-16s %s\n", $$1, $$2}'
@@ -108,11 +115,7 @@ endif
 # The Linux package is a folder with the program, a desktop entry, the icon and an install script, as a .tar.gz.
 package-linux: release-linux ## Build dist/bracer-<version>-linux-x86_64.tar.gz (needs a Linux build)
 	rm -rf "$(LINUX_STAGE)" && mkdir -p "$(LINUX_STAGE)" dist
-ifeq ($(HOST),windows)
-	cp "$(LINUX_TARGET_DIR)/release/bracer" "$(LINUX_STAGE)/bracer"
-else
-	cp "target/release/bracer" "$(LINUX_STAGE)/bracer"
-endif
+	cp "$(LINUX_BIN)" "$(LINUX_STAGE)/bracer"
 	cp installer/linux/bracer.desktop installer/linux/install.sh assets/bracer-logo.svg README.md "$(LINUX_STAGE)/"
 	chmod +x "$(LINUX_STAGE)/bracer" "$(LINUX_STAGE)/install.sh"
 	tar -C dist -czf "dist/$(LINUX_NAME).tar.gz" "$(LINUX_NAME)"
@@ -121,10 +124,21 @@ endif
 	@echo "Built dist/$(LINUX_NAME).tar.gz (and .sha256: upload both to the release; site/install.sh checks it)"
 
 package-deb: release-linux ## Build dist/bracer_<version>_amd64.deb for Debian/Ubuntu (needs a Linux build and dpkg-deb)
-	sh installer/linux/build-deb.sh "$(VERSION)" target/release/forge dist
-	cd dist && sha256sum forge_$(VERSION)_*.deb > forge_$(VERSION).deb.sha256
+ifeq ($(HOST),windows)
+	wsl.exe --cd "$(WIN_DIR)" -e sh installer/linux/build-deb.sh "$(VERSION)" "$(LINUX_BIN)" dist
+else
+	sh installer/linux/build-deb.sh "$(VERSION)" "$(LINUX_BIN)" dist
+endif
+	cd dist && for f in bracer_$(VERSION)_*.deb; do sha256sum "$$f" > "$$f.sha256"; done
 
-package-all: package-windows package-linux ## Windows installer and Linux archive (Windows with WSL2)
+package-all: package-windows package-linux package-deb ## Windows installer, Linux archive and .deb (Windows with WSL2)
+
+set-version: ## Set the version for the next release, everywhere it is written (V=0.4.0)
+	@echo "$(V)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "Give a version: make set-version V=0.4.0"; false; }
+	sed -i 's/^version = ".*"/version = "$(V)"/' Cargo.toml
+	sed -i -E 's/"softwareVersion": "[0-9.]+"/"softwareVersion": "$(V)"/; s/(v|Setup-|bracer_|bracer-)$(subst .,\.,$(VERSION))/\1$(V)/g' site/index.html
+	$(CARGO) update --workspace --offline
+	@echo "Next: write docs/releases/$(V).md, then follow docs/RELEASING.md."
 
 docker-package-linux: ## Build the Linux .tar.gz and .deb in a clean Ubuntu 22.04 container (needs Docker): dist/
 	HOST_UID=$$(id -u) HOST_GID=$$(id -g) docker compose run --rm package-linux

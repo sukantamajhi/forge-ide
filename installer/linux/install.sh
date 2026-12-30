@@ -23,6 +23,17 @@ if [ "${1:-}" = "--uninstall" ]; then
   exit 0
 fi
 
+# Up to 0.2.0 this was Forge: take its files away, and make its PATH lines ours.
+if [ -f "$apps/forge.desktop" ] && grep -q "^Exec=$bin/forge" "$apps/forge.desktop"; then
+  rm -f "$bin/forge" "$apps/forge.desktop" "$icons/forge.svg"
+  for rc in $rcfiles; do
+    [ -f "$rc" ] && sed -i "s/^# >>> forge >>>\$/$begin/; s/^# <<< forge <<<\$/$end/" "$rc"
+  done
+  old_fish="$(dirname "$fish_conf")/forge.fish"
+  [ -f "$old_fish" ] && mv "$old_fish" "$fish_conf"
+  echo "Replaced the Forge that was installed here. Its settings are kept."
+fi
+
 mkdir -p "$bin" "$apps" "$icons"
 install -m 755 "$here/bracer" "$bin/bracer"
 install -m 644 "$here/bracer-logo.svg" "$icons/bracer.svg"

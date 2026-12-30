@@ -846,7 +846,7 @@ mod extras_tests {
 
     #[test]
     fn hierarchy_answers_in_every_shape() {
-        let item = |n: &str| serde_json::json!({ "name": n, "kind": 12, "detail": "mod a", "uri": "file:///p/a.rs",
+        let item = |n: &str| serde_json::json!({ "name": n, "kind": 12, "detail": "mod a", "uri": "file:///C:/p/a.rs",
             "range": { "start": { "line": 1, "character": 0 }, "end": { "line": 9, "character": 1 } },
             "selectionRange": { "start": { "line": 2, "character": 3 }, "end": { "line": 2, "character": 6 } } });
         let incoming = serde_json::json!([{ "from": item("caller"), "fromRanges": [] }]);
@@ -865,8 +865,8 @@ mod extras_tests {
     #[test]
     fn workspace_symbols_accept_both_shapes() {
         let result = serde_json::json!([
-            { "name": "Buffer", "kind": 23, "containerName": "text", "location": { "uri": "file:///p/a.rs", "range": { "start": { "line": 4, "character": 1 }, "end": { "line": 4, "character": 7 } } } },
-            { "name": "len", "kind": 6, "containerName": "", "location": { "uri": "file:///p/b.rs" } },
+            { "name": "Buffer", "kind": 23, "containerName": "text", "location": { "uri": "file:///C:/p/a.rs", "range": { "start": { "line": 4, "character": 1 }, "end": { "line": 4, "character": 7 } } } },
+            { "name": "len", "kind": 6, "containerName": "", "location": { "uri": "file:///C:/p/b.rs" } },
             { "name": "bad" }
         ]);
         let out = parse_workspace_symbols(&result);

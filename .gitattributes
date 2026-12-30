@@ -1,0 +1,8 @@
+# These run on Linux (or in a Linux container), where a Windows line ending breaks them, so they keep LF even when
+# they are checked out, or packaged, on Windows.
+*.sh text eol=lf
+*.desktop text eol=lf
+Makefile text eol=lf
+Dockerfile* text eol=lf
+docker-compose.yml text eol=lf
+.github/workflows/*.yml text eol=lf
