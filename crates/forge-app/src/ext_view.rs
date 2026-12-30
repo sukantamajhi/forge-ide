@@ -39,7 +39,6 @@ impl Workspace {
         matches!(crate::input_handling::line_input_key(&mut self.ext_panel.query, k, cx), Outcome::Edited | Outcome::Moved)
     }
 
-    /// The square with an extension's first letter, standing in for its icon.
     /// The square with an extension's icon, or its first letter until the icon is there (or if it has none).
     fn ext_tile(&self, name: &str, icon: Option<&PathBuf>) -> gpui::Div {
         let t = &self.theme;
@@ -87,7 +86,7 @@ impl Workspace {
         } else if panel.searched && panel.results.is_empty() {
             "No extensions found".to_owned()
         } else if panel.shown_query.is_empty() {
-            "Popular on Open VSX. Type a name and press Enter to search.".to_owned()
+            "Popular on Open VSX. Type to search.".to_owned()
         } else {
             format!("{} results for \"{}\"", panel.results.len(), panel.shown_query)
         };

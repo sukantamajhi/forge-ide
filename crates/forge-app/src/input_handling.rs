@@ -620,8 +620,9 @@ impl Workspace {
             OverlayKind::Snippets => "Select a snippet to insert",
         }
         .to_owned();
-        if kind == OverlayKind::QuickOpen {
-            self.ensure_file_index();
+        // Listed again each time, as files come and go; what is known already shows at once.
+        if matches!(kind, OverlayKind::QuickOpen | OverlayKind::CompareWith) {
+            self.refresh_file_index();
         }
         self.overlay = Some(Overlay { kind, input: LineInput::new(initial), items: Vec::new(), selected: 0, placeholder, note: None, scroll: Default::default() });
         self.completion = None;
@@ -650,13 +651,21 @@ impl Workspace {
     }
 
     pub fn ensure_file_index(&mut self) {
-        if self.file_index.is_some() || self.file_index_rx.is_some() {
+        if self.file_index.is_none() && self.file_index_rx.is_none() {
+            self.refresh_file_index();
+        }
+    }
+
+    /// List the project's files again in the background. The list there is now stays in use until then.
+    pub fn refresh_file_index(&mut self) {
+        if self.file_index_rx.is_some() {
+            self.file_index_again = true;
             return;
         }
         let (tx, rx) = mpsc::channel();
-        let root = self.root().to_path_buf();
+        let roots = self.tree.roots();
         std::thread::spawn(move || {
-            let _ = tx.send(project_search::list_files(&root, 50_000));
+            let _ = tx.send(project_search::list_files(&roots, 50_000));
         });
         self.file_index_rx = Some(rx);
     }
@@ -1217,7 +1226,7 @@ impl Workspace {
                 match result {
                     Ok(path) => {
                         self.tree.reveal(&path);
-                        self.file_index = None;
+                        self.refresh_file_index();
         self.git_request_refresh();
                         if !folder {
                             self.open_file(&path, None, cx);
@@ -1557,19 +1566,23 @@ impl Workspace {
         if let Some(seed) = seed {
             self.search.query = LineInput::new(&seed);
         }
+        // Typing replaces the last search.
+        self.search.query.select_all();
     }
 
+    /// Search for what is in the box. The results of the search before stay until this one finds something.
     pub fn start_search(&mut self) {
         self.search.cancel.store(true, Ordering::Relaxed);
         let cancel = Arc::new(AtomicBool::new(false));
         self.search.cancel = cancel.clone();
-        self.search.hits.clear();
-        self.search.selected = 0;
+        self.search.rx = None;
         self.search.capped = false;
         self.search.error = None;
         self.search.searched = self.search.query.text().to_owned();
+        self.search.stale = true;
         if self.search.query.text().is_empty() {
             self.search.running = false;
+            self.drop_stale_hits();
             return;
         }
         let finder = match Finder::new(self.search.query.text(), self.search.options) {
@@ -1577,14 +1590,15 @@ impl Workspace {
             Err(message) => {
                 self.search.error = Some(message);
                 self.search.running = false;
+                self.drop_stale_hits();
                 return;
             }
         };
         let (tx, rx) = mpsc::channel();
-        let root = self.search.scope.clone().unwrap_or_else(|| self.root().to_path_buf());
+        let roots = self.search.scope.clone().map_or_else(|| self.tree.roots(), |folder| vec![folder]);
         std::thread::spawn(move || {
             let tx_hits = tx.clone();
-            let capped = project_search::search(&root, &finder, &cancel, move |batch| {
+            let capped = project_search::search(&roots, &finder, &cancel, move |batch| {
                 let _ = tx_hits.send(SearchMsg::Hits(batch));
             });
             let _ = tx.send(SearchMsg::Done { capped });
@@ -1593,25 +1607,37 @@ impl Workspace {
         self.search.running = true;
     }
 
+    fn drop_stale_hits(&mut self) {
+        if std::mem::take(&mut self.search.stale) {
+            self.search.hits.clear();
+            self.search.selected = 0;
+            self.search.scroll.scroll_to_item_strict(0, gpui::ScrollStrategy::Top);
+        }
+    }
+
     /// Drain finished background work. True if anything changed.
     pub fn poll_background(&mut self) -> bool {
         let mut changed = false;
-        if let Some(rx) = &self.search.rx {
+        if let Some(rx) = self.search.rx.take() {
             loop {
                 match rx.try_recv() {
                     Ok(SearchMsg::Hits(batch)) => {
+                        self.drop_stale_hits();
                         self.search.hits.extend(batch);
                         changed = true;
                     }
                     Ok(SearchMsg::Done { capped }) => {
+                        self.drop_stale_hits();
                         self.search.running = false;
                         self.search.capped = capped;
                         changed = true;
                     }
-                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Empty) => {
+                        self.search.rx = Some(rx);
+                        break;
+                    }
                     Err(TryRecvError::Disconnected) => {
                         self.search.running = false;
-                        self.search.rx = None;
                         changed = true;
                         break;
                     }
@@ -1623,10 +1649,15 @@ impl Workspace {
                 if std::mem::take(&mut self.autostart_pending) {
                     self.autostart_servers(&files);
                 }
-                self.file_index = Some(files);
                 self.file_index_rx = None;
-                self.refresh_overlay();
-                changed = true;
+                if self.file_index.as_ref() != Some(&files) {
+                    self.file_index = Some(files);
+                    self.refresh_overlay();
+                    changed = true;
+                }
+                if std::mem::take(&mut self.file_index_again) {
+                    self.refresh_file_index();
+                }
             }
         }
         changed |= self.poll_install();
@@ -1665,6 +1696,14 @@ impl Workspace {
 
     /// Ask to replace every search result with the replacement text.
     pub fn prompt_replace_all(&mut self) {
+        // The results on screen must be those of the text that will be replaced.
+        if self.search.running || self.search.stale || self.search.searched != self.search.query.text() {
+            if !self.search.running {
+                self.start_search();
+            }
+            self.warn("Still searching: try again when the results are in");
+            return;
+        }
         let matches = self.search.hits.len();
         if matches == 0 || self.search.error.is_some() {
             self.warn("Search first: there is nothing to replace");
@@ -1925,7 +1964,7 @@ impl Workspace {
                 }
                 self.tree.refresh();
                 self.explorer_selected = self.tree.index_of(&new_path);
-                self.file_index = None;
+                self.refresh_file_index();
         self.git_request_refresh();
                 self.set_status(format!("Renamed to {}", self.display_path(&new_path)));
             }
@@ -1955,7 +1994,7 @@ impl Workspace {
             Ok(()) => {
                 self.tree.refresh();
                 self.explorer_selected = self.explorer_selected.map(|i| i.min(self.tree.entries.len().saturating_sub(1)));
-                self.file_index = None;
+                self.refresh_file_index();
         self.git_request_refresh();
                 self.set_status(format!("Moved {} to the {}", self.display_path(&path), fileops::TRASH));
             }

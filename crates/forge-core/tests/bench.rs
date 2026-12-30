@@ -44,3 +44,40 @@ fn csv_parse_100k_rows() {
         std::hint::black_box(csv::parse(&text, ','));
     });
 }
+
+/// `FORGE_BENCH_DIR` is one or more folders with `;` between them.
+#[test]
+#[ignore]
+fn search_across_a_project() {
+    use forge_core::project_search;
+    use forge_text::search::{Finder, SearchOptions};
+    let folders = std::env::var("FORGE_BENCH_DIR").unwrap_or_else(|_| env!("CARGO_MANIFEST_DIR").to_owned());
+    for folder in folders.split(';') {
+        let files = project_search::list_files(&[folder.into()], usize::MAX).len();
+        for query in ["zzqxj", "function", "e"] {
+            let finder = Finder::new(query, SearchOptions::default()).unwrap();
+            for round in 1..=2 {
+                let (start, mut first, mut hits) = (Instant::now(), None, 0);
+                let capped = project_search::search(&[folder.into()], &finder, &Default::default(), |batch| {
+                    first.get_or_insert_with(|| start.elapsed());
+                    hits += batch.len();
+                });
+                eprintln!("{folder} ({files} files) {query:?} #{round}: {:?}, first hit after {first:?}, {hits} hits{}", start.elapsed(), if capped { " (stopped at the limit)" } else { "" });
+            }
+        }
+    }
+}
+
+#[test]
+#[ignore]
+fn quick_open_in_50k_files() {
+    use std::path::{Path, PathBuf};
+    let root = Path::new("C:/work/project");
+    let files: Vec<PathBuf> = (0..50_000).map(|i| root.join(format!("packages/module{}/src/components/view{i}/index.component.tsx", i % 300))).collect();
+    let recent: Vec<PathBuf> = files.iter().step_by(2_500).cloned().collect();
+    for query in ["", "ind", "view4999", "modcomp"] {
+        per_run(&format!("file_entries, {} files, {query:?}", files.len()), 3, || {
+            std::hint::black_box(forge_core::quick::file_entries(&files, root, query, &recent, 60));
+        });
+    }
+}

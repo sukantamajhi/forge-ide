@@ -68,40 +68,56 @@ pub struct FileEntry {
 /// Files matching `query`, best first. A match on the file name outranks one on the folders.
 pub fn file_entries(files: &[PathBuf], root: &Path, query: &str, recent: &[PathBuf], limit: usize) -> Vec<FileEntry> {
     let label = |p: &Path| p.strip_prefix(root).unwrap_or(p).to_string_lossy().replace('\\', "/");
-    let labels: Vec<String> = files.iter().map(|p| label(p)).collect();
     if query.trim().is_empty() {
-        let mut order: Vec<usize> = recent.iter().filter_map(|r| files.iter().position(|f| f == r)).collect();
+        let mut order: Vec<usize> = recent.iter().filter_map(|r| files.iter().position(|f| f.as_os_str() == r.as_os_str())).collect();
         order.dedup();
-        let rest: Vec<usize> = (0..files.len()).filter(|i| !order.contains(i)).collect();
+        let rest: Vec<usize> = (0..files.len()).filter(|i| !order.contains(i)).take(limit).collect();
         order.extend(rest);
-        return order
-            .into_iter()
-            .take(limit)
-            .map(|i| FileEntry { path: files[i].clone(), label: labels[i].clone(), positions: Vec::new() })
-            .collect();
+        return order.into_iter().take(limit).map(|i| FileEntry { path: files[i].clone(), label: label(&files[i]), positions: Vec::new() }).collect();
     }
-    let mut hits: Vec<(usize, i32, Vec<usize>)> = Vec::new();
-    for (i, full) in labels.iter().enumerate() {
+    // This runs on every key, so a big project is shared out over the processor's cores.
+    let cores = std::thread::available_parallelism().map_or(1, usize::from).min(8);
+    let share = files.len().div_ceil(cores).max(2_000);
+    let mut hits: Vec<FileHit> = std::thread::scope(|scope| {
+        let mut parts = files.chunks(share).enumerate();
+        let first = parts.next();
+        let others: Vec<_> = parts.map(|(n, part)| scope.spawn(move || matching(part, n * share, query, &label))).collect();
+        let mut hits = first.map(|(_, part)| matching(part, 0, query, &label)).unwrap_or_default();
+        hits.extend(others.into_iter().filter_map(|job| job.join().ok()).flatten());
+        hits
+    });
+    hits.sort_by(|a, b| b.score.cmp(&a.score).then(a.label.len().cmp(&b.label.len())).then(a.index.cmp(&b.index)));
+    hits.into_iter().take(limit).map(|h| FileEntry { path: files[h.index].clone(), label: h.label, positions: h.positions }).collect()
+}
+
+struct FileHit {
+    index: usize,
+    score: i32,
+    positions: Vec<usize>,
+    label: String,
+}
+
+/// Those of `files` that match; the first of them is number `offset` in the whole list.
+fn matching(files: &[PathBuf], offset: usize, query: &str, label: &(dyn Fn(&Path) -> String + Sync)) -> Vec<FileHit> {
+    let mut hits = Vec::new();
+    for (i, path) in files.iter().enumerate() {
+        let full = label(path);
         let name_start = full.rfind('/').map_or(0, |s| s + 1);
         let name = &full[name_start..];
         let by_name = fuzzy_match(query, name).map(|m| {
-            let offset = full[..name_start].chars().count();
-            (m.score + 40, m.positions.into_iter().map(|p| p + offset).collect::<Vec<_>>())
+            let before = full[..name_start].chars().count();
+            (m.score + 40, m.positions.into_iter().map(|p| p + before).collect::<Vec<_>>())
         });
-        let by_path = fuzzy_match(query, full).map(|m| (m.score, m.positions));
+        let by_path = fuzzy_match(query, &full).map(|m| (m.score, m.positions));
         let best = match (by_name, by_path) {
             (Some(a), Some(b)) => Some(if a.0 >= b.0 { a } else { b }),
             (a, b) => a.or(b),
         };
         if let Some((score, positions)) = best {
-            hits.push((i, score, positions));
+            hits.push(FileHit { index: offset + i, score, positions, label: full });
         }
     }
-    hits.sort_by(|a, b| b.1.cmp(&a.1).then(labels[a.0].len().cmp(&labels[b.0].len())).then(a.0.cmp(&b.0)));
-    hits.into_iter()
-        .take(limit)
-        .map(|(i, _, positions)| FileEntry { path: files[i].clone(), label: labels[i].clone(), positions })
-        .collect()
+    hits
 }
 
 /// Parse `"12"`, `"12:5"` or `":5"` into zero-based `(line, column)`; lines clamp to `line_count`.

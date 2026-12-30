@@ -733,7 +733,7 @@ impl Workspace {
         }
         if let Some(last) = done.last() {
             self.tree.reveal(last);
-            self.file_index = None;
+            self.refresh_file_index();
             self.git_request_refresh();
             let verb = if copy { "Copied" } else { "Moved" };
             let into = dir.file_name().map_or_else(|| dir.display().to_string(), |n| n.to_string_lossy().into_owned());

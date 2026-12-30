@@ -1528,21 +1528,21 @@ impl Workspace {
                     cx.notify();
                 }))
         };
-        let files = s.hits.iter().map(|h| &h.path).collect::<std::collections::BTreeSet<_>>().len();
+        let rows = s.rows();
+        let files = rows.iter().filter(|r| matches!(r, SearchRow::File { .. })).count();
         let status = if let Some(e) = &s.error {
             e.clone()
-        } else if s.running {
-            format!("Searching... {} results", s.hits.len())
         } else if s.query.text().is_empty() {
-            "Type a query and press Enter".to_owned()
-        } else if s.hits.is_empty() && s.searched != s.query.text() {
-            "Press Enter to search".to_owned()
+            "Type to search in all files".to_owned()
+        } else if s.running && !s.stale {
+            format!("Searching... {} results", s.hits.len())
+        } else if s.running || s.searched != s.query.text() {
+            "Searching...".to_owned()
         } else if s.hits.is_empty() {
             "No results found".to_owned()
         } else {
             format!("{} results in {files} files{}", s.hits.len(), if s.capped { " (limit reached)" } else { "" })
         };
-        let rows = s.rows();
         div()
             .flex()
             .flex_col()
@@ -3479,6 +3479,11 @@ impl Render for Workspace {
         if self.titlebar_key != Some(titlebar) {
             crate::titlebar::apply(window, &self.theme);
             self.titlebar_key = Some(titlebar);
+        }
+        let title = crate::titlebar::window_title(self.root());
+        if self.window_title != title {
+            window.set_window_title(&title);
+            self.window_title = title;
         }
         self.sync_terminal_size(window.viewport_size().width);
         let cols = self.scm_wrap_cols();

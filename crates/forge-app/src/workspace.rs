@@ -738,6 +738,9 @@ pub(crate) struct SearchPanel {
     pub replace_focused: bool,
     pub options: forge_text::search::SearchOptions,
     pub hits: Vec<Hit>,
+    /// `hits` answer an earlier search. They stay on screen until the running one finds something.
+    pub stale: bool,
+    pub typed: crate::disk_support::Settled,
     pub running: bool,
     pub capped: bool,
     /// What was last searched for, which need not be what is in the box.
@@ -762,6 +765,9 @@ pub(crate) struct ExtPanel {
     pub error: Option<String>,
     /// The query the current results answer.
     pub shown_query: String,
+    pub typed: crate::disk_support::Settled,
+    /// The answer to the running search. A new search replaces it, so a late answer to an old one is dropped.
+    pub rx: Option<Receiver<crate::ext_support::Found>>,
 }
 
 /// An extension's README, as it is loaded.
@@ -822,7 +828,8 @@ impl SearchPanel {
         let mut rows = Vec::new();
         let mut i = 0;
         while i < hits.len() {
-            let file_end = (i..hits.len()).find(|&j| hits[j].path != hits[i].path).unwrap_or(hits.len());
+            // Compared as text: comparing paths takes them apart, and this runs for every hit on every repaint.
+            let file_end = (i..hits.len()).find(|&j| hits[j].path.as_os_str() != hits[i].path.as_os_str()).unwrap_or(hits.len());
             rows.push(SearchRow::File { first: i, count: file_end - i });
             let mut j = i;
             while j < file_end {
@@ -1015,6 +1022,8 @@ pub(crate) struct Workspace {
     pub search: SearchPanel,
     pub file_index: Option<Vec<PathBuf>>,
     pub file_index_rx: Option<Receiver<Vec<PathBuf>>>,
+    /// Files came or went while they were being listed: list them once more.
+    pub file_index_again: bool,
     pub recent_files: Vec<PathBuf>,
     /// Tabs closed this session (newest last) with their caret, for Reopen Closed Editor.
     pub closed_tabs: Vec<(PathBuf, usize)>,
@@ -1121,6 +1130,8 @@ pub(crate) struct Workspace {
     pub outline_followed: std::cell::Cell<Option<usize>>,
     /// The theme colours the title bar was last painted with.
     pub titlebar_key: Option<crate::titlebar::Key>,
+    /// The name the window was last given.
+    pub window_title: String,
     /// Where the terminal view was last drawn, to turn mouse positions into cells.
     pub term_bounds: std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>,
     /// Where each text box's characters were last drawn, to turn a click into a caret position.
@@ -1210,8 +1221,12 @@ pub(crate) struct Workspace {
     /// Icons already asked for (or that failed), so none is fetched twice.
     pub ext_icon_asked: HashSet<String>,
     /// The one background thread that downloads icons from Open VSX, and what it has finished.
-    pub ext_icon_jobs: Option<Sender<(String, String, PathBuf)>>,
-    pub ext_icon_done: Option<Receiver<(String, Option<PathBuf>)>>,
+    pub ext_icon_loads: crate::ext_support::IconLoads,
+    /// Files open here that changed on disk while they had unsaved edits.
+    pub disk_conflicts: HashSet<PathBuf>,
+    /// The date and size of the files Bracer saved, to tell its own saves from other programs'.
+    pub disk_written: HashMap<PathBuf, forge_core::disk_watch::Stamp>,
+    pub disk: forge_core::disk_watch::DiskWatch,
     /// Questions git asked while a command ran, and the one on screen now.
     pub askpass_rx: Option<Receiver<forge_core::askpass::Request>>,
     pub askpass_pending: Option<std::sync::mpsc::Sender<Option<String>>>,
@@ -1336,6 +1351,8 @@ impl Workspace {
                 replace_focused: false,
                 options: Default::default(),
                 hits: Vec::new(),
+                stale: false,
+                typed: Default::default(),
                 running: false,
                 capped: false,
                 searched: String::new(),
@@ -1348,6 +1365,7 @@ impl Workspace {
             },
             file_index: None,
             file_index_rx: None,
+            file_index_again: false,
             recent_files: Vec::new(),
             closed_tabs: Vec::new(),
             nav_back: Vec::new(),
@@ -1412,6 +1430,7 @@ impl Workspace {
             outline_scroll: UniformListScrollHandle::new(),
             outline_followed: std::cell::Cell::new(None),
             titlebar_key: None,
+            window_title: String::new(),
             term_bounds: Default::default(),
             input_hits: Default::default(),
             input_dragging: None,
@@ -1468,13 +1487,15 @@ impl Workspace {
             extensions,
             ext_rx: None,
             ext_listings: Vec::new(),
-            ext_panel: ExtPanel { query: LineInput::default(), results: Vec::new(), searched: false, waiting: false, error: None, shown_query: String::new() },
+            ext_panel: ExtPanel { query: LineInput::default(), results: Vec::new(), searched: false, waiting: false, error: None, shown_query: String::new(), typed: Default::default(), rx: None },
             ext_installing: None,
             ext_detail_rx: Vec::new(),
             ext_icons: HashMap::new(),
             ext_icon_asked: HashSet::new(),
-            ext_icon_jobs: None,
-            ext_icon_done: None,
+            ext_icon_loads: Default::default(),
+            disk_conflicts: HashSet::new(),
+            disk_written: HashMap::new(),
+            disk: Default::default(),
             askpass_rx: None,
             askpass_pending: None,
             diff_scroll: UniformListScrollHandle::new(),
@@ -1960,8 +1981,8 @@ impl Workspace {
         }
         self.recent_files.retain(|p| !same_path(p, &new));
         self.recent_files.insert(0, new.clone());
-        self.file_index = None;
-        self.tree.refresh();
+        self.note_written(&new);
+        self.refresh_file_index();
         self.tree.reveal(&new);
         self.git_request_refresh();
         self.set_status(format!("Saved {}", self.display_path(&new)));
@@ -2086,8 +2107,8 @@ impl Workspace {
                 if let (Some(language), true) = (language, open) {
                     self.lsp.did_save(language, &path);
                 }
+                self.note_written(&path);
                 self.reload_config_if_needed(&path);
-                self.file_index = None;
                 self.git_request_refresh();
             }
             Err(err) => self.fail(format!("Save failed: {err}")),
@@ -2101,6 +2122,7 @@ impl Workspace {
             self.set_status(format!("Snippets reloaded ({} available)", self.snippets.len()));
         }
         if same_path(path, &config_dir().join("settings.json")) {
+            self.note_written(path);
             if let Ok(text) = std::fs::read_to_string(path) {
                 let provider = self.settings.ai_provider;
                 self.settings = Settings::parse(&text);
@@ -2122,6 +2144,7 @@ impl Workspace {
                 self.set_status("Settings reloaded");
             }
         } else if same_path(path, &config_dir().join("keybindings.json")) {
+            self.note_written(path);
             if let Ok(text) = std::fs::read_to_string(path) {
                 let mut keymap = Keymap::default();
                 let warnings = keymap.apply_user(&text);
@@ -2488,7 +2511,9 @@ impl Workspace {
         for terminal in &mut self.terminals {
             changed |= terminal.pump();
         }
+        changed |= self.search_as_typed();
         changed |= self.poll_background();
+        changed |= self.watch_disk();
         changed |= self.poll_tests();
         changed |= self.claude_select_autoscroll();
         changed |= self.debug_tick(cx);
@@ -2525,7 +2550,8 @@ impl Workspace {
         let Some(view) = self.active_view() else { return false };
         let ix = view.doc;
         let doc = &self.docs[ix];
-        if !doc.dirty || doc.readonly {
+        // Changed on disk too: only a save the user asks for may replace that.
+        if !doc.dirty || doc.readonly || self.disk_conflicts.contains(&doc.path) {
             self.auto_save_since = None;
             return false;
         }
@@ -2551,7 +2577,7 @@ impl Workspace {
         if self.settings.auto_save != forge_core::settings::AutoSave::OnFocusChange {
             return;
         }
-        let dirty: Vec<usize> = (0..self.docs.len()).filter(|&i| self.docs[i].dirty && !self.docs[i].readonly).collect();
+        let dirty: Vec<usize> = (0..self.docs.len()).filter(|&i| self.docs[i].dirty && !self.docs[i].readonly && !self.disk_conflicts.contains(&self.docs[i].path)).collect();
         for ix in dirty {
             self.write_doc(ix);
         }

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::mpsc::{self, TryRecvError};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use forge_core::ext_lang::{parse_language_configuration, ExtLanguage};
 use forge_core::icon_theme::IconTheme;
@@ -19,7 +19,7 @@ use crate::workspace::{Item, ItemAction, Workspace};
 
 /// What a background extension job reports back.
 pub(crate) enum ExtEvent {
-    Found(Result<Vec<Listing>, String>),
+    Found(Found),
     /// `Ok` carries the message to show.
     Installed(Result<String, String>),
 }
@@ -299,17 +299,7 @@ impl Workspace {
         }
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
-            let mut found = openvsx::search(&query, 30);
-            // An exact `publisher.name` goes first, whether or not the search ranked it.
-            if query.contains('.') && !query.contains(' ') {
-                if let Ok(exact) = openvsx::lookup(&query) {
-                    let mut list = found.unwrap_or_default();
-                    list.retain(|l| l.id() != exact.id());
-                    list.insert(0, exact);
-                    found = Ok(list);
-                }
-            }
-            let _ = tx.send(ExtEvent::Found(found));
+            let _ = tx.send(ExtEvent::Found(find_listings(&query)));
         });
         self.ext_rx = Some(rx);
         self.set_status("Searching Open VSX...");
@@ -319,22 +309,49 @@ impl Workspace {
     pub fn open_extensions_view(&mut self) {
         self.sidebar_view = crate::workspace::SidebarView::Extensions;
         self.focus = crate::workspace::Focus::Extensions;
-        if !self.ext_panel.searched && !self.ext_panel.waiting {
+        // Again after a failure: the network may be back.
+        if (!self.ext_panel.searched || self.ext_panel.error.is_some()) && !self.ext_panel.waiting {
             self.start_panel_search();
         }
     }
 
     /// Search Open VSX for what is typed in the Extensions view (nothing typed lists popular ones).
+    /// It does not wait for an install, and a newer search takes the place of one that is running.
     pub fn start_panel_search(&mut self) {
-        if self.ext_rx.is_some() {
-            self.warn("An extension job is already running");
-            return;
-        }
         let query = self.ext_panel.query.text().trim().to_owned();
         self.ext_panel.waiting = true;
         self.ext_panel.error = None;
         self.ext_panel.shown_query = query.clone();
-        self.start_ext_search(query);
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(find_listings(&query));
+        });
+        self.ext_panel.rx = Some(rx);
+    }
+
+    fn poll_panel_search(&mut self) -> bool {
+        let Some(found) = self.ext_panel.rx.as_ref().map(Receiver::try_recv) else { return false };
+        let found = match found {
+            Ok(found) => found,
+            Err(TryRecvError::Empty) => return false,
+            Err(TryRecvError::Disconnected) => Err("the search stopped unexpectedly".to_owned()),
+        };
+        self.ext_panel.rx = None;
+        self.ext_panel.waiting = false;
+        self.ext_panel.searched = true;
+        self.ext_scroll.set_offset(Default::default());
+        // An icon that could not be fetched before gets another chance.
+        for id in self.ext_icon_loads.failed.drain(..) {
+            self.ext_icon_asked.remove(&id);
+        }
+        match found {
+            Ok(listings) => self.ext_panel.results = listings,
+            Err(error) => {
+                self.ext_panel.results.clear();
+                self.ext_panel.error = Some(error);
+            }
+        }
+        true
     }
 
     pub fn start_ext_install(&mut self, listing: Listing) {
@@ -376,7 +393,7 @@ impl Workspace {
 
     /// Find icons for what the Extensions view shows, and pick up the ones that have been downloaded.
     /// Installed extensions use the icon file they came with; Open VSX results get theirs from open-vsx.org,
-    /// once, on one background thread, and keep it in the cache folder.
+    /// once, several at a time in the background, and keep it in the cache folder.
     pub fn poll_ext_icons(&mut self) -> bool {
         let mut changed = false;
         for e in &self.extensions {
@@ -396,6 +413,7 @@ impl Workspace {
             .filter(|l| !self.ext_icons.contains_key(&l.id()) && !self.ext_icon_asked.contains(&l.id()))
             .filter_map(|l| Some((l.id(), l.icon_url.clone()?, icons_dir().join(l.icon_file_name()?))))
             .collect();
+        let (mut ids, mut jobs) = (Vec::new(), Vec::new());
         for (id, url, dest) in wanted {
             self.ext_icon_asked.insert(id.clone());
             if dest.is_file() {
@@ -403,28 +421,19 @@ impl Workspace {
                 changed = true;
                 continue;
             }
-            if self.ext_icon_jobs.is_none() {
-                let (job_tx, job_rx) = mpsc::channel::<(String, String, PathBuf)>();
-                let (done_tx, done_rx) = mpsc::channel();
-                std::thread::spawn(move || {
-                    for (id, url, dest) in job_rx {
-                        let ok = openvsx::fetch_icon(&url, &dest).is_ok();
-                        let _ = done_tx.send((id, ok.then_some(dest)));
-                    }
-                });
-                self.ext_icon_jobs = Some(job_tx);
-                self.ext_icon_done = Some(done_rx);
-            }
-            if let Some(jobs) = &self.ext_icon_jobs {
-                let _ = jobs.send((id, url, dest));
-            }
+            ids.push(id);
+            jobs.push(openvsx::IconJob { url, file: dest });
         }
-        if let Some(done) = &self.ext_icon_done {
-            while let Ok((id, path)) = done.try_recv() {
-                if let Some(path) = path {
+        if !jobs.is_empty() {
+            self.ext_icon_loads.start(ids, jobs);
+        }
+        while let Ok((id, path)) = self.ext_icon_loads.done.try_recv() {
+            match path {
+                Some(path) => {
                     self.ext_icons.insert(id, path);
                     changed = true;
                 }
+                None => self.ext_icon_loads.failed.push(id),
             }
         }
         changed
@@ -432,32 +441,15 @@ impl Workspace {
 
     /// Pick up a finished search or install.
     pub fn poll_ext(&mut self) -> bool {
-        let Some(rx) = &self.ext_rx else { return false };
+        let found = self.poll_panel_search();
+        let Some(rx) = &self.ext_rx else { return found };
         let event = match rx.try_recv() {
             Ok(event) => event,
-            Err(TryRecvError::Empty) => return false,
+            Err(TryRecvError::Empty) => return found,
             Err(TryRecvError::Disconnected) => ExtEvent::Installed(Err("the extension job stopped unexpectedly".to_owned())),
         };
         self.ext_rx = None;
         self.ext_installing = None;
-        let for_panel = std::mem::take(&mut self.ext_panel.waiting);
-        let event = match event {
-            ExtEvent::Found(found) if for_panel => {
-                self.ext_panel.searched = true;
-                match found {
-                    Ok(listings) => {
-                        self.ext_panel.results = listings;
-                        self.set_status("");
-                    }
-                    Err(error) => {
-                        self.ext_panel.results.clear();
-                        self.ext_panel.error = Some(error);
-                    }
-                }
-                return true;
-            }
-            other => other,
-        };
         match event {
             ExtEvent::Found(Ok(listings)) if listings.is_empty() => self.set_status("No extensions found on Open VSX"),
             ExtEvent::Found(Ok(listings)) => {
@@ -507,6 +499,52 @@ impl Workspace {
             }
             _ => {}
         }
+    }
+}
+
+pub(crate) type Found = Result<Vec<Listing>, String>;
+
+/// Search Open VSX. An exact `publisher.name` goes first, whether or not the search ranked it. Blocks.
+fn find_listings(query: &str) -> Found {
+    std::thread::scope(|scope| {
+        let exact = (query.contains('.') && !query.contains(' ')).then(|| scope.spawn(|| openvsx::lookup(query)));
+        let found = openvsx::search(query, 30);
+        match exact.and_then(|job| job.join().ok()) {
+            Some(Ok(exact)) => {
+                let mut list = found.unwrap_or_default();
+                list.retain(|l| l.id() != exact.id());
+                list.insert(0, exact);
+                Ok(list)
+            }
+            _ => found,
+        }
+    })
+}
+
+/// Icon downloads running in the background, and what came back.
+pub(crate) struct IconLoads {
+    tell: mpsc::Sender<(String, Option<PathBuf>)>,
+    pub done: Receiver<(String, Option<PathBuf>)>,
+    /// Extensions whose icon could not be fetched.
+    pub failed: Vec<String>,
+}
+
+impl Default for IconLoads {
+    fn default() -> Self {
+        let (tell, done) = mpsc::channel();
+        Self { tell, done, failed: Vec::new() }
+    }
+}
+
+impl IconLoads {
+    /// Fetch the icons of the extensions `ids`, in order. Those of an earlier list carry on beside them.
+    fn start(&self, ids: Vec<String>, jobs: Vec<openvsx::IconJob>) {
+        let tell = self.tell.clone();
+        std::thread::spawn(move || {
+            openvsx::fetch_icons(&jobs, |i, ok| {
+                let _ = tell.send((ids[i].clone(), ok.then(|| jobs[i].file.clone())));
+            });
+        });
     }
 }
 

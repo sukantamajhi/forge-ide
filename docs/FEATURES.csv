@@ -215,3 +215,8 @@ F-217,Source control,Choices of an interactive rebase kept while a file is opene
 F-218,Language servers,Problems move with the text they are about,Done,,Tests,Until the server reports them anew,,2026-12-31
 F-219,Extensions,Tree views of extensions in the sidebar,Done,,App,Containers; sections; menus; check boxes; empty views. No drag and drop or multiple selection; font icons show as a letter,,2026-12-31
 F-220,Extensions,Starting extensions by the files in the folder (workspaceContains),Done,,App,Tried with CMake Tools,,2026-12-31
+F-221,Navigation,Search in all files while typing (300 ms after the last key),Done,High,App,Earlier results stay until new ones arrive. Files are read up to 8 at a time and every workspace folder is searched,,2026-12-31
+F-222,Extensions,Extensions view searches while typing; icons load together,Done,High,App,500 ms after the last key. 26 icons in 2.0 s against 10.5 s in 0.6.0,,2026-12-31
+F-223,Workbench,Files changed by other programs: open files are re-read and the Explorer lists new ones,Done,High,App,"Checked once a second. A file with unsaved edits is left alone with a warning, and auto save does not overwrite it",,2026-12-31
+F-224,Navigation,Quick Open stays quick in very large projects,Done,Medium,Tests,"50,000 files: 2 to 53 ms per key against 63 to 178 ms",,2026-12-31
+F-225,Workbench,Taskbar shows the project name,Done,Medium,App,"""project - Bracer""",,2026-12-31

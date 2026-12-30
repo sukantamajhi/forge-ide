@@ -467,7 +467,7 @@ impl Workspace {
     /// the folder's name when there is room.
     fn title_centre(&self, lay: &TitleLayout, cx: &mut Context<Self>) -> impl IntoElement {
         let t = &self.theme;
-        let folder = self.root().file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| self.root().display().to_string());
+        let folder = crate::titlebar::project_name(self.root());
         let back_color = if self.nav_back.is_empty() { t.border } else { t.dim };
         let forward_color = if self.nav_forward.is_empty() { t.border } else { t.dim };
         let group = lay.center.then(|| {

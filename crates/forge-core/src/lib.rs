@@ -1,6 +1,7 @@
 //! Editor logic with no UI dependency: themes, settings, commands and keybindings,
 //! text input, fuzzy matching, folding, project search and the terminal session.
 
+pub mod disk_watch;
 pub mod launch;
 pub mod tasks;
 pub mod testing;

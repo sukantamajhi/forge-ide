@@ -86,6 +86,16 @@ impl FileTree {
         self.refresh();
     }
 
+    /// The folders whose contents are listed.
+    pub fn open_folders(&self) -> Vec<PathBuf> {
+        let listed = self.entries.iter().filter(|e| e.is_dir && e.expanded).map(|e| e.path.clone());
+        if self.extra.is_empty() {
+            std::iter::once(self.root.clone()).chain(listed).collect()
+        } else {
+            listed.collect()
+        }
+    }
+
     /// Fold every open folder back up.
     pub fn collapse_all(&mut self) {
         self.expanded.clear();

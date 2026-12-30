@@ -1,7 +1,10 @@
 //! File listing for Quick Open and text search across the project.
 
+use std::collections::BTreeMap;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Mutex};
 
 use forge_text::search::Finder;
 use ignore::WalkBuilder;
@@ -11,9 +14,19 @@ const SKIPPED_DIRS: &[&str] = &[".git", "target", "node_modules"];
 /// Files larger than this are not searched.
 const MAX_SEARCH_BYTES: u64 = 2 * 1024 * 1024;
 pub const MAX_HITS: usize = 5_000;
+/// The most files read at once. The first read of a file is slow (a virus scanner looks at it, some ms each),
+/// and that time is spent waiting, so reading several at once is several times faster.
+const MAX_READERS: usize = 8;
 
-fn walker(root: &Path) -> ignore::Walk {
-    WalkBuilder::new(root)
+/// Every file under `roots`, folder by folder in name order, so results keep their place from one search to the next.
+fn walker(roots: &[PathBuf]) -> ignore::Walk {
+    let (first, more) = roots.split_first().expect("a workspace has a folder");
+    let mut builder = WalkBuilder::new(first);
+    for root in more {
+        builder.add(root);
+    }
+    builder
+        .sort_by_file_name(|a, b| a.cmp(b))
         .hidden(false)
         .require_git(false)
         .filter_entry(|entry| {
@@ -23,9 +36,12 @@ fn walker(root: &Path) -> ignore::Walk {
         .build()
 }
 
-/// Regular files under `root`, relative-sorted, honoring `.gitignore`; at most `max`.
-pub fn list_files(root: &Path, max: usize) -> Vec<PathBuf> {
-    let mut files: Vec<PathBuf> = walker(root)
+/// Regular files under `roots`, sorted, honoring `.gitignore`; at most `max`.
+pub fn list_files(roots: &[PathBuf], max: usize) -> Vec<PathBuf> {
+    if roots.is_empty() {
+        return Vec::new();
+    }
+    let mut files: Vec<PathBuf> = walker(roots)
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_some_and(|t| t.is_file()))
         .map(|e| e.into_path())
@@ -55,13 +71,18 @@ const PREVIEW_LEAD: usize = 40;
 
 /// Read a file as UTF-8 text, refusing binaries and very large files.
 pub fn read_text_file(path: &Path) -> Option<String> {
-    if std::fs::metadata(path).ok()?.len() > MAX_SEARCH_BYTES {
+    let mut file = std::fs::File::open(path).ok()?;
+    let size = file.metadata().ok()?.len();
+    if size > MAX_SEARCH_BYTES {
         return None;
     }
-    let bytes = std::fs::read(path).ok()?;
-    if bytes.iter().take(8000).any(|b| *b == 0) {
+    // The start tells a binary apart, so the rest of a picture or a library is not read at all.
+    let mut bytes = Vec::with_capacity(size as usize + 1);
+    file.by_ref().take(8000).read_to_end(&mut bytes).ok()?;
+    if bytes.contains(&0) {
         return None;
     }
+    file.read_to_end(&mut bytes).ok()?;
     String::from_utf8(bytes).ok()
 }
 
@@ -114,56 +135,89 @@ pub fn replace_in_files(finder: &Finder, replacement: &str, files: &[PathBuf], s
     report
 }
 
-/// Matches of `finder` in one text, as hits for `path`.
+/// Matches of `finder` in one text, as hits for `path`; at most [`MAX_HITS`].
 pub fn hits_in_text(path: &Path, text: &str, finder: &Finder) -> Vec<Hit> {
-    let matches = finder.find_all(text);
+    let matches = finder.find_up_to(text, MAX_HITS);
     if matches.is_empty() {
         return Vec::new();
     }
-    let mut line_starts = vec![0usize];
-    for (i, c) in text.chars().enumerate() {
+    // Where each line starts, as a char offset and as a byte offset.
+    let mut line_starts = vec![(0usize, 0usize)];
+    for (i, (byte, c)) in text.char_indices().enumerate() {
         if c == '\n' {
-            line_starts.push(i + 1);
+            line_starts.push((i + 1, byte + 1));
         }
     }
-    let lines: Vec<&str> = text.split('\n').collect();
+    // The previews start further and further on, so the place reached is kept: counting from the start of the
+    // line every time is slow when a file is one huge line.
+    let (mut at_char, mut at_byte) = (0, 0);
     matches
         .into_iter()
         .map(|m| {
-            let line = line_starts.partition_point(|s| *s <= m.start) - 1;
-            let (col, len) = (m.start - line_starts[line], m.end - m.start);
+            let line = line_starts.partition_point(|(start, _)| *start <= m.start) - 1;
+            let (line_char, line_byte) = line_starts[line];
+            let (col, len) = (m.start - line_char, m.end - m.start);
             // A long line is cut around the match, so the result never shows a piece without it.
             let preview_start = if col + len <= PREVIEW_CHARS { 0 } else { col.saturating_sub(PREVIEW_LEAD) };
-            let preview: String = lines[line].trim_end_matches('\r').chars().skip(preview_start).take(PREVIEW_CHARS).collect();
+            let from = line_char + preview_start;
+            if at_char < line_char || at_char > from {
+                (at_char, at_byte) = (line_char, line_byte);
+            }
+            at_byte += text[at_byte..].chars().take(from - at_char).map(char::len_utf8).sum::<usize>();
+            at_char = from;
+            let shown: String = text[at_byte..].chars().take_while(|c| *c != '\n').take(PREVIEW_CHARS).collect();
+            let preview = shown.trim_end_matches('\r').to_owned();
             Hit { path: path.to_path_buf(), line, col, len, preview, preview_start }
         })
         .collect()
 }
 
-/// Search every file under `root`, calling `on_batch` with each file's hits. Stops at
+/// Search every file under `roots`, calling `on_batch` with each file's hits, in the order of [`walker`]. Stops at
 /// [`MAX_HITS`] or when `cancel` is set. Returns whether the hit limit was reached.
-pub fn search(root: &Path, finder: &Finder, cancel: &AtomicBool, mut on_batch: impl FnMut(Vec<Hit>)) -> bool {
-    let mut total = 0;
-    for entry in walker(root).filter_map(Result::ok) {
-        if cancel.load(Ordering::Relaxed) {
-            return false;
-        }
-        if !entry.file_type().is_some_and(|t| t.is_file()) {
-            continue;
-        }
-        let Some(text) = read_text_file(entry.path()) else { continue };
-        let mut hits = hits_in_text(entry.path(), &text, finder);
-        if hits.is_empty() {
-            continue;
-        }
-        hits.truncate(MAX_HITS - total);
-        total += hits.len();
-        on_batch(hits);
-        if total >= MAX_HITS {
-            return true;
-        }
+pub fn search(roots: &[PathBuf], finder: &Finder, cancel: &AtomicBool, mut on_batch: impl FnMut(Vec<Hit>)) -> bool {
+    if roots.is_empty() {
+        return false;
     }
-    false
+    let files = Mutex::new(walker(roots).filter_map(Result::ok).filter(|e| e.file_type().is_some_and(|t| t.is_file())).enumerate());
+    let full = AtomicBool::new(false);
+    let readers = std::thread::available_parallelism().map_or(4, usize::from).clamp(2, MAX_READERS);
+    let (tx, rx) = mpsc::channel::<(usize, Vec<Hit>)>();
+    std::thread::scope(|scope| {
+        for _ in 0..readers {
+            let (tx, files, full) = (tx.clone(), &files, &full);
+            scope.spawn(move || {
+                // Each reader has its own copy: a shared pattern makes them wait for one another.
+                let finder = finder.clone();
+                while !cancel.load(Ordering::Relaxed) && !full.load(Ordering::Relaxed) {
+                    let next = files.lock().map(|mut files| files.next());
+                    let Ok(Some((ix, entry))) = next else { break };
+                    let hits = read_text_file(entry.path()).map(|text| hits_in_text(entry.path(), &text, &finder)).unwrap_or_default();
+                    if tx.send((ix, hits)).is_err() {
+                        break;
+                    }
+                }
+            });
+        }
+        drop(tx);
+        // Files finish in any order; each one waits here for those before it.
+        let (mut waiting, mut next, mut total) = (BTreeMap::new(), 0, 0);
+        for (ix, hits) in rx {
+            waiting.insert(ix, hits);
+            while let Some(mut hits) = waiting.remove(&next) {
+                next += 1;
+                if hits.is_empty() || total >= MAX_HITS || cancel.load(Ordering::Relaxed) {
+                    continue;
+                }
+                hits.truncate(MAX_HITS - total);
+                total += hits.len();
+                on_batch(hits);
+                if total >= MAX_HITS {
+                    full.store(true, Ordering::Relaxed);
+                }
+            }
+        }
+        total >= MAX_HITS
+    })
 }
 
 #[cfg(test)]
@@ -194,13 +248,13 @@ mod tests {
     #[test]
     fn lists_files_honoring_gitignore_and_skipping_build_dirs() {
         let root = project("list");
-        let names: Vec<String> = list_files(&root, 100)
+        let names: Vec<String> = list_files(std::slice::from_ref(&root), 100)
             .iter()
             .map(|p| p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/"))
             .collect();
         assert!(names.contains(&"src/a.rs".to_owned()) && names.contains(&".hidden".to_owned()), "{names:?}");
         assert!(!names.iter().any(|n| n.starts_with("target/") || n.starts_with("generated/") || n.starts_with(".git/")), "{names:?}");
-        assert_eq!(list_files(&root, 2).len(), 2);
+        assert_eq!(list_files(std::slice::from_ref(&root), 2).len(), 2);
         std::fs::remove_dir_all(&root).unwrap();
     }
 
@@ -208,9 +262,8 @@ mod tests {
     fn finds_hits_with_line_column_and_preview_skipping_binaries_and_ignored() {
         let root = project("search");
         let mut hits = Vec::new();
-        let capped = search(&root, &finder("needle"), &AtomicBool::new(false), |batch| hits.extend(batch));
+        let capped = search(std::slice::from_ref(&root), &finder("needle"), &AtomicBool::new(false), |batch| hits.extend(batch));
         assert!(!capped);
-        hits.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
         let summary: Vec<(String, usize, usize)> = hits
             .iter()
             .map(|h| (h.path.file_name().unwrap().to_string_lossy().into_owned(), h.line, h.col))
@@ -244,9 +297,51 @@ mod tests {
     fn cancellation_stops_the_walk() {
         let root = project("cancel");
         let mut batches = 0;
-        search(&root, &finder("needle"), &AtomicBool::new(true), |_| batches += 1);
+        search(std::slice::from_ref(&root), &finder("needle"), &AtomicBool::new(true), |_| batches += 1);
         assert_eq!(batches, 0);
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn results_come_in_name_order_from_every_folder_and_stop_at_the_limit() {
+        let root = std::env::temp_dir().join(format!("forge-ps-order-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folders = [root.join("one"), root.join("two")];
+        for folder in &folders {
+            std::fs::create_dir_all(folder).unwrap();
+            for i in 0..100 {
+                std::fs::write(folder.join(format!("f{i:03}.txt")), "x needle\n".repeat(1 + i % 7)).unwrap();
+            }
+        }
+        let run = |query: &str| {
+            let mut files = Vec::new();
+            let mut hits = 0;
+            let capped = search(&folders, &finder(query), &AtomicBool::new(false), |batch| {
+                assert!(batch.iter().all(|h| h.path == batch[0].path), "one file at a time");
+                files.push(batch[0].path.clone());
+                hits += batch.len();
+            });
+            (files, hits, capped)
+        };
+        let (files, _, capped) = run("needle");
+        assert!(!capped && files.len() == 200 && files.is_sorted(), "{files:?}");
+        std::fs::write(folders[0].join("f050.txt"), "needle ".repeat(MAX_HITS * 2)).unwrap();
+        let (files, hits, capped) = run("needle");
+        assert!(capped && hits == MAX_HITS);
+        assert_eq!(files.last().unwrap(), &folders[0].join("f050.txt"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn one_huge_line_full_of_matches_is_quick() {
+        let text = "é needle ".repeat(200_000);
+        let start = std::time::Instant::now();
+        let hits = hits_in_text(Path::new("min.js"), &text, &finder("needle"));
+        assert!(start.elapsed().as_secs() < 3, "{:?}", start.elapsed());
+        assert_eq!(hits.len(), MAX_HITS);
+        for h in [&hits[0], &hits[30], &hits[2_500], &hits[MAX_HITS - 1]] {
+            assert_eq!(h.preview.chars().skip(h.col - h.preview_start).take(h.len).collect::<String>(), "needle");
+        }
     }
 
     #[test]

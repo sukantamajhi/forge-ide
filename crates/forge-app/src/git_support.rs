@@ -330,8 +330,8 @@ impl Workspace {
                 self.refresh_git_panels();
                 // Checkout, pull, stash and discard rewrite files under the open tabs.
                 self.reload_clean_docs();
-                self.tree.refresh();
-                self.file_index = None;
+                self.refresh_tree();
+                self.refresh_file_index();
             }
             GitMsg::Diff { key, title, result } => match result {
                 Ok(text) => {
@@ -503,43 +503,49 @@ impl Workspace {
     /// Re-read open, unmodified files whose content changed on disk.
     pub fn reload_clean_docs(&mut self) {
         for ix in 0..self.docs.len() {
-            let doc = &self.docs[ix];
-            if doc.dirty || doc.readonly {
-                continue;
-            }
-            let Ok(bytes) = std::fs::read(&doc.path) else { continue };
-            let Some((text, bom)) = crate::workspace::decode_utf8(bytes) else { continue };
-            if text == doc.buffer.text() {
-                // Only the byte-order mark may have changed.
-                self.docs[ix].bom = bom;
-                continue;
-            }
-            let (language, was_open, path) = (doc.language, doc.lsp_open, doc.path.clone());
-            let doc = &mut self.docs[ix];
-            doc.buffer = Buffer::new(&text);
-            doc.bom = bom;
-            // A fresh tree: the old one describes text that no longer exists.
-            doc.syntax = language.and_then(Syntax::new).map(|mut s| {
-                s.parse(doc.buffer.rope(), &[]);
-                s
-            });
-            doc.revision += 1;
-            if let Some(tm) = doc.tm.as_mut() {
-                tm.reset();
-            }
-            doc.set_lsp_diagnostics(Vec::new());
-            doc.lsp_open = false;
-            if let (Some(language), true) = (language, was_open) {
-                self.lsp.did_close(language, &path);
-                self.attach_lsp(ix);
-            }
-            let len = self.docs[ix].buffer.len_chars();
-            for (g, vi) in self.views_of(ix).collect::<Vec<_>>() {
-                let view = &mut self.groups[g].views[vi];
-                let head = view.selections.primary().head.min(len);
-                view.selections = SelectionSet::single(Selection::caret(head));
-                view.folds_revision = u64::MAX;
-            }
+            self.reload_doc(ix);
+        }
+    }
+
+    /// Re-read one open file, unless it has unsaved edits. The carets stay on the text they were on.
+    pub(crate) fn reload_doc(&mut self, ix: usize) {
+        let doc = &self.docs[ix];
+        if doc.dirty || doc.readonly {
+            return;
+        }
+        let Ok(bytes) = std::fs::read(&doc.path) else { return };
+        let Some((text, bom)) = crate::workspace::decode_utf8(bytes) else { return };
+        let old = doc.buffer.text();
+        if text == old {
+            // Only the byte-order mark may have changed.
+            self.docs[ix].bom = bom;
+            return;
+        }
+        let (language, was_open, path) = (doc.language, doc.lsp_open, doc.path.clone());
+        let doc = &mut self.docs[ix];
+        doc.buffer = Buffer::new(&text);
+        doc.bom = bom;
+        // A fresh tree: the old one describes text that no longer exists.
+        doc.syntax = language.and_then(Syntax::new).map(|mut s| {
+            s.parse(doc.buffer.rope(), &[]);
+            s
+        });
+        doc.revision += 1;
+        if let Some(tm) = doc.tm.as_mut() {
+            tm.reset();
+        }
+        doc.set_lsp_diagnostics(Vec::new());
+        doc.lsp_open = false;
+        if let (Some(language), true) = (language, was_open) {
+            self.lsp.did_close(language, &path);
+            self.attach_lsp(ix);
+        }
+        let len = self.docs[ix].buffer.len_chars();
+        for (g, vi) in self.views_of(ix).collect::<Vec<_>>() {
+            let view = &mut self.groups[g].views[vi];
+            let head = crate::disk_support::moved_offset(&old, &text, view.selections.primary().head).min(len);
+            view.selections = SelectionSet::single(Selection::caret(head));
+            view.folds_revision = u64::MAX;
         }
     }
 

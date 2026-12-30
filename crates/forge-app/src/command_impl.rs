@@ -143,7 +143,10 @@ impl Workspace {
             FindNext => self.find_next(true, cx),
             FindPrevious => self.find_next(false, cx),
             FindInFiles => {
-                self.search.scope = None;
+                // Results from one folder do not answer a search everywhere.
+                if self.search.scope.take().is_some() {
+                    self.start_search();
+                }
                 self.open_search_panel();
             }
             ReplaceInFiles => {
@@ -310,8 +313,8 @@ impl Workspace {
                 self.explorer_selected = None;
             }
             RefreshExplorer => {
-                self.tree.refresh();
-                self.file_index = None;
+                self.refresh_tree();
+                self.refresh_file_index();
                 self.git_request_refresh();
                 self.set_status("Explorer refreshed");
             }
@@ -797,6 +800,10 @@ impl Workspace {
         if self.tree.add_root(path.clone()) {
             self.set_status(format!("Added {} to the workspace", path.display()));
             self.init_git();
+            self.refresh_file_index();
+            if self.search.scope.is_none() {
+                self.start_search();
+            }
         } else {
             self.set_status(format!("{} is already in the workspace", path.display()));
         }
@@ -822,9 +829,14 @@ impl Workspace {
         self.branches.clear();
         self.history.clear();
         self.file_index = None;
+        // A listing or search of the folder that was open must not answer for this one.
+        self.file_index_rx = None;
+        self.refresh_file_index();
         self.explorer_selected = None;
         self.terminals.clear();
+        self.search.scope = None;
         self.search.hits.clear();
+        self.start_search();
         self.set_status(format!("Opened folder {}", root.display()));
         self.restore_session(None, cx);
         cx.notify();

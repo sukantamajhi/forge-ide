@@ -1,5 +1,8 @@
 //! Colours the window's title bar to match the theme instead of the Windows accent colour. This needs
 //! Windows 11; earlier versions ignore the request and keep their own title bar.
+//! Also the window's name, which the taskbar and Alt+Tab show.
+
+use std::path::Path;
 
 use forge_core::theme::Theme;
 
@@ -8,6 +11,16 @@ pub type Key = (u32, u32, u32);
 
 pub fn key(theme: &Theme) -> Key {
     (theme.sidebar, theme.text, theme.border)
+}
+
+/// The name of the open folder; all of the path for one that has none (`F:\`).
+pub fn project_name(root: &Path) -> String {
+    root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| root.display().to_string())
+}
+
+/// What the system calls the window. The project comes first, because the taskbar cuts off the end.
+pub fn window_title(root: &Path) -> String {
+    format!("{} - Bracer", project_name(root))
 }
 
 /// The bar's colour, its text and its outline from `theme`. Dark themes also get the dark window buttons.
@@ -46,6 +59,12 @@ pub fn apply(_window: &gpui::Window, _theme: &Theme) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_window_is_named_after_the_project() {
+        assert_eq!(window_title(Path::new("/home/me/my-app")), "my-app - Bracer");
+        assert_eq!(window_title(Path::new("/")), "/ - Bracer");
+    }
 
     #[test]
     fn the_key_changes_with_the_theme() {

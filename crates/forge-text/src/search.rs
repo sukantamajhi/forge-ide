@@ -43,6 +43,11 @@ impl Finder {
 
     /// All non-empty matches in `text`, as char offsets, capped at [`MAX_MATCHES`].
     pub fn find_all(&self, text: &str) -> Vec<Match> {
+        self.find_up_to(text, MAX_MATCHES)
+    }
+
+    /// The first `max` non-empty matches in `text`, as char offsets.
+    pub fn find_up_to(&self, text: &str, max: usize) -> Vec<Match> {
         let mut out = Vec::new();
         let mut converter = CharOffsets::new(text);
         for m in self.regex.find_iter(text) {
@@ -50,7 +55,7 @@ impl Finder {
                 continue;
             }
             out.push(Match { start: converter.at(m.start()), end: converter.at(m.end()) });
-            if out.len() >= MAX_MATCHES {
+            if out.len() >= max {
                 break;
             }
         }

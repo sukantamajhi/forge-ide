@@ -21,6 +21,11 @@ pub fn fuzzy_match(query: &str, candidate: &str) -> Option<FuzzyMatch> {
     if q.is_empty() {
         return Some(FuzzyMatch { score: 0, positions: Vec::new() });
     }
+    // Most candidates do not have the letters in order at all: tell that before doing any real work.
+    let mut letters = candidate.chars().filter_map(|c| c.to_lowercase().next());
+    if !q.iter().all(|wanted| letters.any(|c| c == *wanted)) {
+        return None;
+    }
     let cand: Vec<char> = candidate.chars().collect();
     let lower: Vec<char> = cand.iter().flat_map(|c| c.to_lowercase().next()).collect();
     if lower.len() != cand.len() || lower.len() < q.len() {

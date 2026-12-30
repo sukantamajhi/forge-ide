@@ -5,7 +5,8 @@
 //! same tool the language-server installer uses. Everything the server returns is data:
 //! download URLs are only followed if they stay on open-vsx.org over https.
 
-use std::path::Path;
+use std::io::{BufRead, BufReader};
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use serde_json::Value;
@@ -64,13 +65,18 @@ fn curl_text(url: &str) -> Result<String, String> {
     run(command).map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
 }
 
-fn run(mut command: Command) -> Result<Vec<u8>, String> {
+/// No console window, nothing to read from.
+fn quiet(command: &mut Command) {
     command.stdin(Stdio::null());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000);
     }
+}
+
+fn run(mut command: Command) -> Result<Vec<u8>, String> {
+    quiet(&mut command);
     let output = command.output().map_err(|e| format!("could not run curl: {e}"))?;
     if output.status.success() {
         Ok(output.stdout)
@@ -125,6 +131,60 @@ pub fn looks_like_image(bytes: &[u8]) -> bool {
         || String::from_utf8_lossy(&bytes[..bytes.len().min(1024)]).contains("<svg")
 }
 
+const ICON_ARGS: [&str; 14] =
+    ["-g", "-sS", "-L", "-f", "-m", "30", "--max-filesize", "2000000", "--proto", "=https", "--proto-redir", "=https", "-A", "forge-editor"];
+
+/// An icon to download: its address and the file it goes to.
+#[derive(Debug, Clone)]
+pub struct IconJob {
+    pub url: String,
+    pub file: PathBuf,
+}
+
+/// Download many icons into one folder with a single `curl`, several at a time, telling `done` about each as it
+/// arrives. Starting a program for every icon takes longer than the downloads. The rules are those of
+/// [`fetch_icon`]. Blocks; run on a background thread.
+pub fn fetch_icons(jobs: &[IconJob], mut done: impl FnMut(usize, bool)) {
+    let mut left: Vec<usize> = (0..jobs.len()).collect();
+    let part = |job: &IconJob| job.file.with_extension("part").file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let trusted: Vec<&IconJob> = jobs.iter().filter(|j| is_trusted_url(&j.url)).collect();
+    if let Some(dir) = trusted.first().and_then(|j| j.file.parent()).filter(|dir| std::fs::create_dir_all(dir).is_ok()) {
+        let mut command = Command::new("curl");
+        // Each finished file is named on stderr, which is not held back until the end as stdout is. Plain names in
+        // the folder curl runs in, so that a folder name in another script does not have to survive the trip.
+        command.args(ICON_ARGS).args(["--parallel", "--parallel-immediate", "--parallel-max", "10", "-w", "%{stderr}%{http_code} %{filename_effective}\n"]).current_dir(dir);
+        for job in &trusted {
+            command.arg("-o").arg(part(job)).arg(&job.url);
+        }
+        command.stdout(Stdio::null()).stderr(Stdio::piped());
+        quiet(&mut command);
+        if let Ok(mut child) = command.spawn() {
+            for line in child.stderr.take().map(BufReader::new).into_iter().flat_map(|r| r.lines().map_while(Result::ok)) {
+                let Some((code, name)) = line.split_once(' ') else { continue };
+                let Some(at) = left.iter().position(|&i| part(&jobs[i]) == name.trim_end()) else { continue };
+                let ix = left.remove(at);
+                done(ix, code == "200" && keep_icon(&dir.join(name.trim_end()), &jobs[ix].file));
+            }
+            let _ = child.wait();
+        }
+    }
+    // A curl too old for this did nothing at all: one at a time then.
+    let too_old = left.len() == jobs.len();
+    for ix in left {
+        done(ix, too_old && fetch_icon(&jobs[ix].url, &jobs[ix].file).is_ok());
+    }
+}
+
+/// Put a finished download in place if it is an image, and throw it away if not.
+fn keep_icon(part: &Path, file: &Path) -> bool {
+    let good = std::fs::read(part).is_ok_and(|bytes| looks_like_image(&bytes));
+    let kept = good && std::fs::rename(part, file).is_ok();
+    if !kept {
+        let _ = std::fs::remove_file(part);
+    }
+    kept
+}
+
 /// Download an extension's icon from open-vsx.org to `destination`. Only the Open VSX host is contacted, the
 /// size is capped, and a reply that is not an image is thrown away. Blocks; run on a background thread.
 pub fn fetch_icon(url: &str, destination: &Path) -> Result<(), String> {
@@ -132,7 +192,7 @@ pub fn fetch_icon(url: &str, destination: &Path) -> Result<(), String> {
         return Err("refusing to download an icon from outside open-vsx.org".to_owned());
     }
     let mut command = Command::new("curl");
-    command.args(["-sS", "-L", "-f", "-m", "30", "--max-filesize", "2000000", "--proto", "=https", "--proto-redir", "=https", "-A", "forge-editor"]).arg(url);
+    command.args(ICON_ARGS).arg(url);
     let bytes = run(command)?;
     if !looks_like_image(&bytes) {
         return Err("the icon is not an image".to_owned());

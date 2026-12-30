@@ -112,7 +112,7 @@ fn patterns_found(roots: &[PathBuf], patterns: HashSet<String>) -> Vec<String> {
     let files: std::cell::OnceCell<Vec<String>> = std::cell::OnceCell::new();
     let list = || {
         let in_root = |root: &PathBuf| {
-            let files = forge_core::project_search::list_files(root, FILES_LOOKED_AT);
+            let files = forge_core::project_search::list_files(std::slice::from_ref(root), FILES_LOOKED_AT);
             files.into_iter().filter_map(|f| Some(f.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/"))).collect::<Vec<_>>()
         };
         roots.iter().flat_map(in_root).collect()

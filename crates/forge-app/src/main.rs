@@ -6,6 +6,7 @@ mod completion;
 mod context_menu;
 mod controls;
 mod debug_support;
+mod disk_support;
 mod tasks_support;
 mod tests_support;
 mod git_support;
