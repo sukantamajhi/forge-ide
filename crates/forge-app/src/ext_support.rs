@@ -294,7 +294,7 @@ impl Workspace {
     /// Search Open VSX on a background thread. A `publisher.name` that matches nothing is looked up directly.
     pub fn start_ext_search(&mut self, query: String) {
         if self.ext_rx.is_some() {
-            self.set_status("An extension job is already running");
+            self.warn("An extension job is already running");
             return;
         }
         let (tx, rx) = mpsc::channel();
@@ -327,7 +327,7 @@ impl Workspace {
     /// Search Open VSX for what is typed in the Extensions view (nothing typed lists popular ones).
     pub fn start_panel_search(&mut self) {
         if self.ext_rx.is_some() {
-            self.set_status("An extension job is already running");
+            self.warn("An extension job is already running");
             return;
         }
         let query = self.ext_panel.query.text().trim().to_owned();
@@ -339,7 +339,7 @@ impl Workspace {
 
     pub fn start_ext_install(&mut self, listing: Listing) {
         if self.ext_rx.is_some() {
-            self.set_status("An extension job is already running");
+            self.warn("An extension job is already running");
             return;
         }
         self.ext_installing = Some(listing.id());
@@ -358,7 +358,7 @@ impl Workspace {
 
     pub fn start_vsix_install(&mut self, path: String) {
         if self.ext_rx.is_some() {
-            self.set_status("An extension job is already running");
+            self.warn("An extension job is already running");
             return;
         }
         let file = PathBuf::from(path.trim().trim_matches('"'));
@@ -465,7 +465,7 @@ impl Workspace {
                 self.set_status("Choose an extension to install");
                 self.open_overlay(crate::workspace::OverlayKind::ExtResults, "");
             }
-            ExtEvent::Found(Err(error)) => self.set_status(format!("Open VSX search failed: {error}")),
+            ExtEvent::Found(Err(error)) => self.fail(format!("Open VSX search failed: {error}")),
             ExtEvent::Installed(Ok(message)) => {
                 self.extensions = load_extensions();
                 self.refresh_ext_languages();
@@ -476,7 +476,7 @@ impl Workspace {
                 self.restart_host();
                 self.set_status(message);
             }
-            ExtEvent::Installed(Err(error)) => self.set_status(format!("Extension install failed: {error}")),
+            ExtEvent::Installed(Err(error)) => self.fail(format!("Extension install failed: {error}")),
         }
         true
     }
@@ -502,7 +502,7 @@ impl Workspace {
                         self.restart_host();
                         self.set_status(format!("Uninstalled {id}"));
                     }
-                    Err(error) => self.set_status(format!("Could not uninstall {id}: {error:#}")),
+                    Err(error) => self.fail(format!("Could not uninstall {id}: {error:#}")),
                 }
             }
             _ => {}

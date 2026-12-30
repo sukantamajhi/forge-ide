@@ -80,13 +80,13 @@ impl Workspace {
                 self.set_status(format!("Bracer {} is available", update.version));
                 self.open_overlay(OverlayKind::UpdateAvailable(update), "");
             }
-            Event::Checked(Err(error)) => self.set_status(format!("Could not check for updates: {error}")),
+            Event::Checked(Err(error)) => self.fail(format!("Could not check for updates: {error}")),
             Event::Downloaded(update, Ok(file)) => {
                 self.set_status(format!("Bracer {} is ready to install", update.version));
                 self.updater.ready = Some((update.clone(), file));
                 self.open_overlay(OverlayKind::UpdateReady(update), "");
             }
-            Event::Downloaded(_, Err(error)) => self.set_status(format!("Could not download the update: {error}")),
+            Event::Downloaded(_, Err(error)) => self.fail(format!("Could not download the update: {error}")),
         }
         true
     }
@@ -148,7 +148,7 @@ impl Workspace {
         let Some((update, file)) = self.updater.ready.clone() else { return };
         // The setup closes this window whatever is in it, so everything unsaved must be on disk first.
         if let Err(name) = self.back_up_everything() {
-            self.set_status(format!("Save {name} first: its unsaved changes could not be backed up"));
+            self.warn(format!("Save {name} first: its unsaved changes could not be backed up"));
             return;
         }
         self.save_session(true);
@@ -156,7 +156,7 @@ impl Workspace {
             Ok(()) => cx.quit(),
             Err(error) => {
                 self.updater.ready = None;
-                self.set_status(format!("Could not update: {error}"));
+                self.fail(format!("Could not update: {error}"));
             }
         }
     }

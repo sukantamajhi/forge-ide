@@ -166,7 +166,7 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
     and `editor.formatOnSave`. One block can name several languages (`"[javascript][typescript]"`). Ids are VS Code's (`rust`, `python`,
     `javascript`, `typescriptreact`, `shellscript`, `csharp`...). The status bar, Tab key, indentation and the server's formatter use them.
   - **Format Selection** (Ctrl+K Ctrl+F) and **Organize Imports** (Shift+Alt+O) ask the language server for `rangeFormatting` and
-    for its `source.organizeImports` action; they do nothing useful when the server does not offer them (the status bar says so).
+    for its `source.organizeImports` action; they do nothing useful when the server does not offer them (Bracer says so).
     **Focus on Outline View** opens the symbols picker for the file (the same list as Go to Symbol in Editor), not a permanent tree.
   - **Images and binary files:** PNG, JPEG, GIF, BMP, WebP and ICO files open in a viewer over the editor (Escape or Close to leave).
     Any other file that is not UTF-8 opens as a read-only hex dump of its first 256 KiB.
@@ -219,7 +219,7 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
 - **Comments (Ctrl+/ and Shift+Alt+A):** the comment syntax is that of the code under the caret, so Ctrl+/ inside a `<script>` in an HTML file uses `//` and inside `<style>` uses `/* */`. Languages that only have block comments (HTML, XML, Markdown use `<!-- -->`, CSS uses `/* */`) get, as in VS Code, ONE block comment around all the selected lines (from the first word of the first line to the end of the last), and the same key removes it again, including a run of per-line comments; JSON accepts `//` and `/* */` as in VS Code. Plain Text and diffs have no comment syntax and say so in the status bar. With several lines or several cursors selected, Ctrl+/ comments every touched line (blank ones are skipped, a selection ending at the start of a line leaves that line out) and the same key undoes it with the selection kept; Shift+Alt+A on whole lines wraps from the first word of the first line to the end of the last.
 - **Language mode and Auto Detect:** the language at the right of the status bar (`Rust`, `Plain Text`...) is a button (also Ctrl+K M, "Change Language Mode"): pick Auto Detect or any built-in language, or Plain Text, for the open file. Auto Detect goes by the file name, then by what is in the file (a `#!` line, `<?php`, `<!DOCTYPE html>`, JSON, a diff, Markdown with code fences, and the shape of Rust, Python, JavaScript/TypeScript, Go, C/C++, SQL and CSS); files with no telling name are detected when opened, and a new untitled file takes the language of what you type until you pick one. Whatever the language, the code embedded in it is highlighted in its own language (JavaScript and CSS in HTML, fenced code in Markdown), because the highlighting is rebuilt for the new language; the language server and tab size follow too.
 - **New file and Save As:** Ctrl+N opens an empty `Untitled-1` tab straight away (File > New Text File), with no name or path asked; Ctrl+S on it (or Save As, Ctrl+Shift+S on any file) opens the system's save dialog in the project folder, and the tab becomes that file with its language, highlighting and language server. `New File...` (File menu, Explorer buttons, right-click menus) still asks for a name and creates the file in the chosen folder.
-- **Outline:** an OUTLINE section at the bottom of the Explorer (click its title to fold it) lists the symbols of the open file as a tree, with a short label for each (fn, struct, class, # for Markdown headings), highlights the one the caret is in and scrolls to follow it; clicking an entry jumps there. With a language server the symbols come from it (methods, fields, ...); without one, Bracer scans the text itself (Markdown headings, and Rust, Python, JavaScript/TypeScript, Go and similar declarations), and the list is rebuilt when typing pauses. The "Outline" command in the "..." menu shows it; Go to Symbol (the picker) is unchanged.
+- **Outline:** an OUTLINE section at the bottom of the Explorer (click its title to fold it) lists the symbols of the open file as a tree, with an icon for each kind (rest the pointer on a name for the kind in words and the full name), highlights the one the caret is in and scrolls to follow it; clicking an entry jumps there. With a language server the symbols come from it (methods, fields, ...); without one, Bracer scans the text itself (Markdown headings, and Rust, Python, JavaScript/TypeScript, Go and similar declarations), and the list is rebuilt when typing pauses. The "Outline" command in the "..." menu shows it; Go to Symbol (the picker) is unchanged.
 - **Text boxes:** every one-line input (Find and Replace, Search, Quick Open and the other pickers, Extensions search, settings, the rebase messages) shares one look: 28 px high, rounded, roomy padding, a dimmed placeholder, a thin caret and a blue border while it has the keyboard; the match-case, whole-word and regex buttons sit inside the Find and Search boxes. The commit message box has the same corners and padding, with its AI button inside.
 - **Inlay hints and semantic highlighting:** when the language server offers them (rust-analyzer, the TypeScript server), inferred types and parameter names are shown inside the line in a dimmed chip (`let total`**`: i32`**` = ...`, `new(`**`x:`**` 1, `**`y:`**` 2)`), and code is coloured by what the server says it is (types, functions, macros, struct fields, enum members, attributes, lifetimes) on top of the syntax colours. Selecting, clicking and the caret all count the hints' width. Both refresh when typing pauses and when the server finishes loading; turn them off with `editor.inlayHints.enabled` and `editor.semanticHighlighting.enabled`. Hints are hidden with word wrap on and not asked for in files over 6000 lines.
 - **Commit graph actions:** right-click a commit in the GRAPH panel for Show Changes, Checkout (detached HEAD), Create Branch from Here, Cherry-pick, Revert and Copy Commit Hash.
@@ -240,6 +240,10 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
   preview, the divider between split editors, or the dividers between the Debug panel's columns. The sidebar, bottom
   panel, preview and Debug columns are remembered in `%APPDATA%\Forge\ui-state.json`; split editors reset to equal shares.
   In a small window the Claude chat, then the sidebar, give up width first so the editor stays usable.
+- **Notifications:** a failure or a warning pops up at the bottom right, with buttons to copy its text and to close it (Escape in the
+  editor closes the newest). Failures stay until closed; warnings go after ten seconds, unless the pointer is on them. At most
+  three show at once. The status bar keeps the ordinary messages ("Saved ..."), which clear after a few seconds.
+- **Recent commands:** the Command Palette starts with the last eight commands picked in it, kept between sessions, then common ones.
 - **Scrollbars:** the Explorer, search results, Source Control, Outline, Extensions, Problems, References, the Settings page and the
   command palette have a scrollbar to drag; the editor has one when the minimap is off.
 - **View:** word wrap (Alt+Z or `"editor.wordWrap": "on"`; breaks at word boundaries), a minimap (click or drag to
@@ -315,8 +319,8 @@ GitHub and puts them in a draft release. Versions up to 0.2.0 have no updater, s
 
 Commit, push, publish, pull, sync and fetch run in the background and show that they are running: the main button turns
 into "Committing…" / "Pushing…" / "Publishing branch…" with a pulsing icon, counting dots and a sliding bar, the status bar
-shows the same, and other git actions are ignored until it finishes. The result then appears in the status bar for ten
-seconds, green on success and red on failure, naming the operation that failed.
+shows the same, and other git actions are ignored until it finishes. A success then appears in the status bar in
+green for a few seconds; a failure pops up as a notification that names the operation and stays until closed.
 
 ## AI commit messages
 
@@ -394,7 +398,7 @@ file. A request made while a server is still loading waits and runs when it is r
 Add or replace a server in `settings.json`, keyed by language id:
 `"languageServers": { "go": { "command": "gopls" }, "python": { "command": "pylsp", "args": [] } }`.
 Not every language has a server (`.env`, INI, Makefile, ignore files and diffs get highlighting only). A missing
-server is reported in the status bar and the editor keeps working. Server start, ready and failure are logged to stderr.
+server is reported and the editor keeps working. Server start, ready and failure are logged to stderr.
 
 ## Extensions
 
@@ -427,7 +431,7 @@ runs with your permissions, as in VS Code. Extensions' `console.*` output goes t
 | `vscode` API | In Bracer |
 | --- | --- |
 | `commands` (register, execute), contributed commands in the palette | Works. Built-in Bracer commands can be run by id from an extension. |
-| `window`: messages, status bar items (clickable), output channels, active editor and selection | Works. Messages show in the status bar and have no buttons; input boxes and quick picks return `undefined`; an output channel opens as a document when the extension shows it. |
+| `window`: messages, status bar items (clickable), output channels, active editor and selection | Works. Messages show as notifications, without the extension's own buttons; input boxes and quick picks return `undefined`; an output channel opens as a document when the extension shows it. |
 | `languages.createDiagnosticCollection` | Works: diagnostics are underlined and counted like language-server ones. |
 | `workspace`: documents and their open/change/save/close events, configuration (settings.json plus the extension's defaults), `applyEdit`, `fs`, `findFiles`, folders | Works. A change event carries one edit that turns the old text into the new. File watchers never fire. |
 | `Uri`, `Range`, `Position`, `Selection`, `TextEdit`, `WorkspaceEdit`, `Diagnostic`, `EventEmitter`, `Disposable`, `ExtensionContext` (state, storage paths) | Works. |

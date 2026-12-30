@@ -330,7 +330,7 @@ impl Workspace {
         let path = dir.join(file);
         if !path.exists() {
             if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, SNIPPET_TEMPLATE)) {
-                self.set_status(format!("Cannot create {}: {e}", path.display()));
+                self.fail(format!("Cannot create {}: {e}", path.display()));
                 return;
             }
         }

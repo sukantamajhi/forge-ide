@@ -123,9 +123,9 @@ impl Workspace {
                             .flex_col()
                             .flex_1()
                             .min_w_0()
-                            .child(div().flex().flex_row().gap_1().items_baseline().child(div().font_weight(FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(name)).child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(e.manifest.version.clone())))
-                            .child(div().text_xs().text_color(rgb(t.dim)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(summary))
-                            .child(div().text_xs().text_color(rgb(t.dim)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(e.id())),
+                            .child(div().flex().flex_row().gap_1().items_baseline().child(crate::icons::label(name).font_weight(FontWeight::MEDIUM)).child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(e.manifest.version.clone())))
+                            .child(crate::icons::label(summary).text_xs().text_color(rgb(t.dim)))
+                            .child(crate::icons::label(e.id()).text_xs().text_color(rgb(t.dim))),
                     )
                     .child(
                         div()
@@ -237,8 +237,8 @@ impl Workspace {
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .child(div().flex().flex_row().gap_1().items_baseline().child(div().font_weight(FontWeight::MEDIUM).overflow_hidden().whitespace_nowrap().text_ellipsis().child(listing.display_name.clone())).child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(listing.version.clone())))
-                    .child(div().text_xs().text_color(rgb(t.dim)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(listing.description.clone()))
+                    .child(div().flex().flex_row().gap_1().items_baseline().child(crate::icons::label(listing.display_name.clone()).font_weight(FontWeight::MEDIUM)).child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(listing.version.clone())))
+                    .child(crate::icons::label(listing.description.clone()).text_xs().text_color(rgb(t.dim)))
                     .child(
                         div()
                             .flex()
@@ -247,7 +247,7 @@ impl Workspace {
                             .justify_between()
                             .gap_2()
                             .pt(rems(0.125))
-                            .child(div().min_w_0().text_xs().text_color(rgb(t.dim)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(format!("{}  ·  {}", listing.namespace, count(listing.downloads))))
+                            .child(crate::icons::label(format!("{}  ·  {}", listing.namespace, count(listing.downloads))).text_xs().text_color(rgb(t.dim)))
                             .child(action),
                     ),
             )

@@ -53,6 +53,7 @@ pub const REMOVE: char = '\u{eb3b}';
 pub const DISCARD: char = '\u{eae2}';
 pub const ERROR: char = '\u{ea87}';
 pub const WARNING: char = '\u{ea6c}';
+pub const INFO: char = '\u{ea74}';
 pub const EXTENSIONS: char = '\u{eae6}';
 pub const PINNED: char = '\u{eba0}';
 pub const TRASH: char = '\u{ea81}';
@@ -68,3 +69,17 @@ pub const GLOBE: char = '\u{eb01}';
 pub const TOOLS: char = '\u{eb6d}';
 pub const HISTORY: char = '\u{ea82}';
 pub const DIFF: char = '\u{eae1}';
+
+// Kinds of symbols, in the outline.
+pub const SYMBOL_CLASS: char = '\u{eb5b}';
+pub const SYMBOL_CONSTANT: char = '\u{eb5d}';
+pub const SYMBOL_ENUM: char = '\u{ea95}';
+pub const SYMBOL_ENUM_MEMBER: char = '\u{eb5e}';
+pub const SYMBOL_FIELD: char = '\u{eb5f}';
+pub const SYMBOL_HEADING: char = '\u{ea90}';
+pub const SYMBOL_INTERFACE: char = '\u{eb61}';
+pub const SYMBOL_METHOD: char = '\u{ea8c}';
+pub const SYMBOL_MISC: char = '\u{eb63}';
+pub const SYMBOL_NAMESPACE: char = '\u{ea8b}';
+pub const SYMBOL_STRUCT: char = '\u{ea91}';
+pub const SYMBOL_TYPE: char = '\u{ea92}';

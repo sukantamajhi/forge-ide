@@ -396,13 +396,13 @@ fn run_with_input(cmd: &mut Command, input: Option<&str>) -> Result<String, Stri
     Err(error_message(&String::from_utf8_lossy(&output.stderr), &String::from_utf8_lossy(&output.stdout)))
 }
 
-/// One readable line from a failed command: git's own `fatal:`/`error:` line if present
-/// (hints follow it), else the last line of whatever it printed.
+/// One readable line from a failed command: git's own `fatal:`/`error:` line, or the reason a pull gives without one, if
+/// present (hints follow it), else the last line of whatever it printed.
 fn error_message(stderr: &str, stdout: &str) -> String {
     let text = if stderr.trim().is_empty() { stdout } else { stderr };
     let line = text
         .lines()
-        .find(|l| l.starts_with("fatal:") || l.starts_with("error:"))
+        .find(|l| ["fatal:", "error:", "There is no tracking information", "You are not currently on a branch"].iter().any(|start| l.starts_with(start)))
         .or_else(|| text.lines().rfind(|l| !l.trim().is_empty()))
         .unwrap_or("git failed");
     line.trim_start_matches("fatal: ").trim_start_matches("error: ").trim().to_owned()
@@ -1272,6 +1272,8 @@ hint: something
         assert_eq!(error_message("plain failure
 
 ", ""), "plain failure");
+        let pull = "There is no tracking information for the current branch.\nPlease specify which branch you want to merge with.\n\n    git branch --set-upstream-to=<remote>/<branch> main\n";
+        assert_eq!(error_message(pull, ""), "There is no tracking information for the current branch.");
         assert_eq!(error_message("", ""), "git failed");
     }
 

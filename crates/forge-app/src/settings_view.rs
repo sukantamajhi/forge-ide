@@ -52,7 +52,7 @@ impl Workspace {
         let updated = set_value(&current, key, json_value);
         let written = std::fs::create_dir_all(config_dir()).and_then(|()| std::fs::write(&path, updated));
         if let Err(error) = written {
-            self.set_status(format!("Cannot save settings: {error}"));
+            self.fail(format!("Cannot save settings: {error}"));
             return;
         }
         self.reload_config_if_needed(&path);

@@ -4,8 +4,9 @@
 use std::time::{Duration, Instant};
 
 use forge_core::outline::{scan, OutlineItem};
+use forge_core::theme::Theme;
 use forge_lsp::document_symbol_params;
-use gpui::{div, prelude::*, px, rems, rgb, uniform_list, AnyElement, Context, MouseButton, MouseDownEvent, ScrollStrategy};
+use gpui::{div, prelude::*, px, rgb, uniform_list, AnyElement, Context, MouseButton, MouseDownEvent, ScrollStrategy};
 use std::ops::Range;
 
 use crate::lsp::RequestTag;
@@ -16,6 +17,27 @@ const SETTLE: Duration = Duration::from_millis(350);
 const HEADER_HEIGHT: f32 = 26.0;
 const BODY_HEIGHT: f32 = 240.0;
 const ROW_HEIGHT: f32 = 22.0;
+
+/// The icon of a kind of symbol, its colour (types stand out, functions next), and the kind in full.
+fn kind_icon(kind: &str, t: &Theme) -> (char, u32, &'static str) {
+    use crate::codicons::*;
+    match kind {
+        "fn" => (SYMBOL_METHOD, t.info, "function"),
+        "class" => (SYMBOL_CLASS, t.accent, "class"),
+        "struct" => (SYMBOL_STRUCT, t.accent, "struct"),
+        "enum" => (SYMBOL_ENUM, t.accent, "enum"),
+        "trait" => (SYMBOL_INTERFACE, t.accent, "trait"),
+        "interface" => (SYMBOL_INTERFACE, t.accent, "interface"),
+        "type" => (SYMBOL_TYPE, t.accent, "type"),
+        "impl" => (SYMBOL_CLASS, t.dim, "implementation"),
+        "mod" => (SYMBOL_NAMESPACE, t.dim, "module"),
+        "field" => (SYMBOL_FIELD, t.dim, "field"),
+        "variant" => (SYMBOL_ENUM_MEMBER, t.dim, "enum member"),
+        "const" => (SYMBOL_CONSTANT, t.dim, "constant or variable"),
+        "#" => (SYMBOL_HEADING, t.dim, "heading"),
+        _ => (SYMBOL_MISC, t.dim, "symbol"),
+    }
+}
 
 impl Workspace {
     /// Rebuild the outline when the file in front, or its text, changed and has settled. True if the list changed.
@@ -122,13 +144,14 @@ impl Workspace {
                     .filter_map(|ix| this.outline_items.get(ix).cloned().map(|item| (ix, item)))
                     .map(|(ix, item): (usize, OutlineItem)| {
                         let (line, col) = (item.line, item.col);
+                        let (icon, color, kind) = kind_icon(item.kind, &t);
                         div()
                             .id(("outline-row", ix))
                             .w_full()
                             .flex()
                             .flex_row()
                             .items_center()
-                            .gap_2()
+                            .gap_1()
                             .h(px(ROW_HEIGHT))
                             .pl(px(10.0 + item.depth as f32 * 12.0))
                             .pr(px(crate::scroll::ROW_END))
@@ -144,8 +167,10 @@ impl Workspace {
                                 this.focus = Focus::Editor;
                                 cx.notify();
                             }))
-                            .child(div().w(rems(2.5)).flex_none().text_xs().text_color(rgb(t.info)).child(item.kind))
-                            .child(div().min_w_0().overflow_hidden().child(item.name))
+                            // The name may be cut off, and the icon does not say its kind in words.
+                            .tooltip(this.tooltip(&format!("{} ({kind})", item.name), None))
+                            .child(crate::icons::glyph(icon, 1.0, color))
+                            .child(crate::icons::label(item.name).flex_1())
                     })
                     .collect::<Vec<_>>()
             }),
@@ -153,5 +178,26 @@ impl Workspace {
         .track_scroll(self.outline_scroll.clone())
         .h(px(BODY_HEIGHT));
         section.child(div().relative().child(list).child(self.list_scrollbar(("outline", 0), &self.outline_scroll, crate::scroll::GRIP))).into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_kind_a_scan_or_a_server_reports_has_its_own_icon() {
+        let t = Theme::dark();
+        let source = "struct A;\nenum B {}\ntrait C {}\nimpl A {}\nmod d {}\ntype F = u8;\nfn g() {}\n";
+        let mut kinds: Vec<&str> = scan(std::path::Path::new("a.rs"), source).iter().map(|i| i.kind).collect();
+        assert_eq!(kinds.len(), 7);
+        kinds.extend(scan(std::path::Path::new("a.md"), "# Title\n").iter().map(|i| i.kind));
+        // 26 is the last kind the protocol has; those without a word of their own are "sym".
+        let position = forge_lsp::Position { line: 0, character: 0 };
+        let range = forge_lsp::Range { start: position, end: position };
+        kinds.extend((1..=26).map(|kind| forge_lsp::Symbol { name: String::new(), kind, range, depth: 0 }.kind_label()));
+        for kind in kinds.into_iter().filter(|k| *k != "sym") {
+            assert_ne!(kind_icon(kind, &t).0, crate::codicons::SYMBOL_MISC, "{kind}");
+        }
     }
 }

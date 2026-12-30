@@ -397,7 +397,7 @@ impl Workspace {
             "py" => self.start_python(path),
             "js" | "mjs" | "cjs" => self.start_node(path),
             "rs" => self.start_rust(path),
-            _ => self.set_status("There is no debugger for this file type yet. Python files can be debugged."),
+            _ => self.warn("There is no debugger for this file type yet. Python files can be debugged."),
         }
         if self.debug.is_some() {
             self.panel_visible = true;
@@ -440,14 +440,14 @@ impl Workspace {
         use forge_core::launch::Kind;
         let list = match self.load_launch() {
             Ok(l) => l,
-            Err(e) => return self.set_status(e),
+            Err(e) => return self.fail(e),
         };
         let Some(config) = list.into_iter().find(|c| c.name == name) else {
             self.selected_launch = None;
-            return self.set_status(format!("No configuration named '{name}' in launch.json"));
+            return self.warn(format!("No configuration named '{name}' in launch.json"));
         };
         if let Some(reason) = config.unsupported() {
-            return self.set_status(format!("'{name}' cannot run in Bracer: {reason}"));
+            return self.warn(format!("'{name}' cannot run in Bracer: {reason}"));
         }
         self.selected_launch = Some(name.to_owned());
         if self.debug.is_some() {
@@ -489,7 +489,7 @@ impl Workspace {
         let root = self.root().to_path_buf();
         let start = program.parent().unwrap_or(&root).to_path_buf();
         let Some(python) = find_python(&start, &root) else {
-            self.set_status("Python was not found. Install Python or create a .venv in the project.");
+            self.warn("Python was not found. Install Python or create a .venv in the project.");
             return;
         };
         let adapter = match python_adapter(&python) {
@@ -502,7 +502,7 @@ impl Workspace {
         let client = match DapClient::spawn(&adapter.command, &adapter.args, Some(&root), &adapter.env) {
             Ok(client) => client,
             Err(error) => {
-                self.set_status(format!("Could not start the debug adapter: {error:#}"));
+                self.fail(format!("Could not start the debug adapter: {error:#}"));
                 return;
             }
         };
@@ -518,15 +518,15 @@ impl Workspace {
     /// Build the project with cargo on a background thread, then debug the program it produced.
     fn start_rust(&mut self, file: PathBuf) {
         if self.debug_build_rx.is_some() {
-            self.set_status("A build is already running");
+            self.warn("A build is already running");
             return;
         }
         let Some(package) = forge_core::cargo_build::package_dir(&file) else {
-            self.set_status("This file is not inside a Cargo project");
+            self.warn("This file is not inside a Cargo project");
             return;
         };
         if codelldb_paths(&config_dir().join("servers")).is_none() {
-            self.set_status("The Rust debugger is not installed. Run \"Debug: Install Rust Debugger (CodeLLDB)\".");
+            self.warn("The Rust debugger is not installed. Run \"Debug: Install Rust Debugger (CodeLLDB)\".");
             return;
         }
         self.debug_console = vec![(false, format!("Building {} with cargo...", package.display()))];
@@ -555,7 +555,7 @@ impl Workspace {
         match outcome.executable {
             Err(reason) => {
                 self.debug_console.push((true, format!("Build failed: {reason}")));
-                self.set_status(format!("Build failed: {reason}"));
+                self.fail(format!("Build failed: {reason}"));
             }
             Ok(program) => self.start_rust_session(program, outcome.package_dir),
         }
@@ -564,20 +564,20 @@ impl Workspace {
 
     fn start_rust_session(&mut self, program: PathBuf, package_dir: PathBuf) {
         let Some((exe, liblldb)) = codelldb_paths(&config_dir().join("servers")) else {
-            self.set_status("The Rust debugger is not installed");
+            self.fail("The Rust debugger is not installed");
             return;
         };
         let server = match start_codelldb(&exe, &liblldb) {
             Ok(server) => server,
             Err(error) => {
-                self.set_status(format!("Could not start the Rust debugger: {error:#}"));
+                self.fail(format!("Could not start the Rust debugger: {error:#}"));
                 return;
             }
         };
         let client = match DapClient::connect(server.port) {
             Ok(client) => client,
             Err(error) => {
-                self.set_status(format!("Could not connect to the Rust debugger: {error:#}"));
+                self.fail(format!("Could not connect to the Rust debugger: {error:#}"));
                 return;
             }
         };
@@ -610,25 +610,25 @@ impl Workspace {
 
     fn start_node(&mut self, program: PathBuf) {
         let Some(node) = find_executable("node") else {
-            self.set_status("Node.js was not found on PATH");
+            self.warn("Node.js was not found on PATH");
             return;
         };
         let Some(script) = js_debug_script(&config_dir().join("servers")) else {
-            self.set_status("The JavaScript debugger is not installed. Run \"Debug: Install JavaScript Debugger\".");
+            self.warn("The JavaScript debugger is not installed. Run \"Debug: Install JavaScript Debugger\".");
             return;
         };
         let root = self.root().to_path_buf();
         let server = match start_js_debug(&node, &script) {
             Ok(server) => server,
             Err(error) => {
-                self.set_status(format!("Could not start the JavaScript debugger: {error:#}"));
+                self.fail(format!("Could not start the JavaScript debugger: {error:#}"));
                 return;
             }
         };
         let client = match DapClient::connect(server.port) {
             Ok(client) => client,
             Err(error) => {
-                self.set_status(format!("Could not connect to the JavaScript debugger: {error:#}"));
+                self.fail(format!("Could not connect to the JavaScript debugger: {error:#}"));
                 return;
             }
         };
@@ -911,7 +911,7 @@ impl Workspace {
             (Pending::Breakpoints | Pending::ConfigurationDone | Pending::Disconnect | Pending::Other, Ok(_)) => {}
             (Pending::Launch | Pending::Initialize, Err(error)) => {
                 session.log(true, format!("The debugger could not start: {error}"));
-                self.set_status(format!("The debugger could not start: {error}"));
+                self.fail(format!("The debugger could not start: {error}"));
                 session.stopping = Some(Instant::now() - std::time::Duration::from_secs(3));
             }
             (_, Err(error)) => session.log(true, error),

@@ -54,7 +54,7 @@ impl Workspace {
                 let Some(spec) = specs.get(i).cloned() else { return };
                 match servers::resolve(&spec) {
                     Ok(path) => self.set_status(format!("{} is installed at {}", spec.title, path.display())),
-                    Err(reason) if !installable(&spec) => self.set_status(reason),
+                    Err(reason) if !installable(&spec) => self.fail(reason),
                     Err(_) => self.install_servers(vec![spec]),
                 }
             }
@@ -65,7 +65,7 @@ impl Workspace {
     /// Install servers on a background thread. npm packages are installed in one command.
     pub fn install_servers(&mut self, specs: Vec<ServerSpec>) {
         if self.install_rx.is_some() {
-            self.set_status("A language server install is already running");
+            self.warn("A language server install is already running");
             return;
         }
         let mut packages: Vec<&'static str> = Vec::new();
@@ -115,7 +115,7 @@ impl Workspace {
     /// CodeLLDB for Rust if `rust`, otherwise js-debug for JavaScript.
     pub fn install_debug_adapter(&mut self, rust: bool) {
         if self.install_rx.is_some() {
-            self.set_status("An install is already running");
+            self.warn("An install is already running");
             return;
         }
         let (tx, rx) = mpsc::channel();
@@ -148,7 +148,7 @@ impl Workspace {
                     }
                 }
             }
-            Err(error) => self.set_status(format!("Install failed: {error}")),
+            Err(error) => self.fail(format!("Install failed: {error}")),
         }
         true
     }

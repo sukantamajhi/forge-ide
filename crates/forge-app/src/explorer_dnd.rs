@@ -17,6 +17,16 @@ pub struct DraggedTab {
     pub index: usize,
 }
 
+/// What a whole panel is tinted with while something that can be dropped there is over it.
+pub(crate) fn drop_tint(t: &forge_core::theme::Theme) -> gpui::Rgba {
+    gpui::rgba(t.accent << 8 | 0x14)
+}
+
+/// The same for one row or tab.
+pub(crate) fn target_tint(t: &forge_core::theme::Theme) -> gpui::Rgba {
+    gpui::rgba(t.accent << 8 | 0x40)
+}
+
 /// The label that follows the pointer while dragging.
 pub struct DragChip {
     pub name: String,

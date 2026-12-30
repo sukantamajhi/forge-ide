@@ -188,7 +188,7 @@ impl Workspace {
                         .child(self.render_input(&page.messages[i], crate::workspace::InputField::Rebase(i), "New message", focused, cx))
                         .into_any_element()
                 } else {
-                    div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().when(dropped, |d| d.text_color(rgb(t.dim)).line_through()).child(item.subject.clone()).into_any_element()
+                    crate::icons::label(item.subject.clone()).flex_1().when(dropped, |d| d.text_color(rgb(t.dim)).line_through()).into_any_element()
                 };
                 div()
                     .flex()

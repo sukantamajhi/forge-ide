@@ -42,18 +42,18 @@ impl Workspace {
                 Some(label) => self.run_task(&label),
                 None => self.set_status("No build task: give a task \"group\": \"build\" in tasks.json (or use Tasks: Run Task)"),
             },
-            Err(e) => self.set_status(e),
+            Err(e) => self.fail(e),
         }
     }
 
     pub fn run_task(&mut self, label: &str) {
         let list = match self.load_tasks() {
             Ok(l) => l,
-            Err(e) => return self.set_status(e),
+            Err(e) => return self.fail(e),
         };
         let chain = match tasks::chain(&list, label) {
             Ok(c) => c,
-            Err(e) => return self.set_status(e),
+            Err(e) => return self.fail(e),
         };
         let file = self.active_doc().map(|d| d.path.clone());
         let root = self.root().to_path_buf();
@@ -69,7 +69,7 @@ impl Workspace {
                 self.panel_view = PanelView::Terminal;
                 self.set_status(format!("Running task {label}"));
             }
-            Err(e) => self.set_status(format!("Task {label} could not start: {e:#}")),
+            Err(e) => self.fail(format!("Task {label} could not start: {e:#}")),
         }
     }
 }

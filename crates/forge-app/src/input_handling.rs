@@ -210,6 +210,9 @@ impl Workspace {
             }
         }
         if k.key == "escape" && plain {
+            if self.notices.close_newest() {
+                return true;
+            }
             if self.snippet_session.take().is_some() {
                 return true;
             }
@@ -1198,7 +1201,7 @@ impl Workspace {
                         });
                     }
                 } else {
-                    self.set_status(format!("That does not look like a {} API key: it needs at least 8 characters and no spaces, quotes or backslashes. Paste only the key.", provider.label()));
+                    self.fail(format!("That does not look like a {} API key: it needs at least 8 characters and no spaces, quotes or backslashes. Paste only the key.", provider.label()));
                 }
             }
             OverlayKind::AddWatch => self.add_watch(&text),
@@ -1218,10 +1221,10 @@ impl Workspace {
                         if !folder {
                             self.open_file(&path, None, cx);
                         } else {
-                            self.set_status(format!("Created {}", path.display()));
+                            self.set_status(format!("Created {}", self.display_path(&path)));
                         }
                     }
-                    Err(message) => self.set_status(message),
+                    Err(message) => self.fail(message),
                 }
             }
             OverlayKind::RenameEntry(path) => self.finish_rename_entry(&path, &text),
@@ -1257,7 +1260,13 @@ impl Workspace {
 
     fn perform_item(&mut self, action: ItemAction, cx: &mut Context<Self>) {
         match action {
-            ItemAction::Command(c) => self.run_command(c, false, cx),
+            ItemAction::Command(c) => {
+                self.recent_commands.retain(|r| *r != c);
+                self.recent_commands.insert(0, c);
+                self.recent_commands.truncate(forge_core::ui_state::MOST_RECENT_COMMANDS);
+                self.save_ui_state();
+                self.run_command(c, false, cx);
+            }
             ItemAction::Update(answer) => self.answer_update(answer, cx),
             ItemAction::CloseTab(path, answer) => self.answer_close(&path, answer, cx),
             ItemAction::File(path) => self.open_file(&path, None, cx),
@@ -1287,7 +1296,7 @@ impl Workspace {
                     if self.host_state.commands.contains(&command) {
                         self.run_ext_command(&command, cx);
                     } else {
-                        self.set_status(format!("The server command '{command}' cannot be run by Bracer"));
+                        self.warn(format!("The server command '{command}' cannot be run by Bracer"));
                     }
                 }
             }
@@ -1345,7 +1354,7 @@ impl Workspace {
             ItemAction::OpenFolder(path) => self.open_in_new_window(&path),
             ItemAction::OpenRecent(path) => {
                 if self.docs.iter().any(|d| d.dirty) {
-                    self.set_status("Save or close modified files before opening another folder");
+                    self.warn("Save or close modified files before opening another folder");
                 } else {
                     self.open_folder(path, cx);
                 }
@@ -1653,7 +1662,7 @@ impl Workspace {
     pub fn prompt_replace_all(&mut self) {
         let matches = self.search.hits.len();
         if matches == 0 || self.search.error.is_some() {
-            self.set_status("Search first: there is nothing to replace");
+            self.warn("Search first: there is nothing to replace");
             return;
         }
         let files = self.search.hits.iter().map(|h| &h.path).collect::<std::collections::BTreeSet<_>>().len();
@@ -1664,7 +1673,7 @@ impl Workspace {
         let finder = match Finder::new(self.search.query.text(), self.search.options) {
             Ok(f) => f,
             Err(message) => {
-                self.set_status(message);
+                self.fail(message);
                 return;
             }
         };
@@ -1684,7 +1693,7 @@ impl Workspace {
             message.push_str(&format!(" ({} skipped: unsaved changes)", report.skipped.len()));
         }
         if let Some((path, error)) = report.failed.first() {
-            message.push_str(&format!(". Could not write {}: {error}", path.display()));
+            return self.fail(format!("{message}. Could not write {}: {error}", path.display()));
         }
         self.set_status(message);
     }
@@ -1913,9 +1922,9 @@ impl Workspace {
                 self.explorer_selected = self.tree.index_of(&new_path);
                 self.file_index = None;
         self.git_request_refresh();
-                self.set_status(format!("Renamed to {}", new_path.display()));
+                self.set_status(format!("Renamed to {}", self.display_path(&new_path)));
             }
-            Err(message) => self.set_status(message),
+            Err(message) => self.fail(message),
         }
     }
 
@@ -1925,7 +1934,7 @@ impl Workspace {
             return;
         }
         if self.docs.iter().any(|d| d.dirty && d.path.starts_with(path)) {
-            self.set_status("Save or close modified files before deleting them");
+            self.warn("Save or close modified files before deleting them");
             return;
         }
         // Close tabs for the deleted files first.
@@ -1943,9 +1952,9 @@ impl Workspace {
                 self.explorer_selected = self.explorer_selected.map(|i| i.min(self.tree.entries.len().saturating_sub(1)));
                 self.file_index = None;
         self.git_request_refresh();
-                self.set_status(format!("Moved {} to the Recycle Bin", path.display()));
+                self.set_status(format!("Moved {} to the Recycle Bin", self.display_path(&path)));
             }
-            Err(message) => self.set_status(message),
+            Err(message) => self.fail(message),
         }
     }
 
@@ -1982,7 +1991,7 @@ impl Workspace {
                 self.panel_view = PanelView::Terminal;
                 self.focus = Focus::Terminal;
             }
-            Err(e) => self.set_status(format!("Cannot start a terminal: {e:#}")),
+            Err(e) => self.fail(format!("Cannot start a terminal: {e:#}")),
         }
     }
 

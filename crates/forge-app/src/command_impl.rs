@@ -18,11 +18,6 @@ impl Workspace {
         if command != Command::Quit {
             self.quit_armed = false;
         }
-        if !command.is_movement() {
-            self.recent_commands.retain(|c| *c != command);
-            self.recent_commands.insert(0, command);
-            self.recent_commands.truncate(12);
-        }
         let style = self.indent_style();
         let auto_close = self.settings.auto_closing_brackets;
         let language = self.active_doc().and_then(|d| d.language);
@@ -324,7 +319,7 @@ impl Workspace {
             Quit => {
                 if self.docs.iter().any(|d| d.dirty && !d.readonly) && !self.quit_armed {
                     self.quit_armed = true;
-                    self.set_status("There are unsaved changes: Save All (Ctrl+K S), or choose Exit again to discard them");
+                    self.warn("There are unsaved changes: Save All (Ctrl+K S), or choose Exit again to discard them");
                 } else {
                     self.save_session(true);
                     cx.quit();
@@ -756,7 +751,7 @@ impl Workspace {
         let path = dir.join(name);
         if !path.exists() {
             if let Err(e) = std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, template)) {
-                self.set_status(format!("Cannot create {}: {e}", path.display()));
+                self.fail(format!("Cannot create {}: {e}", path.display()));
                 return;
             }
         }
@@ -765,7 +760,7 @@ impl Workspace {
 
     fn open_folder_dialog(&mut self, cx: &mut Context<Self>) {
         if self.docs.iter().any(|d| d.dirty) {
-            self.set_status("Save or close modified files before opening another folder");
+            self.warn("Save or close modified files before opening another folder");
             return;
         }
         let picked = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: false, prompt: None });
@@ -851,7 +846,7 @@ impl Workspace {
         let Some(view) = self.active_view() else { return };
         let doc = &self.docs[view.doc];
         if !doc.lsp_open {
-            self.set_status("Language server is not ready");
+            self.warn("Language server is not ready");
             return;
         }
         let word = word_range_at(doc.buffer.rope(), view.selections.primary().head)
@@ -871,7 +866,7 @@ impl Workspace {
         let use_lsp = doc.language.is_some() && doc.lsp_open;
         let use_ext = self.ext_has("codeActions");
         if !use_lsp && !use_ext {
-            self.set_status("Language server is not ready");
+            self.warn("Language server is not ready");
             return;
         }
         let sel = view.selections.primary();
@@ -903,7 +898,7 @@ impl Workspace {
         }
         if self.code_actions_pending == 0 {
             self.overlay = None;
-            self.set_status("Language server is not ready");
+            self.warn("Language server is not ready");
         }
     }
 
@@ -942,7 +937,7 @@ impl Workspace {
                 let ix = view.doc;
                 self.write_doc(ix);
             } else {
-                self.set_status("Formatting needs a running language server");
+                self.warn("Formatting needs a running language server");
             }
             return;
         };
@@ -982,7 +977,7 @@ impl Workspace {
         let Some(view) = self.active_view() else { return };
         let doc = &self.docs[view.doc];
         let (Some(language), true) = (doc.language, doc.lsp_open) else {
-            self.set_status("Formatting needs a running language server");
+            self.warn("Formatting needs a running language server");
             return;
         };
         let sel = view.selections.primary();
@@ -1000,7 +995,7 @@ impl Workspace {
         let Some(view) = self.active_view() else { return };
         let doc = &self.docs[view.doc];
         let (Some(language), true) = (doc.language, doc.lsp_open) else {
-            self.set_status("Organize Imports needs a running language server");
+            self.warn("Organize Imports needs a running language server");
             return;
         };
         let Some(uri) = forge_lsp::path_to_uri(&doc.path) else { return };
@@ -1057,7 +1052,7 @@ impl Workspace {
             }
         };
         let (Some(a), Some(b)) = (side(self, &base), side(self, other)) else {
-            self.set_status("Could not read one of the files");
+            self.fail("Could not read one of the files");
             return;
         };
         let name = |p: &std::path::Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();

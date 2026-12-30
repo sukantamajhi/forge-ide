@@ -183,7 +183,7 @@ impl Workspace {
                 }
                 Some((_, Err(e))) => {
                     ex.output = e.clone();
-                    self.set_status(e);
+                    self.fail(e);
                 }
                 None => ex.output = "The test run stopped unexpectedly".to_owned(),
             }
@@ -253,8 +253,8 @@ impl Workspace {
                                     this.open_file(&file, Some((line, 0)), cx);
                                 }))
                                 .child(crate::icons::glyph(icon, 0.75, color))
-                                .child(item.name.clone())
-                                .child(div().text_color(rgb(t.dim)).text_xs().child(format!("{rel}:{}", item.line + 1)))
+                                .child(crate::icons::label(item.name.clone()))
+                                .child(div().flex_none().text_color(rgb(t.dim)).text_xs().child(format!("{rel}:{}", item.line + 1)))
                         })
                         .collect()
                 }),

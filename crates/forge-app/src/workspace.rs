@@ -829,7 +829,14 @@ pub(crate) enum GitMsg {
 pub(crate) enum StatusKind {
     Info,
     Success,
-    Error,
+}
+
+/// How long a status message stays. It would only be stale after that.
+const STATUS_STAY: Duration = Duration::from_secs(8);
+
+/// Whether a status message says something is still going on ("Installing..."): it stays until something replaces it.
+fn under_way(status: &str) -> bool {
+    status.ends_with("...") || status.ends_with('…')
 }
 
 pub(crate) struct GitState {
@@ -873,9 +880,10 @@ pub(crate) struct Workspace {
     /// First keys of a multi-step chord already pressed (e.g. `ctrl+k`).
     pub pending_chord: String,
     pub status: SharedString,
-    /// Whether the status message reports success or failure of something the user did, and when it was set.
+    /// Whether the status message reports the success of something the user did, and when it was set.
     pub status_kind: StatusKind,
     pub status_at: Instant,
+    pub(crate) notices: crate::notices::Notices,
     pub char_width: Pixels,
     /// The font of code, the terminal and diffs (monospace), and of menus, tabs and the side bar (sans).
     pub code_font: SharedString,
@@ -964,6 +972,7 @@ pub(crate) struct Workspace {
     pub compare_base: Option<PathBuf>,
     /// Folders opened before, for Open Recent.
     pub recent_folders: Vec<PathBuf>,
+    /// Commands picked in the palette, the latest first.
     pub recent_commands: Vec<Command>,
 
     pub terminals: Vec<Terminal>,
@@ -1160,11 +1169,11 @@ impl Workspace {
         // The panel sizes the user left last time.
         let saved_layout = forge_core::ui_state::UiState::load();
         let mut keymap = Keymap::default();
-        let mut status = format!("Opened {}", root.display());
+        let mut notices = crate::notices::Notices::default();
         if let Ok(text) = std::fs::read_to_string(config_dir().join("keybindings.json")) {
             let warnings = keymap.apply_user(&text);
             if let Some(first) = warnings.first() {
-                status = format!("keybindings.json: {first}");
+                notices.push(crate::notices::NoticeKind::Warning, format!("keybindings.json: {first}"));
             }
         }
         crate::prof::mark("  settings, keys, layout read");
@@ -1195,9 +1204,10 @@ impl Workspace {
             product_dirty: true,
             keymap,
             pending_chord: String::new(),
-            status: status.into(),
+            status: SharedString::default(),
             status_kind: StatusKind::Info,
             status_at: Instant::now(),
+            notices,
             clipboard_lines: None,
             last_typing: None,
             closing_after_save: None,
@@ -1267,7 +1277,7 @@ impl Workspace {
             auto_save_since: None,
             compare_base: None,
             recent_folders: Vec::new(),
-            recent_commands: Vec::new(),
+            recent_commands: saved_layout.recent_commands.clone(),
             terminals: Vec::new(),
             active_terminal: 0,
             drag: None,
@@ -1529,11 +1539,19 @@ impl Workspace {
         self.status_at = Instant::now();
     }
 
-    /// Report how something the user started ended: shown green or red in the status bar for a few seconds.
-    pub fn set_result(&mut self, text: impl Into<SharedString>, ok: bool) {
-        self.status = text.into();
-        self.status_kind = if ok { StatusKind::Success } else { StatusKind::Error };
-        self.status_at = Instant::now();
+    /// Report that something the user started went well: shown green in the status bar. See `fail` for when it did not.
+    pub fn set_success(&mut self, text: impl Into<SharedString>) {
+        self.set_status(text);
+        self.status_kind = StatusKind::Success;
+    }
+
+    /// Clear a status message, and close notifications, that have been up long enough. True if any was.
+    fn clear_stale_messages(&mut self) -> bool {
+        let stale = !self.status.is_empty() && !under_way(&self.status) && self.status_at.elapsed() >= STATUS_STAY;
+        if stale {
+            self.set_status("");
+        }
+        self.notices.expire(Instant::now()) || stale
     }
 
     pub fn doc_index(&self, path: &Path) -> Option<usize> {
@@ -1601,7 +1619,7 @@ impl Workspace {
                             return;
                         }
                     }
-                    self.set_status(format!("Cannot open: {err}"));
+                    self.fail(format!("Cannot open: {err}"));
                     cx.notify();
                     return;
                 }
@@ -1618,7 +1636,7 @@ impl Workspace {
         if let Some((line, col)) = at {
             self.place_caret_utf16(line, col);
         }
-        self.set_status(format!("Opened {}", path.display()));
+        self.set_status(format!("Opened {}", self.display_path(path)));
         cx.notify();
     }
 
@@ -1813,7 +1831,7 @@ impl Workspace {
     fn finish_save_as(&mut self, old: &Path, new: PathBuf, cx: &mut Context<Self>) -> bool {
         let Some(ix) = self.doc_index(old) else { return false };
         if self.docs.iter().enumerate().any(|(i, d)| i != ix && same_path(&d.path, &new)) {
-            self.set_status(format!("{} is open in another tab: close it first", new.display()));
+            self.warn(format!("{} is open in another tab: close it first", new.display()));
             return false;
         }
         let mut contents = self.docs[ix].buffer.text();
@@ -1821,7 +1839,7 @@ impl Workspace {
             contents.insert(0, char::from_u32(0xFEFF).unwrap_or(' '));
         }
         if let Err(err) = std::fs::write(&new, &contents) {
-            self.set_status(format!("Save failed: {err}"));
+            self.fail(format!("Save failed: {err}"));
             return false;
         }
         let (language, was_open) = (self.docs[ix].language, self.docs[ix].lsp_open);
@@ -1848,7 +1866,7 @@ impl Workspace {
         self.tree.refresh();
         self.tree.reveal(&new);
         self.git_request_refresh();
-        self.set_status(format!("Saved {}", new.display()));
+        self.set_status(format!("Saved {}", self.display_path(&new)));
         cx.notify();
         true
     }
@@ -1966,7 +1984,7 @@ impl Workspace {
                 let path = doc.path.clone();
                 let language = doc.language;
                 let open = doc.lsp_open;
-                self.set_status(format!("Saved {}", path.display()));
+                self.set_status(format!("Saved {}", self.display_path(&path)));
                 if let (Some(language), true) = (language, open) {
                     self.lsp.did_save(language, &path);
                 }
@@ -1974,7 +1992,7 @@ impl Workspace {
                 self.file_index = None;
                 self.git_request_refresh();
             }
-            Err(err) => self.set_status(format!("Save failed: {err}")),
+            Err(err) => self.fail(format!("Save failed: {err}")),
         }
     }
 
@@ -2010,10 +2028,10 @@ impl Workspace {
                 let mut keymap = Keymap::default();
                 let warnings = keymap.apply_user(&text);
                 self.keymap = keymap;
-                self.set_status(match warnings.first() {
-                    Some(w) => format!("keybindings.json: {w}"),
-                    None => "Keybindings reloaded".to_owned(),
-                });
+                match warnings.first() {
+                    Some(w) => self.warn(format!("keybindings.json: {w}")),
+                    None => self.set_status("Keybindings reloaded"),
+                }
             }
         }
     }
@@ -2298,7 +2316,7 @@ impl Workspace {
 
     pub(crate) fn request_completion_lsp(&mut self) {
         let Some((language, uri, at)) = self.lsp_target() else {
-            self.set_status("Language server is not ready");
+            self.warn("Language server is not ready");
             return;
         };
         let id = self.next_id();
@@ -2366,7 +2384,7 @@ impl Workspace {
             }
             let reason = self.lsp_unavailable_reason();
             eprintln!("[lsp] {method}: no target: {reason}");
-            self.set_status(format!("Language server unavailable: {reason}"));
+            self.warn(format!("Language server unavailable: {reason}"));
             return;
         };
         eprintln!("[lsp] {method} at {}:{} in {uri}", at.line, at.character);
@@ -2406,6 +2424,7 @@ impl Workspace {
         changed |= self.git_tick(cx);
         changed |= self.auto_save_tick();
         changed |= self.close_saved_tab(cx);
+        changed |= self.clear_stale_messages();
         if changed {
             cx.notify();
         }
@@ -2477,7 +2496,7 @@ impl Workspace {
                 self.lsp_progress = text.map(|t| format!("{short}: {t}"));
             }
             Event::Failed { key, title, message } => {
-                self.set_status(format!("{title}: {message}"));
+                self.fail(format!("{title}: {message}"));
                 self.lsp_progress = None;
                 self.completion = None;
                 for doc in self.docs.iter_mut().filter(|d| d.language.and_then(|l| self.lsp.key_for(l)).as_deref() == Some(key.as_str())) {

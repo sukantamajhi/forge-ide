@@ -515,8 +515,8 @@ impl Workspace {
                 self.run_command(Command::SplitEditor, false, cx);
             }
             TabOp::RevealInOs => match reveal_in_file_manager(&path) {
-                Ok(()) => self.set_status(format!("Revealed {}", path.display())),
-                Err(err) => self.set_status(format!("Cannot reveal {}: {err}", path.display())),
+                Ok(()) => self.set_status(format!("Revealed {}", self.display_path(&path))),
+                Err(err) => self.fail(format!("Cannot reveal {}: {err}", path.display())),
             },
             TabOp::RevealInExplorer => {
                 self.sidebar_visible = true;
@@ -698,7 +698,7 @@ impl Workspace {
     /// Copy or move `sources` into `dir`, keeping open tabs and the tree in step, and say what happened.
     pub fn transfer_entries(&mut self, sources: &[PathBuf], dir: &Path, copy: bool, cx: &mut Context<Self>) {
         if !copy && self.docs.iter().any(|d| d.dirty && sources.iter().any(|s| d.path.starts_with(s))) {
-            self.set_status("Save or close modified files before moving them");
+            self.warn("Save or close modified files before moving them");
             return;
         }
         let (mut done, mut last_error) = (Vec::new(), None);
@@ -731,7 +731,7 @@ impl Workspace {
                 (n, Some(e)) => format!("{verb} {n}, but: {e}"),
             });
         } else if let Some(e) = last_error {
-            self.set_status(e);
+            self.fail(e);
         }
         cx.notify();
     }
@@ -818,7 +818,7 @@ impl Workspace {
                                 cx.write_to_clipboard(ClipboardItem::new_string(url.clone()));
                                 self.set_status(format!("Copied {url}"));
                             }
-                            Err(message) => self.set_status(message),
+                            Err(message) => self.fail(message),
                         },
                         None => self.set_status("This file is not inside the repository"),
                     }
@@ -859,8 +859,8 @@ impl Workspace {
             MenuAction::RevealEntry => {
                 if let Some((path, _)) = target {
                     match reveal_in_file_manager(&path) {
-                        Ok(()) => self.set_status(format!("Revealed {}", path.display())),
-                        Err(err) => self.set_status(format!("Cannot reveal {}: {err}", path.display())),
+                        Ok(()) => self.set_status(format!("Revealed {}", self.display_path(&path))),
+                        Err(err) => self.fail(format!("Cannot reveal {}: {err}", path.display())),
                     }
                 }
             }

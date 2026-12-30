@@ -474,7 +474,7 @@ impl Workspace {
                             cx.notify();
                         }))
                         .child(crate::icons::glyph(crate::codicons::SEARCH, 0.75, t.dim))
-                        .child(div().min_w_0().overflow_hidden().whitespace_nowrap().child(folder)),
+                        .child(crate::icons::label(folder)),
                 )
         });
         div()

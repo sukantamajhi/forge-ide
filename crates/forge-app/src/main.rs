@@ -12,6 +12,7 @@ mod input_handling;
 mod lsp;
 mod markdown_view;
 mod minimap;
+mod notices;
 mod render;
 mod resize;
 mod scroll;

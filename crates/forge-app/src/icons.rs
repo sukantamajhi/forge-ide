@@ -26,6 +26,25 @@ pub fn glyph(icon: char, size: f32, color: u32) -> Div {
     div().flex().flex_none().items_center().justify_center().w(rems(size)).h(rems(size)).font_family(family).text_size(rems(size)).line_height(rems(size)).text_color(rgb(color)).child(icon.to_string())
 }
 
+/// A label as wide as its text that ends in "…" when there is less room. GPUI shortens a text only if its width is known
+/// when it is first measured, so an unseen copy gives the size and the one on top is fitted to it.
+pub fn label(text: impl Into<SharedString>) -> Div {
+    let text = text.into();
+    label_with(text.clone(), text)
+}
+
+/// `label`, with the text drawn by `shown` (to highlight a part of it).
+pub fn label_with(text: SharedString, shown: impl IntoElement) -> Div {
+    div()
+        .relative()
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap()
+        // Letters measured one by one can be a little wider than the whole.
+        .child(div().invisible().pr(rems(0.25)).child(text))
+        .child(div().absolute().inset_0().truncate().child(shown))
+}
+
 /// The colours a tooltip is drawn with.
 #[derive(Clone, Copy)]
 pub struct TipColors {

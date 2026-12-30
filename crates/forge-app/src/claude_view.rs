@@ -351,7 +351,7 @@ impl Workspace {
             match claude::image_media_type(path) {
                 Some(media) => match std::fs::read(path).map_err(|e| format!("cannot read {name}: {e}")).and_then(|bytes| claude::attach_image(&name, media, &bytes)) {
                     Ok(image) => self.claude_add_image(image),
-                    Err(error) => self.set_status(error),
+                    Err(error) => self.fail(error),
                 },
                 None => {
                     let label = claude::display_path(&path.to_string_lossy(), self.root());
@@ -385,7 +385,7 @@ impl Workspace {
             let name = format!("pasted image {}.{ext}", self.claude.attachments.len() + 1);
             match claude::attach_image(&name, media, &image.bytes) {
                 Ok(attached) => self.claude_add_image(attached),
-                Err(error) => self.set_status(error),
+                Err(error) => self.fail(error),
             }
             return true;
         }
@@ -638,7 +638,7 @@ impl Workspace {
                 self.focus = Focus::Claude;
                 self.scroll_claude_to_bottom();
             }
-            Err(error) => self.set_status(error),
+            Err(error) => self.fail(error),
         }
     }
 
@@ -770,6 +770,7 @@ impl Workspace {
     /// The chat as a column at the right of the editor, with a handle on its left edge to change its width.
     pub(crate) fn render_claude_panel(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = &self.theme;
+        let drop_tint = crate::explorer_dnd::drop_tint(t);
         div()
             .flex()
             .flex_col()
@@ -783,8 +784,8 @@ impl Workspace {
             .border_color(rgb(t.border))
             .child(self.resize_handle(("resize", 7), Resize::Claude, Edge::Left, cx))
             // Files dropped on the chat (from the Explorer or from the system) are attached to the next question.
-            .drag_over::<gpui::ExternalPaths>(|s, _, _, _| s.bg(gpui::rgba(0x3b82f61a)))
-            .drag_over::<crate::explorer_dnd::DraggedEntry>(|s, _, _, _| s.bg(gpui::rgba(0x3b82f61a)))
+            .drag_over::<gpui::ExternalPaths>(move |s, _, _, _| s.bg(drop_tint))
+            .drag_over::<crate::explorer_dnd::DraggedEntry>(move |s, _, _, _| s.bg(drop_tint))
             .on_drop(cx.listener(|this, dropped: &gpui::ExternalPaths, _, cx| {
                 this.claude_attach_paths(dropped.paths());
                 cx.notify();
@@ -1034,7 +1035,7 @@ impl Workspace {
                     .text_xs()
                     .text_color(rgb(t.text))
                     .child(crate::icons::glyph(crate::codicons::FILE_MEDIA, 0.75, t.dim))
-                    .child(div().min_w_0().overflow_hidden().whitespace_nowrap().child(a.name.clone()))
+                    .child(crate::icons::label(a.name.clone()))
                     .child(
                         div()
                             .id(("claude-picture-x", i))

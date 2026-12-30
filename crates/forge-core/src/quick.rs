@@ -12,14 +12,31 @@ pub struct PaletteEntry {
     pub positions: Vec<usize>,
 }
 
+/// What the palette offers after the recent commands while nothing is typed; the rest follows by name.
+const COMMON: [Command; 8] = [
+    Command::QuickOpen,
+    Command::FindInFiles,
+    Command::ToggleTerminal,
+    Command::OpenFolder,
+    Command::GoToSymbol,
+    Command::FormatDocument,
+    Command::ChangeTheme,
+    Command::OpenSettings,
+];
+
 /// Commands matching `query` (title or id), best first. Recently used ones lead an empty query.
 pub fn palette_entries(query: &str, keymap: &Keymap, recent: &[Command], limit: usize) -> Vec<PaletteEntry> {
     let commands: Vec<Command> = Command::ALL.iter().copied().filter(|c| c.in_palette()).collect();
     let entry = |command: Command, positions: Vec<usize>| PaletteEntry { command, shortcut: keymap.shortcut_label(command), positions };
     if query.trim().is_empty() {
         let mut ordered: Vec<Command> = recent.iter().copied().filter(|c| commands.contains(c)).collect();
-        let rest: Vec<Command> = commands.iter().copied().filter(|c| !ordered.contains(c)).collect();
-        ordered.extend(rest);
+        let mut rest = commands.clone();
+        rest.sort_by_key(|c| c.title().to_lowercase());
+        for c in COMMON.into_iter().chain(rest) {
+            if !ordered.contains(&c) {
+                ordered.push(c);
+            }
+        }
         ordered.truncate(limit);
         return ordered.into_iter().map(|c| entry(c, Vec::new())).collect();
     }
@@ -131,6 +148,12 @@ mod tests {
         let hits = palette_entries("", &km, &[Command::Rename, Command::Find], 3);
         assert_eq!(hits.iter().map(|e| e.command).collect::<Vec<_>>()[..2], [Command::Rename, Command::Find]);
         assert_eq!(hits.len(), 3);
+        // Then common ones, then the rest by name, each once.
+        let all: Vec<Command> = palette_entries("", &km, &[Command::ToggleTerminal], usize::MAX).iter().map(|e| e.command).collect();
+        assert_eq!(all[..3], [Command::ToggleTerminal, Command::QuickOpen, Command::FindInFiles]);
+        let titles: Vec<String> = all[COMMON.len()..].iter().map(|c| c.title().to_lowercase()).collect();
+        assert!(titles.is_sorted());
+        assert!(all.iter().enumerate().all(|(i, c)| !all[..i].contains(c)));
     }
 
     fn files() -> (PathBuf, Vec<PathBuf>) {

@@ -180,7 +180,7 @@ impl Workspace {
         }
         let Some(node) = find_node() else {
             self.host_state.failed = true;
-            self.set_status("Extensions with code need Node.js on PATH; it was not found");
+            self.warn("Extensions with code need Node.js on PATH; it was not found");
             return false;
         };
         let dir = config_dir().join("extension-host");
@@ -189,7 +189,7 @@ impl Workspace {
             Ok(host) => host,
             Err(error) => {
                 self.host_state.failed = true;
-                self.set_status(format!("Could not start the extension host: {error:#}"));
+                self.fail(format!("Could not start the extension host: {error:#}"));
                 return false;
             }
         };
@@ -264,11 +264,11 @@ impl Workspace {
             (Some(owner), _) => {
                 self.activate_extension(&owner, Some(id.to_owned()));
                 if self.host.is_none() {
-                    self.set_status(format!("{id} needs the extension host, which is not running"));
+                    self.warn(format!("{id} needs the extension host, which is not running"));
                 }
             }
             (None, Some(command)) => self.run_command(command, false, cx),
-            (None, None) => self.set_status(format!("Unknown command {id}")),
+            (None, None) => self.warn(format!("Unknown command {id}")),
         }
     }
 
@@ -328,7 +328,7 @@ impl Workspace {
                         doc.rebuild_diagnostics();
                     }
                     if had_work {
-                        self.set_status(format!("The extension host stopped ({reason}). Run \"Extensions: Restart Extension Host\"."));
+                        self.fail(format!("The extension host stopped ({reason}). Run \"Extensions: Restart Extension Host\"."));
                     }
                     return true;
                 }
@@ -369,7 +369,7 @@ impl Workspace {
             }
             (Pending::Init, Ok(_)) => self.host_state.ready = true,
             (Pending::Init, Err(error)) => {
-                self.set_status(format!("The extension host could not start: {error}"));
+                self.fail(format!("The extension host could not start: {error}"));
                 self.host_state.failed = true;
             }
             (Pending::Activate(id), Ok(_)) => {
@@ -382,10 +382,10 @@ impl Workspace {
             (Pending::Activate(id), Err(error)) => {
                 self.host_state.activating.remove(&id);
                 self.host_state.after_activation.remove(&id);
-                self.set_status(format!("Extension {id} failed to start: {error}"));
+                self.fail(format!("Extension {id} failed to start: {error}"));
             }
             (Pending::Command(_), Ok(_)) => {}
-            (Pending::Command(id), Err(error)) => self.set_status(format!("{id} failed: {error}")),
+            (Pending::Command(id), Err(error)) => self.fail(format!("{id} failed: {error}")),
         }
     }
 
@@ -394,12 +394,12 @@ impl Workspace {
         match method {
             "log" => eprintln!("[ext {}] {}", text("level"), text("text").trim_end()),
             "window.message" => {
-                let prefix = match text("kind").as_str() {
-                    "error" => "Error: ",
-                    "warning" => "Warning: ",
-                    _ => "",
+                let kind = match text("kind").as_str() {
+                    "error" => crate::notices::NoticeKind::Error,
+                    "warning" => crate::notices::NoticeKind::Warning,
+                    _ => crate::notices::NoticeKind::Info,
                 };
-                self.set_status(format!("{prefix}{}", text("text")));
+                self.notices.push(kind, text("text"));
             }
             "status.update" => {
                 let id = text("id");
@@ -443,7 +443,7 @@ impl Workspace {
             "commands.unregistered" => {
                 self.host_state.commands.remove(&text("id"));
             }
-            "extension.error" => self.set_status(format!("Extension {} failed: {}", text("id"), text("message"))),
+            "extension.error" => self.fail(format!("Extension {} failed: {}", text("id"), text("message"))),
             _ => {}
         }
     }

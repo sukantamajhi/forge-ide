@@ -1,4 +1,5 @@
-//! Window layout that is remembered between sessions: the sizes of the panels the user dragged.
+//! What the window remembers between sessions: the sizes of the panels the user dragged, and the commands last picked
+//! in the palette.
 //! Kept in `ui-state.json` beside `settings.json`, which holds options the user edits; this file
 //! holds what the app itself writes. A missing or damaged file just means default sizes.
 
@@ -6,9 +7,13 @@ use std::path::PathBuf;
 
 use serde_json::{json, Value};
 
+use crate::commands::Command;
 use crate::settings::config_dir;
 
-/// Panel sizes in pixels (the sidebar's at the default zoom), and the Debug panel's column shares.
+/// How many commands picked in the palette are remembered.
+pub const MOST_RECENT_COMMANDS: usize = 8;
+
+/// Panel sizes in pixels (the sidebar's at the default zoom), the Debug panel's column shares, and recent commands.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UiState {
     pub sidebar: f32,
@@ -19,11 +24,13 @@ pub struct UiState {
     pub panel_height: f32,
     pub preview_width: Option<f32>,
     pub debug_columns: [f32; 3],
+    /// The latest first.
+    pub recent_commands: Vec<Command>,
 }
 
 impl Default for UiState {
     fn default() -> Self {
-        Self { sidebar: 300.0, claude: 400.0, claude_open: false, panel_height: 250.0, preview_width: None, debug_columns: [0.36, 0.30, 0.34] }
+        Self { sidebar: 300.0, claude: 400.0, claude_open: false, panel_height: 250.0, preview_width: None, debug_columns: [0.36, 0.30, 0.34], recent_commands: Vec::new() }
     }
 }
 
@@ -58,13 +65,16 @@ impl UiState {
                 state.debug_columns = [a / total, b / total, c / total];
             }
         }
+        // A command that no longer exists is dropped.
+        let recent = map.get("recentCommands").and_then(Value::as_array).into_iter().flatten();
+        state.recent_commands = recent.filter_map(|id| Command::from_id(id.as_str()?)).take(MOST_RECENT_COMMANDS).collect();
         state
     }
 
     pub fn to_json(&self) -> String {
         // Four decimals are plenty for a pixel size or a share, and keep the file readable.
         let tidy = |v: f32| (f64::from(v) * 10_000.0).round() / 10_000.0;
-        let mut value = json!({ "sidebar": tidy(self.sidebar), "claude": tidy(self.claude), "claudeOpen": self.claude_open, "panelHeight": tidy(self.panel_height), "debugColumns": self.debug_columns.map(tidy) });
+        let mut value = json!({ "sidebar": tidy(self.sidebar), "claude": tidy(self.claude), "claudeOpen": self.claude_open, "panelHeight": tidy(self.panel_height), "debugColumns": self.debug_columns.map(tidy), "recentCommands": self.recent_commands.iter().map(|c| c.id()).collect::<Vec<_>>() });
         if let Some(width) = self.preview_width {
             value["previewWidth"] = json!(tidy(width));
         }
@@ -86,7 +96,7 @@ mod tests {
 
     #[test]
     fn sizes_survive_a_round_trip() {
-        let state = UiState { sidebar: 412.5, claude: 480.0, claude_open: true, panel_height: 310.0, preview_width: Some(520.0), debug_columns: [0.5, 0.25, 0.25] };
+        let state = UiState { sidebar: 412.5, claude: 480.0, claude_open: true, panel_height: 310.0, preview_width: Some(520.0), debug_columns: [0.5, 0.25, 0.25], recent_commands: vec![Command::Rename, Command::Find] };
         assert_eq!(UiState::parse(&state.to_json()), state);
         let without_preview = UiState { preview_width: None, ..state };
         assert_eq!(UiState::parse(&without_preview.to_json()).preview_width, None);
@@ -101,6 +111,8 @@ mod tests {
         assert_eq!(UiState::parse("[1, 2]"), UiState::default());
         let odd = UiState::parse(r#"{ "sidebar": 99999, "panelHeight": -5, "previewWidth": "wide", "debugColumns": [0.5, 0.5] }"#);
         assert_eq!(odd, UiState::default());
+        let ids = UiState::parse(r#"{ "recentCommands": ["actions.find", "no.such.command", 7] }"#).recent_commands;
+        assert_eq!(ids, [Command::Find]);
         let partly = UiState::parse(r#"{ "sidebar": 350, "panelHeight": "tall", "claude": 100 }"#);
         assert_eq!((partly.sidebar, partly.panel_height, partly.claude), (350.0, 250.0, 400.0));
         assert!(!UiState::parse(r#"{ "claudeOpen": "yes" }"#).claude_open && UiState::parse(r#"{ "claudeOpen": true }"#).claude_open);

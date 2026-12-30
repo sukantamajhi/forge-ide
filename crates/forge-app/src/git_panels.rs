@@ -39,7 +39,7 @@ impl Workspace {
                 self.graph_rows = graph::layout(&list);
                 self.graph = list;
             }
-            Err(e) => self.set_status(format!("Git: {e}")),
+            Err(e) => self.fail(format!("Git: {e}")),
         }
     }
 
@@ -70,7 +70,7 @@ impl Workspace {
         self.timeline_pending = false;
         match result {
             Ok(list) => self.timeline = Some((rel, list)),
-            Err(e) => self.set_status(format!("Git: {e}")),
+            Err(e) => self.fail(format!("Git: {e}")),
         }
     }
 
@@ -201,7 +201,7 @@ impl Workspace {
                             }))
                             .child(this.graph_cell(&row, height, lanes))
                             .children(commit.refs.iter().take(4).map(|r| this.ref_chip(r)))
-                            .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(commit.subject.clone()))
+                            .child(crate::icons::label(commit.subject.clone()).flex_1())
                             .child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(commit.author.clone()))
                             .child(div().flex_none().w(px(110.0)).text_xs().text_color(rgb(t.dim)).child(commit.when.clone()))
                             .child(div().flex_none().w(px(64.0)).text_xs().text_color(rgb(t.dim)).child(commit.hash.chars().take(8).collect::<String>()))
@@ -253,7 +253,7 @@ impl Workspace {
                                 this.git_show_hash(hash.clone(), subject.clone(), Some(rel.clone()));
                                 cx.notify();
                             }))
-                            .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().font_weight(FontWeight::MEDIUM).child(commit.subject.clone()))
+                            .child(crate::icons::label(commit.subject.clone()).flex_1().font_weight(FontWeight::MEDIUM))
                             .child(div().flex_none().text_xs().text_color(rgb(t.dim)).child(commit.author.clone()))
                             .child(div().flex_none().w(px(110.0)).text_xs().text_color(rgb(t.dim)).child(commit.when.clone()))
                             .child(div().flex_none().w(px(64.0)).text_xs().text_color(rgb(t.dim)).child(commit.hash.chars().take(8).collect::<String>()))

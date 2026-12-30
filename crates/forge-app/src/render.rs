@@ -312,14 +312,14 @@ impl Workspace {
             let active = group.active == vi;
             let problems = doc.diagnostics.iter().filter(|d| d.severity == Severity::Error).count();
             let (chip_name, chip_bg, chip_fg, chip_border) = (doc.name(), t.popup, t.text, t.border);
-            let drop_mark = t.info;
+            let (drop_mark, drop_tint) = (t.accent, crate::explorer_dnd::target_tint(t));
             div()
                 .id(("tab", g * 1000 + vi))
                 // Drag a tab to reorder it, or onto another group's tabs or editor to move it there.
                 .on_drag(crate::explorer_dnd::DraggedTab { group: g, index: vi }, move |_, _, _, cx| {
                     cx.new(|_| crate::explorer_dnd::DragChip { name: chip_name.clone(), bg: chip_bg, fg: chip_fg, border: chip_border })
                 })
-                .drag_over::<crate::explorer_dnd::DraggedTab>(move |s, _, _, _| s.bg(rgba(0x3b82f633)).border_l_2().border_color(rgb(drop_mark)))
+                .drag_over::<crate::explorer_dnd::DraggedTab>(move |s, _, _, _| s.bg(drop_tint).border_l_2().border_color(rgb(drop_mark)))
                 .on_drop(cx.listener(move |this, dragged: &crate::explorer_dnd::DraggedTab, _, cx| {
                     this.move_tab(dragged.group, dragged.index, g, Some(vi), cx);
                 }))
@@ -457,7 +457,10 @@ impl Workspace {
                             .flex_1()
                             .min_w(px(24.0))
                             .h_full()
-                            .drag_over::<crate::explorer_dnd::DraggedTab>(|s, _, _, _| s.bg(rgba(0x3b82f633)))
+                            .drag_over::<crate::explorer_dnd::DraggedTab>({
+                                let tint = crate::explorer_dnd::drop_tint(t);
+                                move |s, _, _, _| s.bg(tint)
+                            })
                             .on_drop(cx.listener(move |this, dragged: &crate::explorer_dnd::DraggedTab, _, cx| {
                                 this.move_tab(dragged.group, dragged.index, g, None, cx);
                             })),
@@ -518,7 +521,10 @@ impl Workspace {
                     .relative()
                     .flex_1()
                     .min_h_0()
-                    .drag_over::<crate::explorer_dnd::DraggedTab>(|s, _, _, _| s.bg(rgba(0x3b82f61a)))
+                    .drag_over::<crate::explorer_dnd::DraggedTab>({
+                        let tint = crate::explorer_dnd::drop_tint(&t);
+                        move |s, _, _, _| s.bg(tint)
+                    })
                     .on_drop(cx.listener(move |this, dragged: &crate::explorer_dnd::DraggedTab, _, cx| {
                         this.move_tab(dragged.group, dragged.index, g, None, cx);
                     }))
@@ -553,7 +559,7 @@ impl Workspace {
                 .hover(|s| s.bg(rgb(t.sidebar)))
                 .child(crate::icons::glyph(icon, 1.0, t.info))
                 .child(div().text_sm().text_color(rgb(t.text)).child(label))
-                .children(detail.map(|d| div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_xs().text_color(rgb(t.dim)).child(d)))
+                .children(detail.map(|d| crate::icons::label(d).flex_1().text_xs().text_color(rgb(t.dim))))
                 .when(chip.is_some(), |r| r.child(div().flex_1()))
                 .children(chip.map(|c| div().px_2().py(px(1.0)).rounded_sm().border_1().border_color(rgb(t.border)).text_xs().text_color(rgb(t.dim)).child(c)))
         };
@@ -573,7 +579,7 @@ impl Workspace {
                 let parent = path.parent().map(|p| p.to_string_lossy().into_owned());
                 list = list.child(row(("welcome-recent", i), crate::codicons::FOLDER_OPENED, name, parent, None).on_click(cx.listener(move |this, _, _, cx| {
                     if this.docs.iter().any(|d| d.dirty) {
-                        this.set_status("Save or close modified files before opening another folder");
+                        this.warn("Save or close modified files before opening another folder");
                     } else {
                         this.open_folder(path.clone(), cx);
                     }
@@ -1236,6 +1242,7 @@ impl Workspace {
 
     fn render_explorer(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = &self.theme;
+        let drop_tint = crate::explorer_dnd::drop_tint(t);
         let root_name = self.root().file_name().map(|n| n.to_string_lossy().to_uppercase()).unwrap_or_else(|| self.root().display().to_string());
         div()
             .flex()
@@ -1256,8 +1263,8 @@ impl Workspace {
             )
             .child(
                 div().relative().flex_1().min_h_0()
-                    .drag_over::<crate::explorer_dnd::DraggedEntry>(|s, _, _, _| s.bg(rgba(0x3b82f61f)))
-                    .drag_over::<gpui::ExternalPaths>(|s, _, _, _| s.bg(rgba(0x3b82f61f)))
+                    .drag_over::<crate::explorer_dnd::DraggedEntry>(move |s, _, _, _| s.bg(drop_tint))
+                    .drag_over::<gpui::ExternalPaths>(move |s, _, _, _| s.bg(drop_tint))
                     .on_drop(cx.listener(|this, dragged: &crate::explorer_dnd::DraggedEntry, window, cx| {
                         let (root, copy) = (this.root().to_path_buf(), window.modifiers().control);
                         this.drop_entries(vec![dragged.path.clone()], root, copy, true, cx);
@@ -1295,7 +1302,7 @@ impl Workspace {
                                     let badge = decor.filter(|c| *c != '•').map(|c| c.to_string()).unwrap_or_default();
                                     // Dropping on a folder puts the item inside it; on a file, next to it.
                                     let drop_dir = if is_dir { path.clone() } else { path.parent().map(std::path::Path::to_path_buf).unwrap_or_else(|| this.root().to_path_buf()) };
-                                    let (chip_bg, chip_fg, chip_border, hover_bg) = (t.popup, t.text, t.border, t.selection);
+                                    let (chip_bg, chip_fg, chip_border, over_bg) = (t.popup, t.text, t.border, crate::explorer_dnd::target_tint(&t));
                                     let chip_name = entry.name.clone();
                                     let (dir_for_entries, dir_for_files) = (drop_dir.clone(), drop_dir);
                                     div()
@@ -1305,7 +1312,7 @@ impl Workspace {
                                         .on_drag(crate::explorer_dnd::DraggedEntry { path: entry.path.clone() }, move |_, _, _, cx| {
                                             cx.new(|_| crate::explorer_dnd::DragChip { name: chip_name.clone(), bg: chip_bg, fg: chip_fg, border: chip_border })
                                         })
-                                        .when(is_dir, |d| d.drag_over::<crate::explorer_dnd::DraggedEntry>(move |s, _, _, _| s.bg(rgb(hover_bg))).drag_over::<gpui::ExternalPaths>(move |s, _, _, _| s.bg(rgb(hover_bg))))
+                                        .when(is_dir, |d| d.drag_over::<crate::explorer_dnd::DraggedEntry>(move |s, _, _, _| s.bg(over_bg)).drag_over::<gpui::ExternalPaths>(move |s, _, _, _| s.bg(over_bg)))
                                         .on_drop(cx.listener(move |this, dragged: &crate::explorer_dnd::DraggedEntry, window, cx| {
                                             let copy = window.modifiers().control;
                                             this.drop_entries(vec![dragged.path.clone()], dir_for_entries.clone(), copy, true, cx);
@@ -1343,12 +1350,15 @@ impl Workspace {
                                         }))
                                         .flex()
                                         .flex_row()
-                                        .justify_between()
+                                        .items_center()
+                                        .gap_1()
                                         .pr(px(crate::scroll::ROW_END))
                                         .child(
                                             div()
                                                 .flex()
                                                 .flex_row()
+                                                .flex_1()
+                                                .min_w_0()
                                                 .items_center()
                                                 .gap(rems(0.25))
                                                 .text_color(rgb(name_color))
@@ -1363,9 +1373,9 @@ impl Workspace {
                                                     Some(path) => icon_image(path),
                                                     None => div().w(rems(1.5)).flex_none().flex().justify_center().items_center().child(crate::icons::glyph(if entry.expanded { '\u{eaf7}' } else { '\u{ea83}' }, 1.0, 0xd6a85a)),
                                                 }))
-                                                .child(entry.name.clone()),
+                                                .child(crate::icons::label(entry.name.clone()).flex_1()),
                                         )
-                                        .child(div().text_xs().text_color(rgb(name_color)).child(badge))
+                                        .child(div().flex_none().text_xs().text_color(rgb(name_color)).child(badge))
                                 })
                                 .collect()
                         }),
@@ -1514,8 +1524,8 @@ impl Workspace {
                                             row.hover(|s| s.bg(rgb(t.tab_active)))
                                                 .on_click(cx.listener(move |this, _, _, cx| this.open_hit(first, cx)))
                                                 .child(file_icon(this.icon_theme.as_ref(), &name))
-                                                .child(div().flex_none().whitespace_nowrap().font_weight(FontWeight::MEDIUM).child(name))
-                                                .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_xs().text_color(rgb(t.dim)).child(dir))
+                                                .child(crate::icons::label(name).font_weight(FontWeight::MEDIUM))
+                                                .child(crate::icons::label(dir).flex_1().text_xs().text_color(rgb(t.dim)))
                                                 .child(
                                                     div()
                                                         .flex_none()
@@ -1566,7 +1576,7 @@ impl Workspace {
                                                 .hover(|s| s.bg(rgb(t.tab_active)))
                                                 .on_click(cx.listener(move |this, _, _, cx| this.open_hit(first, cx)))
                                                 .child(div().flex_none().min_w(rems(1.5)).text_right().text_xs().text_color(rgb(if selected { t.text } else { t.dim })).child((hit.line + 1).to_string()))
-                                                .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_sm().child(StyledText::new(text).with_highlights(marks)))
+                                                .child(crate::icons::label_with(text.clone().into(), StyledText::new(text).with_highlights(marks)).flex_1().text_sm())
                                         }
                                     }
                                 })
@@ -2037,7 +2047,7 @@ impl Workspace {
                                             .child(crate::icons::glyph(if open { crate::codicons::CHEVRON_DOWN } else { crate::codicons::CHEVRON_RIGHT }, 1.0, t.dim))
                                             .child(crate::icons::glyph(crate::codicons::GIT_BRANCH, 1.0, if active { t.text } else { t.dim }))
                                             .child(div().whitespace_nowrap().font_weight(FontWeight::BOLD).text_color(rgb(if active { t.text } else { t.dim })).child(name))
-                                            .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_xs().text_color(rgb(t.dim)).child(branch))
+                                            .child(crate::icons::label(branch).flex_1().text_xs().text_color(rgb(t.dim)))
                                             .children((count > 0).then(|| {
                                                 div()
                                                     .min_w(rems(1.375))
@@ -2274,8 +2284,8 @@ impl Workspace {
                                                     .gap(rems(0.375))
                                                     .items_center()
                                                     .child(file_icon(this.icon_theme.as_ref(), &name))
-                                                    .child(div().text_color(rgb(color)).child(name))
-                                                    .child(div().text_sm().text_color(rgb(t.dim)).child(dir)),
+                                                    .child(crate::icons::label(name).text_color(rgb(color)))
+                                                    .child(crate::icons::label(dir).flex_1().text_sm().text_color(rgb(t.dim))),
                                             )
                                             .child(actions)
                                             .child(div().w(rems(1.0)).flex_none().flex().justify_center().text_sm().text_color(rgb(color)).child(letter.to_string()))
@@ -2670,8 +2680,8 @@ impl Workspace {
                                 this.open_file(&path, Some((line, col)), cx);
                             }))
                             .child(crate::icons::glyph(if severity == Severity::Error { crate::codicons::ERROR } else { crate::codicons::WARNING }, 0.875, color))
-                            .child(message)
-                            .child(div().text_color(rgb(t.dim)).text_xs().child(format!("{rel} [{}:{}]", line + 1, col + 1)))
+                            .child(crate::icons::label(message))
+                            .child(div().flex_none().text_color(rgb(t.dim)).text_xs().child(format!("{rel} [{}:{}]", line + 1, col + 1)))
                     })
                     .collect()
             }),
@@ -2713,8 +2723,8 @@ impl Workspace {
                                 this.reference_selected = ix;
                                 this.open_file(&loc.path, Some((loc.range.start.line, loc.range.start.character)), cx);
                             }))
-                            .child(entry.preview.clone())
-                            .child(div().text_color(rgb(t.dim)).text_xs().child(format!("{rel}:{}", entry.location.range.start.line + 1)))
+                            .child(crate::icons::label(entry.preview.clone()))
+                            .child(div().flex_none().text_color(rgb(t.dim)).text_xs().child(format!("{rel}:{}", entry.location.range.start.line + 1)))
                     })
                     .collect()
             }),
@@ -2846,7 +2856,8 @@ impl Workspace {
                 self.render_input(&overlay.input, InputField::Overlay, &overlay.placeholder, true, cx)
             }
         });
-        let row = |t: &Theme, item: &crate::workspace::Item, ix: usize, selected: bool, cx: &mut Context<Self>| {
+        let recent = if overlay.kind == OverlayKind::Palette && overlay.input.text().is_empty() { self.recent_commands.iter().filter(|c| c.in_palette()).count() } else { 0 };
+        let row = move |t: &Theme, item: &crate::workspace::Item, ix: usize, selected: bool, cx: &mut Context<Self>| {
             let label_style: Vec<(Range<usize>, HighlightStyle)> = item
                 .positions
                 .iter()
@@ -2880,8 +2891,11 @@ impl Workspace {
                     }
                     this.accept_overlay(cx);
                 }))
-                .child(StyledText::new(item.label.clone()).with_highlights(label_style))
-                .child(div().text_color(rgb(if selected { t.text } else { t.dim })).text_xs().child(item.detail.clone()))
+                // A line under the commands used lately, which the first of them names.
+                .when(recent > 0 && ix == recent, |d| d.border_t_1().border_color(rgb(t.border)))
+                .child(crate::icons::label_with(item.label.clone().into(), StyledText::new(item.label.clone()).with_highlights(label_style)).flex_1())
+                .children((recent > 0 && ix == 0).then(|| div().flex_none().text_color(rgb(if selected { t.text } else { t.dim })).text_xs().child("recently used")))
+                .child(crate::icons::label(item.detail.clone()).flex_none().max_w(relative(0.6)).text_color(rgb(if selected { t.text } else { t.dim })).text_xs())
         };
         // Twelve rows show at once; the rest scrolls.
         let count = overlay.items.len();
@@ -3016,6 +3030,7 @@ impl Workspace {
         let t = &self.theme;
         let doc = self.active_doc();
         let view = self.active_view();
+        let succeeded = self.status_kind == crate::workspace::StatusKind::Success;
         let (message, color) = doc
             .zip(view)
             .and_then(|(doc, view)| {
@@ -3025,22 +3040,10 @@ impl Workspace {
                 })
             })
             .unwrap_or_else(|| {
-                // A result the user just caused is green or red for ten seconds, then fades back.
-                let recent = self.status_at.elapsed().as_secs() < 10;
-                let color = match (self.status_kind, recent) {
-                    (crate::workspace::StatusKind::Success, true) => t.git_added,
-                    (crate::workspace::StatusKind::Error, true) => t.error,
-                    _ => t.dim,
-                };
-                (self.status.to_string(), color)
+                // What the user started and went well is green.
+                (self.status.to_string(), if succeeded { t.git_added } else { t.dim })
             });
-        let result_icon = (self.status_at.elapsed().as_secs() < 10)
-            .then(|| match self.status_kind {
-                crate::workspace::StatusKind::Success => Some(crate::codicons::CHECK),
-                crate::workspace::StatusKind::Error => Some(crate::codicons::ERROR),
-                crate::workspace::StatusKind::Info => None,
-            })
-            .flatten();
+        let result_icon = succeeded.then_some(crate::codicons::CHECK);
         let (errors, warnings) = self.docs.iter().fold((0, 0), |(e, w), d| {
             (e + d.diagnostics.iter().filter(|x| x.severity == Severity::Error).count(), w + d.diagnostics.iter().filter(|x| x.severity == Severity::Warning).count())
         });
@@ -3162,7 +3165,7 @@ impl Workspace {
                             .whitespace_nowrap()
                             .text_color(rgb(color))
                             .children(result_icon.map(|icon| crate::icons::glyph(icon, 0.875, color)))
-                            .child(message),
+                            .child(crate::icons::label(message)),
                     )
                     .children(self.ext_status_items(1).into_iter().map(|(id, item)| self.render_ext_status(id, item, cx))),
             )
@@ -3276,6 +3279,7 @@ impl Render for Workspace {
             .children(self.render_conflict_page(cx))
             .children(self.render_rebase_page(cx))
             .children(self.render_debug_toolbar(f32::from(window.viewport_size().width), cx))
+            .children(self.render_notices(cx))
             .children(self.render_overlay(cx))
             .children(self.render_context_menu(window.viewport_size(), cx))
             .map(|root| {

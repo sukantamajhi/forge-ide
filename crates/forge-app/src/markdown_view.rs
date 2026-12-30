@@ -344,7 +344,7 @@ impl Workspace {
                 if path.is_file() {
                     self.open_file(&path, None, cx);
                 } else {
-                    self.set_status(format!("The linked file was not found: {}", path.display()));
+                    self.warn(format!("The linked file was not found: {}", path.display()));
                 }
             }
             LinkTarget::Anchor => self.set_status("Links to a heading in the same page are not supported yet"),

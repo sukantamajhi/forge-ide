@@ -103,7 +103,7 @@ impl Workspace {
                     }))
                     .child(crate::icons::glyph(if open { crate::codicons::CHEVRON_DOWN } else { crate::codicons::CHEVRON_RIGHT }, 0.75, t.dim))
                     .child(div().flex_none().italic().child(title))
-                    .children((!open).then(|| div().min_w_0().flex_1().overflow_hidden().whitespace_nowrap().text_ellipsis().child(first))),
+                    .children((!open).then(|| crate::icons::label(first).flex_1())),
             )
             .children(open.then(|| {
                 div()
@@ -222,7 +222,7 @@ impl Workspace {
             .when(can_diff, |d| d.child(crate::icons::glyph(if open_rows { crate::codicons::CHEVRON_DOWN } else { crate::codicons::CHEVRON_RIGHT }, 0.75, color)))
             .child(crate::icons::glyph(icon, 0.875, color))
             .child(div().flex_none().font_weight(FontWeight::MEDIUM).child(name.clone()))
-            .child(div().min_w_0().flex_1().overflow_hidden().whitespace_nowrap().child(shown))
+            .child(crate::icons::label(shown).flex_1())
             .when(can_diff && (added > 0 || removed > 0), |d| {
                 d.child(div().flex_none().text_color(rgb(t.git_added)).child(format!("+{added}"))).child(div().flex_none().text_color(rgb(t.git_deleted)).child(format!("\u{2212}{removed}")))
             })
@@ -423,7 +423,7 @@ impl Workspace {
                     this.claude_resume(&session);
                     cx.notify();
                 }))
-                .child(div().text_sm().text_color(rgb(t.text)).overflow_hidden().whitespace_nowrap().text_ellipsis().child(s.title.clone()))
+                .child(crate::icons::label(s.title.clone()).text_sm().text_color(rgb(t.text)))
                 .child(div().text_xs().text_color(rgb(t.dim)).child(claude::ago(s.modified, now)))
         });
         div().flex().flex_col().gap_0p5().children(rows)

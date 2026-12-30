@@ -23,7 +23,7 @@ fn size_text(bytes: u64) -> String {
 impl Workspace {
     pub fn open_image(&mut self, path: &Path, cx: &mut Context<Self>) {
         if !path.is_file() {
-            self.set_status(format!("Cannot open: {} does not exist", path.display()));
+            self.fail(format!("Cannot open: {} does not exist", path.display()));
             return;
         }
         self.image_page = Some(path.to_path_buf());

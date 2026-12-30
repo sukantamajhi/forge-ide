@@ -27,7 +27,7 @@ impl Workspace {
                 let wanted = rel.clone();
                 self.git_background(move |root| git::conflict_bases(root, &rel), move |result| crate::workspace::GitMsg::ConflictBases { rel: wanted, result });
             }
-            Err(error) => self.set_status(format!("Cannot read {rel}: {error}")),
+            Err(error) => self.fail(format!("Cannot read {rel}: {error}")),
         }
     }
 
@@ -47,7 +47,7 @@ impl Workspace {
         let Some(next) = next else { return };
         let rel = page.rel.clone();
         if let Err(error) = std::fs::write(root.join(&rel), &next) {
-            self.set_status(format!("Cannot save {rel}: {error}"));
+            self.fail(format!("Cannot save {rel}: {error}"));
             return;
         }
         if let Some(page) = self.conflict_page.as_mut() {

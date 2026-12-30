@@ -185,7 +185,7 @@ impl Workspace {
         };
         if let Some(running) = &g.job {
             let running = running.clone();
-            self.set_status(format!("Waiting for the running operation: {running}"));
+            self.warn(format!("Waiting for the running operation: {running}"));
             return;
         }
         g.job = Some(job_title(label).to_owned());
@@ -216,9 +216,8 @@ impl Workspace {
             changed = true;
             self.handle_git_msg(msg, cx);
         }
-        // While an operation runs, repaint every tick so its progress animates; and once a result's
-        // colour is due to fade, once more.
-        if self.repos().any(|g| g.job.is_some()) || self.ai_pending || (self.status_kind != crate::workspace::StatusKind::Info && self.status_at.elapsed().as_secs() == 10) {
+        // While an operation runs, repaint every tick so its progress animates.
+        if self.repos().any(|g| g.job.is_some()) || self.ai_pending {
             changed = true;
         }
         changed |= self.poll_askpass();
@@ -256,7 +255,7 @@ impl Workspace {
         let started = std::env::current_exe().and_then(|exe| std::process::Command::new(exe).arg(path).spawn());
         match started {
             Ok(_) => self.set_status(format!("Opened {} in a new window", path.display())),
-            Err(e) => self.set_status(format!("Could not open a new window: {e}")),
+            Err(e) => self.fail(format!("Could not open a new window: {e}")),
         }
     }
 
@@ -321,10 +320,10 @@ impl Workspace {
                         if label == "init" {
                             self.init_git();
                         }
-                        self.set_result(if message.is_empty() { "Done".to_owned() } else { message }, true);
+                        self.set_success(if message.is_empty() { "Done".to_owned() } else { message });
                     }
                     Err(error) if error == "cancelled" => self.set_status(format!("Cancelled{}", if label.is_empty() { String::new() } else { format!(": {label}") })),
-                    Err(error) => self.set_result(format!("Git {}failed: {error}", if label.is_empty() { String::new() } else { format!("{label} ") }), false),
+                    Err(error) => self.fail(format!("Git {}failed: {error}", if label.is_empty() { String::new() } else { format!("{label} ") })),
                 }
                 // Staging a hunk changes what every open diff shows.
                 self.refresh_open_diffs(cx);
@@ -346,7 +345,7 @@ impl Workspace {
                         }
                     }
                 }
-                Err(error) => self.set_status(format!("Git: {error}")),
+                Err(error) => self.fail(format!("Git: {error}")),
             },
             GitMsg::DiffRefresh { key, title, result } => {
                 if let Ok(text) = result {
@@ -367,12 +366,12 @@ impl Workspace {
             }
             GitMsg::PickCommits(Err(e)) | GitMsg::Submodules(Err(e)) | GitMsg::Worktrees(Err(e)) => {
                 self.overlay = None;
-                self.set_status(format!("Git: {e}"));
+                self.fail(format!("Git: {e}"));
             }
             GitMsg::RebasePlan { base, label, result } => match result {
                 Ok(items) if items.is_empty() => self.set_status("There are no commits above that one to rebase"),
                 Ok(items) => self.open_rebase_page(base, label, items),
-                Err(e) => self.set_status(format!("Git: {e}")),
+                Err(e) => self.fail(format!("Git: {e}")),
             },
             GitMsg::ConflictBases { rel, result } => self.set_conflict_bases(&rel, result),
             GitMsg::Graph(result) => self.set_graph(result),
@@ -385,7 +384,7 @@ impl Workspace {
                         self.sidebar_visible = true;
                         self.sidebar_view = SidebarView::Git;
                         self.focus = Focus::Scm;
-                        self.set_result("Generated a commit message. Edit it if needed, then press Enter to commit.", true);
+                        self.set_success("Generated a commit message. Edit it if needed, then press Enter to commit.");
                     }
                     Err(error) => {
                         // A rejected key is forgotten so the next try asks for a new one.
@@ -396,7 +395,7 @@ impl Workspace {
                             let _ = forge_core::ai::forget_saved_key(self.settings.ai_provider);
                         }
                         let hint = if rejected { " The saved key was removed; run the command again to enter a new one." } else { "" };
-                        self.set_result(format!("AI commit message failed: {}.{hint}", error.trim_end_matches('.')), false);
+                        self.fail(format!("AI commit message failed: {}.{hint}", error.trim_end_matches('.')));
                     }
                 }
             }
@@ -410,14 +409,14 @@ impl Workspace {
             }
             GitMsg::Branches(Err(e)) | GitMsg::History(Err(e)) => {
                 self.overlay = None;
-                self.set_status(format!("Git: {e}"));
+                self.fail(format!("Git: {e}"));
             }
             GitMsg::Blame(Ok(b)) => self.set_status(if b.uncommitted {
                 "Not committed yet".to_owned()
             } else {
                 format!("{}, {} • {} ({})", b.author, b.when, b.summary, b.hash)
             }),
-            GitMsg::Blame(Err(e)) => self.set_status(format!("Git: {e}")),
+            GitMsg::Blame(Err(e)) => self.fail(format!("Git: {e}")),
         }
     }
 
@@ -717,7 +716,7 @@ impl Workspace {
                     self.tree.refresh();
                     self.set_status(format!("Moved {rel} to the Recycle Bin"));
                 }
-                Err(e) => self.set_status(e),
+                Err(e) => self.fail(e),
             }
         } else {
             let rel = rel.to_owned();
@@ -736,7 +735,7 @@ impl Workspace {
         }
         let Some(g) = self.git.as_ref() else { return };
         if !all && g.status.staged().next().is_none() {
-            self.set_status("There are no staged changes to commit. Stage changes first, or use Git: Commit All.");
+            self.warn("There are no staged changes to commit. Stage changes first, or use Git: Commit All.");
             return;
         }
         self.git_job("commit", move |r| git::commit(r, &message, all));
@@ -752,7 +751,7 @@ impl Workspace {
             return;
         }
         if self.git.as_ref().is_none_or(|g| g.status.staged().next().is_none()) {
-            self.set_status("There are no staged changes to describe. Stage changes first.");
+            self.warn("There are no staged changes to describe. Stage changes first.");
             return;
         }
         // An environment variable wins, then the key typed this session, then the one saved
@@ -833,7 +832,7 @@ impl Workspace {
                 if self.git.is_some() {
                     self.set_status("This folder is already a git repository");
                 } else if !git::is_available() {
-                    self.set_status("git was not found on PATH");
+                    self.warn("git was not found on PATH");
                 } else {
                     // `git_job` needs an existing repository, so initialise directly.
                     let (root, tx) = (self.root().to_path_buf(), self.git_tx.clone());
