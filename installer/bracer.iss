@@ -84,10 +84,14 @@ Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command";
 ; PATH
 Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; Check: NeedsPath(ExpandConstant('{app}')); Tasks: addtopath
 
+; Bracer is opened by Explorer, not by the setup. Since 6.7.0 Inno Setup runs with Windows' RedirectionGuard, which programs it
+; starts inherit (with PrivilegesRequired=lowest even in 7.1.1), and so would every terminal and tool in Bracer. Under it, links made
+; without admin rights do not open, so Node.js from nvm (C:\nvm4w\nodejs) and the tools in WinGet\Links look as if not installed.
+; It has to be the shortcut: given the program itself, Explorer starts it in System32.
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
+Filename: "{win}\explorer.exe"; Parameters: """{group}\{#AppName}.lnk"""; Description: "{cm:LaunchProgram,{#StringChange(AppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 ; Help > Check for Updates runs the setup silently with /relaunch=1 and expects Bracer back afterwards.
-Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: Relaunch
+Filename: "{win}\explorer.exe"; Parameters: """{group}\{#AppName}.lnk"""; Flags: nowait runasoriginaluser; Check: Relaunch
 
 [Code]
 function Relaunch: Boolean;
