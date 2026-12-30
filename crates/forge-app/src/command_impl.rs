@@ -598,11 +598,28 @@ impl Workspace {
         self.after_type_markup(text, cx);
         self.sync_paired_tag(cx);
         crate::prof::time("completion refresh", || self.refresh_completion_after_edit(Some(text), false));
+        self.request_format_on_type(text);
         if text == "(" || text == "," {
             self.request_signature();
         } else if text == ")" {
             self.signature = None;
         }
+    }
+
+    /// `editor.formatOnType`: after a trigger character the server named, ask it to tidy the line.
+    pub fn request_format_on_type(&mut self, typed: &str) {
+        if !self.settings.format_on_type || typed.chars().count() != 1 {
+            return;
+        }
+        let Some((language, uri, at)) = self.lsp_target() else { return };
+        if !self.lsp.on_type_triggers(language).iter().any(|t| t == typed) {
+            return;
+        }
+        let Some(doc) = self.active_doc() else { return };
+        let lang_id = doc.language.map(|l| l.vscode_id());
+        self.on_type_requested = Some((doc.path.clone(), doc.revision));
+        let params = forge_lsp::on_type_formatting_params(&uri, at, typed, self.settings.tab_size_for(lang_id), self.settings.insert_spaces_for(lang_id));
+        self.lsp.request(language, "textDocument/onTypeFormatting", params, RequestTag::FormatOnType);
     }
 
     /// Fold this keystroke's undo step into the previous one when typing in a run.

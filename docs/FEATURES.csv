@@ -101,3 +101,5 @@ F-099,Navigation,Go to Symbol in Workspace (Ctrl+T),Partial,Medium,Tests,workspa
 F-100,Workbench,tasks.json runner (Run Task / Run Build Task),Partial,High,Tests,Parsing / variables / dependsOn / shell quoting unit-tested; terminal launch not driven in a window; no problem matchers or input variables,,2026-12-30
 F-101,Editing,files.insertFinalNewline / files.trimFinalNewlines on save,Done,,Tests,Buffer logic unit-tested (LF and CRLF); applied by Save,,2026-12-30
 F-102,Editing,Rulers (editor.rulers),Partial,Low,Tests,Setting parsed and tested; the lines are drawn in each row but not seen in a window,,2026-12-30
+F-103,Editing,Cursor style (editor.cursorStyle),Partial,Low,Tests,line / block / underline / thin variants / block-outline drawn in each row; setting parsed and tested; not seen in a window; no cursorBlinking,,2026-12-30
+F-104,Editing,Format on type (editor.formatOnType),Partial,Low,Tests,Sends textDocument/onTypeFormatting after typed trigger characters; edits dropped if the file changed meanwhile; Enter (newline trigger) is not wired; not tried against a server,,2026-12-30

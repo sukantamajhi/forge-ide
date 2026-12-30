@@ -869,6 +869,8 @@ pub(crate) struct Workspace {
     /// What the References panel lists: `REFERENCES`, `DEFINITION`, `INCOMING CALLS`...
     pub references_title: &'static str,
     /// The line of each lens of the last `textDocument/codeLens` answer (for resolving them one by one).
+    /// The file and revision an on-type formatting request was made for: its edits apply only if nothing changed since.
+    pub on_type_requested: Option<(PathBuf, u64)>,
     pub lens_lines: Vec<(usize, serde_json::Value)>,
     /// The candidates offered by the Definitions picker.
     pub definitions: Vec<RefEntry>,
@@ -1161,6 +1163,7 @@ impl Workspace {
             code_actions: Vec::new(),
             references: Vec::new(),
             references_title: "REFERENCES",
+            on_type_requested: None,
             lens_lines: Vec::new(),
             definitions: Vec::new(),
             reference_selected: 0,
@@ -2432,6 +2435,17 @@ impl Workspace {
             RequestTag::SemanticTokens => self.apply_semantic_tokens(result),
             RequestTag::InlayHints => self.apply_inlay_hints(result),
             RequestTag::CodeLens => self.apply_code_lens(result),
+            RequestTag::FormatOnType => {
+                let edits = parse_text_edits(&result);
+                let current = self.active_doc().map(|d| (d.path.clone(), d.revision));
+                if edits.is_empty() || self.on_type_requested.take() != current {
+                    return;
+                }
+                if let Some((g, vi)) = self.active_ix() {
+                    let doc_ix = self.groups[g].views[vi].doc;
+                    self.apply_text_edits(doc_ix, &edits, cx);
+                }
+            }
             RequestTag::CodeLensResolve(i) => self.apply_code_lens_resolved(i as usize, &result),
             RequestTag::WorkspaceSymbols => {
                 self.ws_symbols = forge_lsp::parse_workspace_symbols(&result).into_iter().take(100).collect();

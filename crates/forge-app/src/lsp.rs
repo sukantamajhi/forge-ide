@@ -81,6 +81,8 @@ pub enum RequestTag {
     InlayHints,
     /// `textDocument/codeLens` for the open file.
     CodeLens,
+    /// `textDocument/onTypeFormatting` after a trigger character.
+    FormatOnType,
     /// `codeLens/resolve` for the lens at this index of the last answer.
     CodeLensResolve(u32),
     /// The symbols for the Outline view (no picker is waiting for them).
@@ -116,6 +118,7 @@ struct Server {
     legend: Option<Vec<String>>,
     inlay_hints: bool,
     code_lens: bool,
+    on_type: Vec<String>,
 }
 
 pub struct LspManager {
@@ -154,6 +157,11 @@ impl LspManager {
     pub fn semantic_legend(&self, language: Language) -> Option<Vec<String>> {
         let key = self.key_for(language)?;
         self.servers.get(&key).filter(|s| matches!(s.state, State::Ready)).and_then(|s| s.legend.clone())
+    }
+
+    /// The characters the server for `language` wants on-type formatting after.
+    pub fn on_type_triggers(&self, language: Language) -> Vec<String> {
+        self.key_for(language).and_then(|k| self.servers.get(&k)).filter(|s| matches!(s.state, State::Ready)).map(|s| s.on_type.clone()).unwrap_or_default()
     }
 
     pub fn supports_code_lens(&self, language: Language) -> bool {
@@ -235,7 +243,7 @@ impl LspManager {
         let init = client.begin_initialize_with(root_uri.as_deref(), servers::init_options(spec)).map_err(|e| format!("{e:#}"))?;
         self.servers.insert(
             spec.key.clone(),
-            Server { client, state: State::Initializing(init), title: spec.title.clone(), progress: HashMap::new(), legend: None, inlay_hints: false, code_lens: false },
+            Server { client, state: State::Initializing(init), title: spec.title.clone(), progress: HashMap::new(), legend: None, inlay_hints: false, code_lens: false, on_type: Vec::new() },
         );
         Ok(())
     }
@@ -302,6 +310,7 @@ impl LspManager {
                         server.legend = forge_lsp::supports_full_semantic_tokens(&init).then(|| forge_lsp::semantic_legend(&init)).flatten();
                         server.inlay_hints = forge_lsp::supports_inlay_hints(&init);
                         server.code_lens = forge_lsp::supports_code_lens(&init);
+                        server.on_type = forge_lsp::on_type_triggers(&init);
                         if server.client.initialized().is_ok() {
                             eprintln!("[lsp] {} ready", server.title);
                             server.state = State::Ready;

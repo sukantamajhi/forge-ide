@@ -1,3 +1,4 @@
+#![recursion_limit = "256"]
 //! Minimal Language Server Protocol client: framed JSON-RPC over a child's stdio.
 
 pub mod dap;
@@ -179,6 +180,7 @@ pub fn initialize_params(root_uri: Option<&str>) -> Value {
                 "definition": {},
                 "references": {},
                 "codeLens": {},
+                "onTypeFormatting": {},
                 "callHierarchy": { "dynamicRegistration": false },
                 "typeHierarchy": { "dynamicRegistration": false },
                 "hover": { "contentFormat": ["plaintext", "markdown"] },

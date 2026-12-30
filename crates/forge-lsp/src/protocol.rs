@@ -442,6 +442,18 @@ pub fn supports_full_semantic_tokens(initialize_result: &Value) -> bool {
     }
 }
 
+/// The characters after which a server wants `textDocument/onTypeFormatting`.
+pub fn on_type_triggers(initialize_result: &Value) -> Vec<String> {
+    let Some(p) = initialize_result.get("capabilities").and_then(|c| c.get("documentOnTypeFormattingProvider")) else { return Vec::new() };
+    let first = p.get("firstTriggerCharacter").and_then(Value::as_str).map(str::to_owned);
+    let more = p.get("moreTriggerCharacter").and_then(Value::as_array).into_iter().flatten().filter_map(|c| c.as_str().map(str::to_owned));
+    first.into_iter().chain(more).collect()
+}
+
+pub fn on_type_formatting_params(uri: &str, at: Position, ch: &str, tab_size: usize, insert_spaces: bool) -> Value {
+    json!({ "textDocument": { "uri": uri }, "position": { "line": at.line, "character": at.character }, "ch": ch, "options": { "tabSize": tab_size, "insertSpaces": insert_spaces } })
+}
+
 /// Whether a server offers `textDocument/codeLens`.
 pub fn supports_code_lens(initialize_result: &Value) -> bool {
     matches!(initialize_result.get("capabilities").and_then(|c| c.get("codeLensProvider")), Some(Value::Bool(true) | Value::Object(_)))
@@ -806,6 +818,15 @@ mod tests {
 
 #[cfg(test)]
 mod extras_tests {
+    #[test]
+    fn on_type_triggers_and_params() {
+        let init = serde_json::json!({ "capabilities": { "documentOnTypeFormattingProvider": { "firstTriggerCharacter": "}", "moreTriggerCharacter": [";", "\n"] } } });
+        assert_eq!(on_type_triggers(&init), vec!["}", ";", "\n"]);
+        assert!(on_type_triggers(&serde_json::json!({ "capabilities": {} })).is_empty());
+        let p = on_type_formatting_params("file:///a.rs", Position { line: 4, character: 9 }, ";", 4, true);
+        assert_eq!((p["ch"].as_str(), p["position"]["line"].as_u64(), p["options"]["tabSize"].as_u64()), (Some(";"), Some(4), Some(4)));
+    }
+
     #[test]
     fn code_lenses_keep_unresolved_ones_for_resolving() {
         let r = |l: u64| serde_json::json!({ "start": { "line": l, "character": 0 }, "end": { "line": l, "character": 1 } });

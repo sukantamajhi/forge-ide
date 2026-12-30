@@ -35,6 +35,32 @@ impl AutoSave {
     }
 }
 
+/// `editor.cursorStyle`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum CursorStyle {
+    #[default]
+    Line,
+    Block,
+    Underline,
+    LineThin,
+    BlockOutline,
+    UnderlineThin,
+}
+
+impl CursorStyle {
+    pub fn from_id(id: &str) -> Option<Self> {
+        Some(match id {
+            "line" => Self::Line,
+            "block" => Self::Block,
+            "underline" => Self::Underline,
+            "line-thin" => Self::LineThin,
+            "block-outline" => Self::BlockOutline,
+            "underline-thin" => Self::UnderlineThin,
+            _ => return None,
+        })
+    }
+}
+
 /// Settings written for one language, as in `"[rust]": { "editor.tabSize": 2 }`. Unset fields use the global value.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LangOverrides {
@@ -105,6 +131,10 @@ pub struct Settings {
     pub inlay_hints: bool,
     /// `editor.codeLens`: show the language server's lenses (references, run, test) at the end of their lines.
     pub code_lens: bool,
+    /// `editor.cursorStyle`: the shape of the caret.
+    pub cursor_style: CursorStyle,
+    /// `editor.formatOnType`: ask the language server to fix up the line after a trigger character (`;`, `}`, newline).
+    pub format_on_type: bool,
     /// `editor.rulers`: columns where a thin vertical line is drawn (1-120, at most 8).
     pub rulers: Vec<usize>,
     /// `editor.semanticHighlighting.enabled`: colour code by what the language server says it is.
@@ -166,6 +196,8 @@ impl Default for Settings {
             word_suggestions: true,
             inlay_hints: true,
             code_lens: true,
+            cursor_style: CursorStyle::Line,
+            format_on_type: false,
             rulers: Vec::new(),
             semantic_highlighting: true,
             enable_preview: true,
@@ -322,6 +354,12 @@ impl Settings {
             s.enable_preview = v;
         }
         let on_off = |v: &Value| v.as_bool().or_else(|| v.as_str().map(|s| s != "off" && s != "false"));
+        if let Some(v) = map.get("editor.cursorStyle").and_then(Value::as_str).and_then(CursorStyle::from_id) {
+            s.cursor_style = v;
+        }
+        if let Some(v) = map.get("editor.formatOnType").and_then(Value::as_bool) {
+            s.format_on_type = v;
+        }
         if let Some(v) = map.get("editor.codeLens").and_then(Value::as_bool) {
             s.code_lens = v;
         }
@@ -553,6 +591,9 @@ mod tests {
         assert!(f.insert_final_newline && f.trim_final_newlines);
         let r = Settings::parse(r#"{ "editor.rulers": [100, 80, 80, 0, { "column": 120 }, "x", 9999], "editor.codeLens": false }"#);
         assert_eq!(r.rulers, vec![80, 100, 120]);
+        assert_eq!(Settings::parse(r#"{ "editor.cursorStyle": "block-outline", "editor.formatOnType": true }"#).cursor_style, CursorStyle::BlockOutline);
+        assert_eq!(Settings::parse(r#"{ "editor.cursorStyle": "wide" }"#).cursor_style, CursorStyle::Line);
+        assert!(Settings::parse(r#"{ "editor.formatOnType": true }"#).format_on_type && !Settings::default().format_on_type);
         assert!(!r.code_lens && Settings::default().code_lens && Settings::default().rulers.is_empty());
         assert!(!Settings::default().insert_final_newline);
         assert!(Settings::default().confirm_drag_and_drop);

@@ -875,7 +875,17 @@ impl Workspace {
             let head_cell = dw(sel.head.saturating_sub(line_start));
             let in_row = head_cell >= row.start && row.end.is_none_or(|e| head_cell < e);
             if ctx.focused && in_row && doc.buffer.offset_to_point(sel.head).0 == line {
-                layers.push(div().absolute().top_0().left(x_of(sel.head - line_start)).w(px(2.0)).h(line_h).bg(rgb(t.caret)));
+                let x = x_of(sel.head - line_start);
+                let caret = div().absolute().bg(rgb(t.caret));
+                use forge_core::settings::CursorStyle as C;
+                layers.push(match self.settings.cursor_style {
+                    C::Line => caret.top_0().left(x).w(px(2.0)).h(line_h),
+                    C::LineThin => caret.top_0().left(x).w(px(1.0)).h(line_h),
+                    C::Block => div().absolute().top_0().left(x).w(char_w).h(line_h).bg(rgba((t.caret << 8) | 0x99)),
+                    C::BlockOutline => div().absolute().top_0().left(x).w(char_w).h(line_h).border_1().border_color(rgb(t.caret)),
+                    C::Underline => caret.bottom_0().left(x).w(char_w).h(px(2.0)),
+                    C::UnderlineThin => caret.bottom_0().left(x).w(char_w).h(px(1.0)),
+                });
             }
         }
         // Diagnostics underlines.
