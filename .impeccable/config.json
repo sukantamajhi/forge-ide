@@ -25,7 +25,7 @@
         "rule": "overused-font",
         "value": "*",
         "files": [
-          "site/css/style.css"
+          "site/css/site.css"
         ],
         "createdAt": "2026-10-29T22:55:23.715Z",
         "reason": "agent triage: Geist and Geist Mono chosen deliberately for a modern product tone; the user asked for modern and professional"

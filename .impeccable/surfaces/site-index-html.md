@@ -1,27 +1,26 @@
 ---
-version: 1
+version: 2
 slug: "site-index-html"
 primary_target: "site/index.html"
-related_targets: []
+related_targets: ["site/features/index.html", "site/install/index.html", "site/changelog/index.html", "site/404.html"]
 ---
 
-# Bracer landing page (site/)
+# Bracer website (site/)
 
-Scope: Persuade. Landing page for Bracer. Visitor: a developer deciding whether to try an early Windows editor. Three equal actions: download the installer, read/star the source, join the early-access list.
+Scope: Persuade, then inform. Visitor: a developer deciding whether to try an early editor for Windows or Linux. Actions: download it, or read the source.
 
 ## Direction contract
 
-THESIS: A page set like a hot-metal composing room: every headline is a cast slug of type metal, and the editor is the proof pulled from it. Refuses the dark-editor-screenshot hero with a neon glow and a row of feature cards.
+THESIS: The website is the editor. Its two colour schemes are Bracer Light and Bracer Dark, value for value, and it follows the visitor's system setting with a switch in the header.
 
-OWN-WORLD: Vermilion pot-glow (#F25C2A family, taken from the logo's ember) drenches the first screen; type-metal slate and press-black carry the middle; cold proof-white holds the specimen sheet. Slabs of black "slugs" with raised type, ruled proof margins, registration ticks and galley numerals. Wood-type slab display (Bevan), a plain grotesk for reading, a mono only for code and shortcuts.
+LAYOUT: The editor's window: an outline on the left, the document in the middle, a minimap of the page on the right (from 85rem). Below that the minimap goes; below 64rem the outline becomes "On this page"; below 48rem the links go into a menu.
 
-STORY: Bracer is a native Rust editor you can already use. Visitors learn it keeps VS Code habits and Open VSX extensions, see what exists and what does not, and take one of three doors.
+COLOUR: Tokens in `site/css/site.css` come from `crates/forge-core/src/theme.rs`. Syntax colours only for code, shortcuts, marks of state, the logo's bars and the minimap.
 
-FIRST VIEWPORT: Vermilion field. Masthead with logo and links. The hook is set as three black slugs of different lengths ("An editor", "cast in", "Rust.") with raised type that casts in once on load. Beneath: one sentence, the three doors in a row (Download for Windows primary, Star on GitHub, Join early access), then a pinned proof: an HTML illustration of the Bracer window bleeding off the bottom edge.
+TYPE: Geist for everything, Geist Mono only for code and keys.
 
-FORM: Hot-metal type foundry / composing room (candidate 6 of own list), seed: 8f170696b4a43887.
+MEMORABLE MOMENT: The minimap is real: it is drawn from the page, and a click or drag moves the page. The logo's bars type in once on load.
 
-Memorable moment: the slugs cast in once; the editor illustration types a real Rust line.
-Challenger verdicts: phosphor terminal competitive (audience) but hides the GUI (declined on clarity); cracktro, streetwear, provenance ribbon, kinetic sand, Game Boy declined (weak product clarity). Kept from the terminal world: one blinking caret that is real (in the editor proof).
+PICTURES: Real screenshots only, in a light and a dark version, cropped (not shrunk) on small screens.
 
-Unresolved: waitlist endpoint, download URL (GitHub releases assumed), final screenshot set.
+COPY: Plain sentences. Claims come from README.md and docs/releases. What is missing is said on Home and in full on Features.

@@ -136,7 +136,7 @@ package-all: package-windows package-linux package-deb ## Windows installer, Lin
 set-version: ## Set the version for the next release, everywhere it is written (V=0.4.0)
 	@echo "$(V)" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$$' || { echo "Give a version: make set-version V=0.4.0"; false; }
 	sed -i 's/^version = ".*"/version = "$(V)"/' Cargo.toml
-	sed -i -E 's/"softwareVersion": "[0-9.]+"/"softwareVersion": "$(V)"/; s/(v|Setup-|bracer_|bracer-)$(subst .,\.,$(VERSION))/\1$(V)/g' site/index.html
+	sed -i -E 's/"softwareVersion": "[0-9.]+"/"softwareVersion": "$(V)"/; s/(v|Setup-|bracer_|bracer-|[Vv]ersion )$(subst .,\.,$(VERSION))/\1$(V)/g' site/index.html site/features/index.html site/install/index.html
 	$(CARGO) update --workspace --offline
 	@echo "Next: write docs/releases/$(V).md, then follow docs/RELEASING.md."
 

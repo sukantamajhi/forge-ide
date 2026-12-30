@@ -1,491 +1,325 @@
 <!doctype html>
 <html lang="en">
-
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Bracer: a native code editor written in Rust</title>
-    <meta name="description"
-        content="Bracer is a GPU-rendered code editor written in Rust. VS Code habits, Open VSX extensions, built-in Git and debugging. Free and open source (MIT), for Windows.">
-    <meta name="robots" content="index, follow, max-image-preview:large">
-    <link rel="canonical" href="__SITE_URL__/">
-    <meta name="theme-color" content="#0b0e14">
-
-    <meta property="og:site_name" content="Bracer">
-    <meta property="og:type" content="website">
-    <meta property="og:locale" content="en_US">
-    <meta property="og:url" content="__SITE_URL__/">
-    <meta property="og:title" content="Bracer: a native code editor written in Rust">
-    <meta property="og:description"
-        content="GPU-rendered, written in Rust on GPUI. Installs VS Code extensions from Open VSX. Free and open source.">
-    <meta property="og:image" content="__SITE_URL__/assets/og-image.png">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta property="og:image:alt"
-        content="Bracer, a native code editor, showing an extension's page open in an editor tab.">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Bracer: a native code editor written in Rust">
-    <meta name="twitter:description"
-        content="GPU-rendered, written in Rust on GPUI. Installs VS Code extensions from Open VSX. Free and open source.">
-    <meta name="twitter:image" content="__SITE_URL__/assets/og-image.png">
-    <meta name="twitter:image:alt"
-        content="Bracer, a native code editor, showing an extension's page open in an editor tab.">
-
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "SoftwareApplication",
-      "name": "Bracer",
-      "description": "Bracer is a GPU-rendered code editor written in Rust. VS Code habits, Open VSX extensions, built-in Git and debugging. Free and open source (MIT), for Windows.",
-      "url": "__SITE_URL__/",
-      "image": "__SITE_URL__/assets/og-image.png",
-      "screenshot": "__SITE_URL__/assets/bracer-extensions.webp",
-      "applicationCategory": "DeveloperApplication",
-      "operatingSystem": "Windows 10, Windows 11, Linux",
-      "softwareVersion": "0.5.1",
-      "isAccessibleForFree": true,
-      "license": "https://opensource.org/licenses/MIT",
-      "downloadUrl": "https://github.com/sukantamajhi/forge-ide/releases/latest",
-      "sameAs": ["https://github.com/sukantamajhi/forge-ide"],
-      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-    }
-    </script>
-    <link rel="icon" href="assets/bracer-logo.svg" type="image/svg+xml">
-    <link rel="icon" href="assets/favicon.ico" sizes="any">
-    <!-- Preload the fonts that are on the critical rendering path.
-         geistmono-400: used by the hero editor illustration (LCP element pre.src).
-         geist-400: used by body text (font-weight 400 default).
-         geist-600: used by headings / buttons above the fold. -->
-    <link rel="preload" href="assets/fonts/geistmono-400.ttf" as="font" type="font/ttf" crossorigin>
-    <link rel="preload" href="assets/fonts/geist-400.ttf" as="font" type="font/ttf" crossorigin>
-    <link rel="preload" href="assets/fonts/geist-600.ttf" as="font" type="font/ttf" crossorigin>
-    <!-- CSS is preloaded at high priority so the browser fetches it in parallel with
-         fonts and other head resources. The stylesheet link below is the canonical
-         load; it is effectively non-blocking because the file is already in cache
-         when the parser reaches it. The rel swap to avoid render-blocking is handled
-         in main.js (no inline handlers needed, keeping CSP: script-src 'self' happy). -->
-    <link rel="preload" href="css/style.css?v=3" as="style" id="css-preload">
-    <link rel="stylesheet" href="css/style.css?v=3">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bracer: a native code editor with VS Code habits</title>
+  <meta name="description" content="A code editor written in Rust and drawn on the GPU. VS Code shortcuts, extensions from Open VSX, Git, debugging and a terminal. Free, for Windows and Linux.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="__SITE_URL__/">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eeeff2">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1d24">
+  <meta property="og:site_name" content="Bracer">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="__SITE_URL__/">
+  <meta property="og:title" content="Bracer: a native code editor with VS Code habits">
+  <meta property="og:description" content="A code editor written in Rust and drawn on the GPU. VS Code shortcuts, extensions from Open VSX, Git, debugging and a terminal. Free, for Windows and Linux.">
+  <meta property="og:image" content="__SITE_URL__/assets/og-bracer.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Bracer code editor with a Rust file open.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/assets/bracer-logo.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/geist-400.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/fonts/geist-600.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" as="image" href="/assets/shots/hero-light.webp" media="(prefers-color-scheme: light) and (min-width: 40.01rem)">
+  <link rel="preload" as="image" href="/assets/shots/hero-dark.webp" media="(prefers-color-scheme: dark) and (min-width: 40.01rem)">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Bracer",
+    "description": "A native code editor written in Rust and drawn on the GPU, with VS Code shortcuts and extensions from Open VSX.",
+    "url": "__SITE_URL__/",
+    "image": "__SITE_URL__/assets/og-bracer.png",
+    "screenshot": "__SITE_URL__/assets/shots/hero-dark.webp",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Windows 10, Windows 11, Linux",
+    "softwareVersion": "0.5.1",
+    "isAccessibleForFree": true,
+    "license": "https://opensource.org/licenses/MIT",
+    "downloadUrl": "https://github.com/sukantamajhi/forge-ide/releases/latest",
+    "sameAs": ["https://github.com/sukantamajhi/forge-ide"],
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <script src="/js/theme.js?v=1"></script>
+  <link rel="stylesheet" href="/css/site.css?v=1">
+  <script src="/js/site.js?v=1" type="module"></script>
 </head>
-
 <body>
-    <a class="skip" href="#features">Skip to content</a>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="/"><img src="/assets/bracer-logo.svg" alt="" width="30" height="30">Bracer</a>
+      <nav aria-label="Main">
+        <ul id="site-menu" class="site-menu" popover>
+          <li><a href="/features/">Features</a></li>
+          <li><a href="/install/">Install</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide">GitHub</a></li>
+        </ul>
+      </nav>
+      <button type="button" class="icon-btn theme-btn"><svg class="on-dark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/></svg><svg class="on-light" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><span class="sr">Switch theme</span></button>
+      <a class="btn btn-main" href="/install/">Get Bracer</a>
+      <button type="button" class="icon-btn menu-btn" popovertarget="site-menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+    </div>
+  </header>
 
-    <header class="nav">
-        <div class="nav-in">
-            <a class="brand" href="#top" aria-label="Bracer, home"><img src="assets/bracer-logo.svg" alt="" width="30"
-                    height="30"><span>Bracer</span></a>
-            <nav id="nav-menu" class="nav-menu" aria-label="Main">
-                <a href="#features">Features</a>
-                <a href="#extensions">Extensions</a>
-                <a href="#status">Status</a>
-                <a href="https://github.com/sukantamajhi/forge-ide" rel="noopener" target="_blank">GitHub</a>
-                <a class="btn btn-ink btn-sm nav-mobile-cta" href="#get">Get Bracer</a>
-            </nav>
-            <div class="nav-actions">
-                <a class="btn btn-ink btn-sm nav-desktop-cta" href="#get">Get Bracer</a>
-                <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation menu"
-                    aria-expanded="false" aria-controls="nav-menu">
-                    <span class="nav-toggle-bar"></span>
-                    <span class="nav-toggle-bar"></span>
-                    <span class="nav-toggle-bar"></span>
-                </button>
-            </div>
+  <main id="main" tabindex="-1">
+    <section class="open">
+      <div class="wrap open-in">
+        <div>
+          <h1>A native code editor with VS Code habits</h1>
+          <p class="lead">Bracer is written in Rust and drawn on the GPU. Your shortcuts work, your extensions install from Open VSX, and Git, debugging and a terminal are built in. It is free, for Windows and Linux.</p>
+          <div class="actions">
+            <a class="btn btn-main" href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.5.1/Bracer-Setup-0.5.1.exe" data-download="Install on Linux"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg><span>Download for Windows</span></a>
+            <a class="btn btn-plain" href="https://github.com/sukantamajhi/forge-ide">View the source</a>
+          </div>
+          <p class="note">Version 0.5.1, about 8 MB, for Windows 10 and 11. <a href="/install/#linux">Linux instructions</a></p>
         </div>
-    </header>
+        <svg class="bars" viewBox="0 0 164 150" aria-hidden="true">
+          <rect x="0" y="4" width="40" height="22" rx="11" fill="var(--keyword)" style="--i: 0"/>
+          <rect x="48" y="4" width="68" height="22" rx="11" fill="var(--text)" style="--i: 1"/>
+          <rect x="28" y="44" width="58" height="22" rx="11" fill="var(--member)" style="--i: 2"/>
+          <rect x="94" y="44" width="48" height="22" rx="11" fill="var(--type)" style="--i: 3"/>
+          <rect x="28" y="84" width="34" height="22" rx="11" fill="var(--function)" style="--i: 4"/>
+          <rect x="70" y="84" width="72" height="22" rx="11" fill="var(--dim)" style="--i: 5"/>
+          <rect x="0" y="124" width="84" height="22" rx="11" fill="var(--function)" style="--i: 6"/>
+          <rect x="150" y="78" width="7" height="34" rx="3.5" fill="var(--caret)" style="--i: 7"/>
+        </svg>
+      </div>
 
-    <main id="top">
-        <section class="hero">
-            <div class="wrap">
-                <div class="hero-head">
-                    <h1>A native code editor, written in&nbsp;Rust.</h1>
-                    <div class="hero-side">
-                        <p>Bracer draws every pixel on the GPU with GPUI, edits the way VS Code taught you to, and
-                            installs your extensions from Open VSX. Free and open source. For Windows and Linux.</p>
-                        <div class="cta">
-                            <a class="btn btn-ink"
-                                href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.5.1/Bracer-Setup-0.5.1.exe"
-                                rel="noopener">
-                                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                                    <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none"
-                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                        stroke-linejoin="round" />
-                                </svg>
-                                Download for Windows
-                            </a>
-                            <a class="btn btn-line" href="https://github.com/sukantamajhi/forge-ide" rel="noopener">
-                                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                                    <path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.2 1 5.9L12 17l-5.2 2.8 1-5.9-4.3-4.2 5.9-.8z"
-                                        fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-                                </svg>
-                                Star on GitHub
-                            </a>
-                            <a class="link-arrow" href="#get">Join early access <span
-                                    aria-hidden="true">&rarr;</span></a>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="stage">
-                    <div class="stage-bar">
-                        <p>This is the editor. Try its three built-in themes.</p>
-                        <div class="seg" role="group" aria-label="Editor theme">
-                            <button type="button" data-theme="dark" aria-pressed="true">Bracer Dark</button>
-                            <button type="button" data-theme="light" aria-pressed="false">Bracer Light</button>
-                            <button type="button" data-theme="hc" aria-pressed="false">High Contrast</button>
-                        </div>
-                    </div>
-
-                    <div class="win" data-theme="dark" role="img"
-                        aria-label="Illustration of the Bracer window: a file explorer, three tabs, Rust code with a blinking caret, a minimap and a status bar.">
-                        <div class="win-bar"><span class="win-title"><img src="assets/bracer-logo.svg" alt="" width="14"
-                                    height="14"> Bracer</span><span class="win-ctl"><i></i><i></i><i></i></span></div>
-                        <div class="win-main">
-                            <aside class="win-side">
-                                <div class="side-tabs">
-                                    <svg viewBox="0 0 24 24" width="16" height="16">
-                                        <path d="M7 3h7l4 4v14H7zM14 3v4h4" fill="none" stroke="currentColor"
-                                            stroke-width="1.8" stroke-linejoin="round" />
-                                    </svg>
-                                    <svg viewBox="0 0 24 24" width="16" height="16">
-                                        <circle cx="10" cy="10" r="6" fill="none" stroke="currentColor"
-                                            stroke-width="1.8" />
-                                        <path d="m15 15 6 6" stroke="currentColor" stroke-width="1.8"
-                                            stroke-linecap="round" />
-                                    </svg>
-                                    <span class="badge-wrap"><svg viewBox="0 0 24 24" width="16" height="16">
-                                            <path
-                                                d="M6 3v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 9c0 4-6 3-12 6"
-                                                fill="none" stroke="currentColor" stroke-width="1.8"
-                                                stroke-linecap="round" />
-                                        </svg><b>1</b></span>
-                                    <svg viewBox="0 0 24 24" width="16" height="16">
-                                        <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15 13h5v5h-5z" fill="none"
-                                            stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-                                    </svg>
-                                </div>
-                                <ul class="tree" aria-hidden="true">
-                                    <li class="dir">forge-app</li>
-                                    <li class="dir l2">src</li>
-                                    <li class="l3">ext_view.rs</li>
-                                    <li class="l3">markdown_view.rs</li>
-                                    <li class="l3 on">scroll.rs</li>
-                                    <li class="l3">settings_view.rs</li>
-                                    <li class="l3">workspace.rs</li>
-                                    <li class="l2">Cargo.toml</li>
-                                </ul>
-                            </aside>
-                            <div class="win-edit">
-                                <div class="tabs" aria-hidden="true">
-                                    <span class="tab">ext_view.rs <u>x</u></span>
-                                    <span class="tab on">scroll.rs <u>x</u></span>
-                                    <span class="tab"><svg viewBox="0 0 24 24" width="11" height="11">
-                                            <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM15 13h5v5h-5z" fill="none"
-                                                stroke="currentColor" stroke-width="2" />
-                                        </svg> Language Support for Java <u>x</u></span>
-                                </div>
-                                <div class="code" aria-hidden="true">
-                                    <ol class="gut">
-                                        <li>1</li>
-                                        <li>2</li>
-                                        <li>3</li>
-                                        <li>4</li>
-                                        <li>5</li>
-                                        <li>6</li>
-                                        <li>7</li>
-                                        <li>8</li>
-                                        <li>9</li>
-                                        <li>10</li>
-                                        <li>11</li>
-                                        <li>12</li>
-                                        <li>13</li>
-                                        <li>14</li>
-                                        <li>15</li>
-                                    </ol>
-                                    <!-- prettier-ignore -->
-                                    <pre class="src" fetchpriority="high"><span class="c">//! Shared scroll containers. GPUI sizes a scroll area from its direct children,</span>
-<span class="c">//! so the children must be as tall as their content.</span>
-
-<span class="k">use</span> gpui::{div, prelude::*, <span class="t">Div</span>, <span class="t">ElementId</span>, <span class="t">Stateful</span>};
-
-<span class="c">/// A vertically scrolling page holding one centred content column.</span>
-<span class="k">pub fn</span> <span class="f">scroll_page</span>(id: <span class="k">impl</span> <span class="t">Into</span>&lt;<span class="t">ElementId</span>&gt;) -&gt; <span class="t">Stateful</span>&lt;<span class="t">Div</span>&gt; {
-    <span class="f">div</span>()
-        .<span class="f">id</span>(id)
-        .<span class="f">overflow_y_scroll</span>()
-        .<span class="f">flex</span>()
-        .<span class="f">justify_center</span>()
-        <span class="c">// A flex row stretches its child to the page height: nothing to scroll.</span>
-        .<span id="typed"><span class="f">items_start</span>()</span><b class="caret"></b>
-}</pre>
-                                    <div class="mini" aria-hidden="true"><i style="width:62%"></i><i
-                                            style="width:80%"></i><i style="width:0"></i><i style="width:70%"></i><i
-                                            style="width:0"></i><i style="width:45%"></i><i style="width:90%"></i><i
-                                            style="width:55%"></i><i style="width:40%"></i><i style="width:35%"></i><i
-                                            style="width:38%"></i><i style="width:60%"></i><i style="width:76%"></i><i
-                                            style="width:40%"></i><i style="width:10%"></i></div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="win-status" aria-hidden="true"><span>main*</span><span>0 errors</span><span>0
-                                warnings</span><span class="sp"></span><span>Ln 14, Col 25</span><span>Spaces:
-                                4</span><span>UTF-8</span><span>LF</span><span>Rust</span></div>
-                    </div>
-                    <p class="note">An illustration drawn in HTML. The code is a real file from Bracer itself.</p>
-                </div>
-            </div>
-        </section>
-
-        <section class="features" id="features">
-            <div class="wrap">
-                <h2 class="section-title">Familiar from the first keystroke.</h2>
-                <p class="section-lead">Everything on this page is built and in the installer today. Every command has a
-                    VS Code id and shows its shortcut.</p>
-
-                <div class="row">
-                    <div class="row-text">
-                        <h3>Find anything in a few keys</h3>
-                        <p>Quick Open, the Command Palette, symbols, go to line, breadcrumbs and split editors. Search
-                            the project with Find in Files, which respects <code>.gitignore</code>, and replace across files, which asks before it changes anything.</p>
-                        <p class="keys"><kbd>Ctrl+P</kbd><kbd>Ctrl+Shift+P</kbd><kbd>Ctrl+Shift+F</kbd></p>
-                    </div>
-                    <div class="row-demo">
-                        <div class="palette" id="palette">
-                            <label class="palette-in" for="pal-q">
-                                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                                    <circle cx="10" cy="10" r="6" fill="none" stroke="currentColor"
-                                        stroke-width="1.8" />
-                                    <path d="m15 15 6 6" stroke="currentColor" stroke-width="1.8"
-                                        stroke-linecap="round" />
-                                </svg>
-                                <span class="sr">Filter commands</span>
-                                <input id="pal-q" type="text" placeholder="Type a command" autocomplete="off"
-                                    spellcheck="false">
-                            </label>
-                            <ul id="pal-list" aria-label="Commands"></ul>
-                            <p class="palette-empty" id="pal-empty" hidden>No matching command</p>
-                        </div>
-                        <p class="note">Type to filter. These are real Bracer commands.</p>
-                    </div>
-                </div>
-
-                <div class="row row-flip">
-                    <div class="row-text">
-                        <h3>Source control that writes the first draft</h3>
-                        <p>Stage, commit, push, pull, stash, branches, blame and file history, using your own <code>git</code>. Press the sparkle in the message box and an AI writes a one-line subject from your staged diff, only when you ask. You edit it, then commit.</p>
-                        <p class="small">Uses your OpenAI API key, stored encrypted for your Windows account. Only the
-                            staged diff and your last ten commit subjects are sent.</p>
-                    </div>
-                    <div class="row-demo">
-                        <div class="scm">
-                            <div class="scm-branch"><span><svg viewBox="0 0 24 24" width="15" height="15"
-                                        aria-hidden="true">
-                                        <path
-                                            d="M6 3v12M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 9c0 4-6 3-12 6"
-                                            fill="none" stroke="currentColor" stroke-width="1.8"
-                                            stroke-linecap="round" />
-                                    </svg> main</span><span class="dim">0 behind, 0 ahead</span></div>
-                            <div class="msg">
-                                <div class="msg-text" id="msg-text" aria-live="polite"><span class="ph">Message
-                                        (Ctrl+Enter to commit)</span></div>
-                                <button class="spark" id="spark" type="button"
-                                    aria-label="Write commit message with AI">
-                                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                                        <path
-                                            d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM18.5 15l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"
-                                            fill="currentColor" />
-                                    </svg>
-                                </button>
-                            </div>
-                            <button class="commit" type="button" tabindex="-1" aria-hidden="true">
-                                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-                                    <path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor"
-                                        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-                                </svg> Commit
-                            </button>
-                            <p class="scm-h">Staged Changes <b>2</b></p>
-                            <ul class="scm-files">
-                                <li><span>scroll.rs</span><em>A</em></li>
-                                <li><span>ext_view.rs</span><em>M</em></li>
-                            </ul>
-                        </div>
-                        <p class="note">An illustration. Press the sparkle.</p>
-                    </div>
-                </div>
-
-                <div class="more">
-                    <div>
-                        <h3>Language servers</h3>
-                        <p>Diagnostics, completion, hover, definition, references, rename, quick fix and format. Bracer
-                            installs the servers it can into its own folder.</p>
-                    </div>
-                    <div>
-                        <h3>Debugging</h3>
-                        <p>F5 starts Python, Node or Rust under a debugger with breakpoints, stepping, variables and a
-                            call stack.</p>
-                    </div>
-                    <div>
-                        <h3>Terminal</h3>
-                        <p>Several integrated terminals in the bottom panel, each with its own tab and 5000 lines of
-                            scrollback.</p>
-                    </div>
-                    <div>
-                        <h3>Editing</h3>
-                        <p>Multi-cursor, move and copy lines, auto-closing brackets, expand selection by syntax, cursor
-                            undo, sort lines.</p>
-                    </div>
-                    <div>
-                        <h3>Markdown preview</h3>
-                        <p>A live preview beside the editor that scrolls with it. Links open in your browser or in
-                            Bracer.</p>
-                    </div>
-                    <div>
-                        <h3>Themes and settings</h3>
-                        <p>Bracer Dark, Bracer Light and Bracer High Contrast, a Settings page that edits
-                            <code>settings.json</code> in place, and a session that reopens where you left off.
-                        </p>
-                    </div>
-                </div>
-                <p class="also">Syntax highlighting covers 29 languages and file kinds, from Rust and TypeScript to
-                    Dockerfile and <code>.env</code>.</p>
-            </div>
-        </section>
-
-        <section class="ext" id="extensions">
-            <div class="wrap">
-                <div class="ext-head">
-                    <h2 class="section-title">Your extensions come along.</h2>
-                    <p class="section-lead">Bracer installs VS Code extensions from Open VSX, or from a
-                        <code>.vsix</code> file. It uses what they declare (themes, icon themes, languages, grammars,
-                        snippets) and, with Node.js on your <code>PATH</code>, runs their code in an extension host with
-                        Bracer's own implementation of the <code>vscode</code> API.
-                    </p>
-                </div>
-                <figure class="shot">
-                    <img src="assets/bracer-extensions.webp" width="2000" height="1089"
-                        sizes="(max-width: 94rem) 100vw, 94rem"
-                        alt="Bracer's Extensions view searching Open VSX, with the page of Language Support for Java by Red Hat open in an editor tab."
-                        loading="lazy">
-                    <figcaption>Bracer with an Open VSX extension's page open in its own tab.</figcaption>
-                </figure>
-                <div class="split">
-                    <div>
-                        <h3>Works today</h3>
-                        <ul class="ticks">
-                            <li>Color themes, product icon themes and file icon themes</li>
-                            <li>Languages and TextMate grammars</li>
-                            <li>Snippets with tab stops and mirrors</li>
-                            <li>Commands, status bar items, output channels and diagnostics</li>
-                            <li>Completion, hover, go to definition, formatting and quick fixes from extension code</li>
-                            <li>Tree views in the sidebar, with their buttons and menus</li>
-                            <li>Documents, settings, workspace edits and the file system API</li>
-                        </ul>
-                    </div>
-                    <div>
-                        <h3>Not there yet</h3>
-                        <ul class="dashes">
-                            <li>Webviews, notebooks and the terminal API</li>
-                            <li>Other language features from extension code, such as rename, references and code lens</li>
-                            <li>Debug adapters, tasks and authentication from extensions</li>
-                        </ul>
-                        <p class="small">A call into a missing part of the API is ignored, so an extension still starts.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <section class="status" id="status">
-            <div class="wrap">
-                <h2 class="section-title">Early, and honest about it.</h2>
-                <dl class="facts">
-                    <div>
-                        <dt>Windows and Linux</dt>
-                        <dd>There is no macOS build yet. Linux installs with the script above.</dd>
-                    </div>
-                    <div>
-                        <dt>Unsigned installer</dt>
-                        <dd>Windows SmartScreen may warn when you run it.</dd>
-                    </div>
-                    <div>
-                        <dt>Part of the VS Code API</dt>
-                        <dd>Extensions that rely on webviews start, but those parts don't show.</dd>
-                    </div>
-                    <div>
-                        <dt>Bring some servers</dt>
-                        <dd>rust-analyzer, gopls, clangd and a few others are used once they are on your
-                            <code>PATH</code>.
-                        </dd>
-                    </div>
-                    <div>
-                        <dt>Partial reopening</dt>
-                        <dd>Bracer restores open files and carets, not unsaved edits, and only the first editor group's
-                            tabs.</dd>
-                    </div>
-                </dl>
-            </div>
-        </section>
-
-        <section class="get" id="get">
-            <div class="wrap">
-                <div class="panel">
-                    <h2 class="section-title">Get Bracer.</h2>
-                    <div class="ways">
-                        <div class="way">
-                            <h3>Download</h3>
-                            <p>Windows 10 or 11. Installs for your user only, with no admin prompt, and offers <em>Open
-                                    with Bracer</em> in the right-click menu, a desktop icon, and <code>bracer</code> on
-                                your <code>PATH</code>.</p>
-                            <a class="btn btn-white"
-                                href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.5.1/Bracer-Setup-0.5.1.exe"
-                                rel="noopener">Download for Windows</a>
-                            <p class="small">Bracer-Setup-0.5.1. Uninstall from Settings, Apps.</p>
-                        </div>
-                        <div class="way">
-                            <h3>Read the source</h3>
-                            <p>A Rust workspace: a text engine, syntax, a language-server client, an extension host and
-                                the GPUI app. Free and open source under the MIT license.</p>
-                            <a class="btn btn-ghost" href="https://github.com/sukantamajhi/forge-ide"
-                                rel="noopener">Star on GitHub</a>
-                            <p class="small">Build it with <code>cargo run -p forge-app</code>.</p>
-                        </div>
-                        <div class="way">
-                            <h3>Join early access</h3>
-                            <p>One short email when a release lands. Nothing else, and you can leave any time.</p>
-                            <form id="waitlist" novalidate>
-                                <label for="email">Email address</label>
-                                <div class="row-form">
-                                    <input id="email" name="email" type="email" autocomplete="email"
-                                        placeholder="you@example.com" required>
-                                    <button class="btn btn-white" type="submit">Join</button>
-                                </div>
-                                <p id="waitlist-status" class="small" role="status" aria-live="polite"></p>
-                            </form>
-                        </div>
-                    </div>
-                    <div class="linux-install">
-                        <div>
-                            <h3>Linux</h3>
-                            <p>Run this in a terminal. It picks the right files for your distribution and puts
-                                <code>bracer</code> on your <code>PATH</code>.</p>
-                        </div>
-                        <code class="install-cmd">curl -fsSL __SITE_URL__/install.sh | sh</code>
-                    </div>
-                </div>
-            </div>
-        </section>
-    </main>
-
-    <footer class="foot">
-        <div class="wrap foot-row">
-            <a class="brand" href="#top"><img src="assets/bracer-logo.svg" alt="" width="26"
-                    height="26"><span>Bracer</span></a>
-            <p>Free and open source under the MIT license. Interface icons are VS Code's Codicons,
-                &copy; Microsoft, CC BY 4.0.</p>
+      <div class="wrap viewer">
+        <div class="views" role="tablist" aria-label="Views of Bracer">
+          <button type="button" role="tab" id="tab-editor" aria-controls="view-editor" aria-selected="true">Editor</button>
+          <button type="button" role="tab" id="tab-git" aria-controls="view-git" aria-selected="false" tabindex="-1">Git</button>
+          <button type="button" role="tab" id="tab-debugger" aria-controls="view-debugger" aria-selected="false" tabindex="-1">Debugger</button>
+          <button type="button" role="tab" id="tab-extensions" aria-controls="view-extensions" aria-selected="false" tabindex="-1">Extensions</button>
+          <button type="button" role="tab" id="tab-claude" aria-controls="view-claude" aria-selected="false" tabindex="-1">Claude</button>
         </div>
-    </footer>
+<div class="view is-on" role="tabpanel" id="view-editor" aria-labelledby="tab-editor">
+<figure class="shot">
+  <div class="frame">
+    <picture class="on-light">
+      <source media="(max-width: 40rem)" srcset="/assets/shots/narrow-light.webp" width="624" height="891">
+      <img src="/assets/shots/hero-light.webp" width="1584" height="991" loading="lazy" fetchpriority="high" alt="Bracer with a Rust file open: the file explorer and outline on the left, highlighted code in the middle, a minimap on the right.">
+    </picture>
+    <picture class="on-dark">
+      <source media="(max-width: 40rem)" srcset="/assets/shots/narrow-dark.webp" width="624" height="891">
+      <img src="/assets/shots/hero-dark.webp" width="1584" height="991" loading="lazy" fetchpriority="high" alt="Bracer with a Rust file open: the file explorer and outline on the left, highlighted code in the middle, a minimap on the right.">
+    </picture>
+  </div>
+  <figcaption>One of Bracer’s own source files. The outline follows the caret, and names, types and keywords are coloured as you read.</figcaption>
+</figure>
+</div>
+<div class="view" role="tabpanel" id="view-git" aria-labelledby="tab-git">
+<figure class="shot">
+  <div class="frame crop" style="--cx: -11.5rem; --cy: 0px; --ch: 20rem">
+    <img class="on-light" src="/assets/shots/diff-light.webp" width="1424" height="891" loading="lazy" decoding="async" alt="Source Control in Bracer: staged and changed files on the left, a side-by-side diff with Stage Hunk and Discard Hunk buttons on the right.">
+    <img class="on-dark" src="/assets/shots/diff-dark.webp" width="1424" height="891" loading="lazy" decoding="async" alt="Source Control in Bracer: staged and changed files on the left, a side-by-side diff with Stage Hunk and Discard Hunk buttons on the right.">
+  </div>
+  <figcaption>Stage a file, a block or single lines. Diffs keep the colours of the language and mark the part of a line that changed.</figcaption>
+</figure>
+</div>
+<div class="view" role="tabpanel" id="view-debugger" aria-labelledby="tab-debugger">
+<figure class="shot">
+  <div class="frame crop" style="--cx: -11.5rem; --cy: -4rem; --ch: 27rem">
+    <img class="on-light" src="/assets/shots/debug-light.webp" width="1424" height="891" loading="lazy" decoding="async" alt="Bracer paused on a breakpoint in a JavaScript file, with variables, the call stack and the debug console below the code.">
+    <img class="on-dark" src="/assets/shots/debug-dark.webp" width="1424" height="891" loading="lazy" decoding="async" alt="Bracer paused on a breakpoint in a JavaScript file, with variables, the call stack and the debug console below the code.">
+  </div>
+  <figcaption>Press <kbd>F5</kbd> to run Python, Node or Rust under a debugger, with the variables and call stack under your code.</figcaption>
+</figure>
+</div>
+<div class="view" role="tabpanel" id="view-extensions" aria-labelledby="tab-extensions">
+<figure class="shot">
+  <div class="frame crop" style="--cx: -11.5rem; --cy: 0px; --ch: 20rem">
+    <img class="on-light" src="/assets/shots/ext-light.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The Extensions view searching Open VSX for Prettier, with the page of the extension open in a tab.">
+    <img class="on-dark" src="/assets/shots/ext-dark.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The Extensions view searching Open VSX for Prettier, with the page of the extension open in a tab.">
+  </div>
+  <figcaption>Search Open VSX and install without leaving the window. An extension’s page opens in a tab.</figcaption>
+</figure>
+</div>
+<div class="view" role="tabpanel" id="view-claude" aria-labelledby="tab-claude">
+<figure class="shot">
+  <div class="frame crop" style="--cx: -28.5rem; --cy: 0px; --ch: 20rem">
+    <img class="on-light" src="/assets/shots/claude-light.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The Claude chat open beside a JavaScript file.">
+    <img class="on-dark" src="/assets/shots/claude-dark.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The Claude chat open beside a JavaScript file.">
+  </div>
+  <figcaption>A chat with Claude Code beside the editor. It uses your own sign-in and asks before it changes a file or runs a command.</figcaption>
+</figure>
+</div>
+      </div>
+    </section>
 
-    <script src="js/main.js" defer></script>
+    <section class="part">
+      <div class="wrap side-by">
+        <div>
+          <h2>The keys you already know</h2>
+          <p class="lead">Bracer uses VS Code’s command names and default shortcuts, so there is little to relearn. Change any of them in <code>keybindings.json</code>.</p>
+          <p class="more"><a href="/features/#shortcuts">See every shortcut</a></p>
+        </div>
+        <div class="finder">
+  <div class="finder-in">
+    <label for="find-home">Find a command</label>
+    <input id="find-home" type="search" placeholder="Try a name or a key, such as fold or ctrl+k" autocomplete="off" spellcheck="false">
+    <span class="sr" role="status"></span>
+  </div>
+  <div><ul>
+    <li><span>Go to File...</span><span class="keys"><kbd>Ctrl+P</kbd></span></li>
+    <li><span>Show All Commands</span><span class="keys"><kbd>Ctrl+Shift+P</kbd></span></li>
+    <li><span>Add Selection To Next Find Match</span><span class="keys"><kbd>Ctrl+D</kbd></span></li>
+    <li><span>Find in Files</span><span class="keys"><kbd>Ctrl+Shift+F</kbd></span></li>
+    <li><span>Go to Definition</span><span class="keys"><kbd>F12</kbd></span></li>
+    <li><span>Rename Symbol</span><span class="keys"><kbd>F2</kbd></span></li>
+    <li><span>Quick Fix...</span><span class="keys"><kbd>Ctrl+.</kbd></span></li>
+    <li><span>Toggle Terminal</span><span class="keys"><kbd>Ctrl+`</kbd></span></li>
+    <li><span>Split Editor</span><span class="keys"><kbd>Ctrl+\</kbd></span></li>
+  </ul></div>
+  <p class="none" hidden>No command has that name or key.</p>
+</div>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="wrap">
+        <h2>The hard parts of Git, in the window</h2>
+        <p class="lead">Bracer runs your own <code>git</code>, and gives a page to the jobs that usually send you to another tool.</p>
+        <div class="rows">
+          <div class="row">
+            <figure class="shot">
+  <div class="frame crop" style="--cx: -11.5rem; --cy: 0px; --ch: 16rem; --ratio: 1096 / 425">
+    <img class="on-light" src="/assets/shots/conflict-light.webp" width="1424" height="551" loading="lazy" decoding="async" alt="The Resolve Conflicts page: each conflict shows the current change, the common ancestor and the incoming change in three columns, with buttons to accept one.">
+    <img class="on-dark" src="/assets/shots/conflict-dark.webp" width="1424" height="551" loading="lazy" decoding="async" alt="The Resolve Conflicts page: each conflict shows the current change, the common ancestor and the incoming change in three columns, with buttons to accept one.">
+  </div>
+</figure>
+            <div>
+              <h3>Merge conflicts</h3>
+              <p>See your side, their side and what both started from. Accept one, take both, or write the result yourself.</p>
+            </div>
+          </div>
+          <div class="row">
+            <figure class="shot">
+  <div class="frame crop" style="--cx: -11.5rem; --cy: 0px; --ch: 16rem; --ratio: 1096 / 460">
+    <img class="on-light" src="/assets/shots/rebase-light.webp" width="1424" height="631" loading="lazy" decoding="async" alt="The Interactive Rebase page: a list of commits, each with pick, reword, edit, squash, fixup and drop buttons.">
+    <img class="on-dark" src="/assets/shots/rebase-dark.webp" width="1424" height="631" loading="lazy" decoding="async" alt="The Interactive Rebase page: a list of commits, each with pick, reword, edit, squash, fixup and drop buttons.">
+  </div>
+</figure>
+            <div>
+              <h3>Interactive rebase</h3>
+              <p>Reorder, squash, reword or drop commits with buttons. Nothing changes until you press Start Rebase.</p>
+            </div>
+          </div>
+        </div>
+        <p class="more"><a href="/features/#git">Everything Bracer does with Git</a></p>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="wrap">
+        <h2>Your extensions, mostly</h2>
+        <p class="lead">Extensions install from Open VSX or a <code>.vsix</code> file. Bracer has its own version of the <code>vscode</code> API, and part of it is still missing.</p>
+        <div class="pair">
+          <div>
+            <h3>Works today</h3>
+            <ul class="list">
+  <li>Colour themes, file icon themes and product icon themes</li>
+  <li>Languages, TextMate grammars and snippets</li>
+  <li>Commands, status bar items, output channels and problems</li>
+  <li>Completion, hover, go to definition, formatting and quick fixes</li>
+  <li>Trees in the sidebar, with their buttons and menus</li>
+</ul>
+          </div>
+          <div>
+            <h3>Not there yet</h3>
+            <ul class="list missing">
+  <li>Webviews, notebooks and the terminal API</li>
+  <li>Rename, references and Code Lens from an extension</li>
+  <li>Debuggers, tasks and sign-in from an extension</li>
+</ul>
+            <p class="note">Few extensions have been tried so far. One that calls a missing part still starts, and that part does nothing. Running extension code needs Node.js.</p>
+          </div>
+        </div>
+        <p class="more"><a href="/features/#extensions">Extension support in detail</a></p>
+      </div>
+    </section>
+
+    <section class="part">
+      <div class="wrap side-by">
+        <div>
+          <h2>It is early</h2>
+          <p class="lead">Bracer is at version 0.5.1 and changes often. These are the limits people meet first.</p>
+          <p class="more"><a href="/features/#not-yet">The full list of what is missing</a></p>
+        </div>
+        <ul class="list missing">
+  <li>There is no macOS version.</li>
+  <li>The Windows installer is not signed, so SmartScreen may warn you.</li>
+  <li>The Linux packages pass the automatic tests, but have not been tried on a real Linux desktop yet.</li>
+  <li>Files must be UTF-8 and smaller than 64 MB.</li>
+  <li>Some language servers, such as rust-analyzer and gopls, are ones you install yourself.</li>
+</ul>
+      </div>
+    </section>
+
+    <section class="part" id="get">
+      <div class="wrap">
+        <h2>Get Bracer</h2>
+        <div class="ways">
+          <div class="way">
+            <div>
+              <h3>Windows 10 and 11</h3>
+              <p>Installs for your account only, with no administrator prompt.</p>
+            </div>
+            <a class="btn btn-main" href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.5.1/Bracer-Setup-0.5.1.exe"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg><span>Download for Windows</span></a>
+          </div>
+          <div class="way">
+            <div>
+              <h3>Linux</h3>
+              <p>Installs for your user, without root. There is also a <a href="/install/#ubuntu-and-debian">.deb for Ubuntu and Debian</a>.</p>
+            </div>
+            <div class="cmd"><pre><code data-install>curl -fsSL __SITE_URL__/install.sh | sh</code></pre><button type="button" class="copy" aria-live="polite">Copy</button></div>
+          </div>
+          <div class="way">
+            <div>
+              <h3>Hear about new versions</h3>
+              <p>On GitHub, choose Watch, then Custom, then Releases. GitHub tells you when a version is out.</p>
+            </div>
+            <a class="btn btn-plain" href="https://github.com/sukantamajhi/forge-ide">Open the repository</a>
+          </div>
+        </div>
+        <p class="more"><a href="/install/">Requirements, upgrading and uninstalling</a></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="foot-about">
+        <a class="brand" href="/"><img src="/assets/bracer-logo.svg" alt="" width="30" height="30">Bracer</a>
+        <p>A code editor for Windows and Linux. Free and open source under the MIT license.</p>
+        <p>Interface icons are VS Code’s Codicons, © Microsoft, CC BY 4.0.</p>
+      </div>
+      <div>
+        <h2>Bracer</h2>
+        <ul>
+          <li><a href="/features/">Features</a></li>
+          <li><a href="/install/">Install and upgrade</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+          <li><a href="/features/#not-yet">What is missing</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="https://github.com/sukantamajhi/forge-ide">Source on GitHub</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide/issues/new/choose">Report a problem</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide/releases">All releases</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide/blob/main/docs/ARCHITECTURE.md">How it is built</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
 </body>
-
 </html>

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Changelog | Bracer</title>
+  <meta name="description" content="What changed in each version of the Bracer code editor, from the first release as Forge to today.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="__SITE_URL__/changelog/">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eeeff2">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1d24">
+  <meta property="og:site_name" content="Bracer">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="__SITE_URL__/changelog/">
+  <meta property="og:title" content="Changelog | Bracer">
+  <meta property="og:description" content="What changed in each version of the Bracer code editor, from the first release as Forge to today.">
+  <meta property="og:image" content="__SITE_URL__/assets/og-bracer.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Bracer code editor with a Rust file open.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/assets/bracer-logo.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/geist-400.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/fonts/geist-600.ttf" as="font" type="font/ttf" crossorigin>
+  <script src="/js/theme.js?v=1"></script>
+  <link rel="stylesheet" href="/css/site.css?v=1">
+  <script src="/js/site.js?v=1" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="/"><img src="/assets/bracer-logo.svg" alt="" width="30" height="30">Bracer</a>
+      <nav aria-label="Main">
+        <ul id="site-menu" class="site-menu" popover>
+          <li><a href="/features/">Features</a></li>
+          <li><a href="/install/">Install</a></li>
+          <li><a href="/changelog/" aria-current="page">Changelog</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide">GitHub</a></li>
+        </ul>
+      </nav>
+      <button type="button" class="icon-btn theme-btn"><svg class="on-dark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/></svg><svg class="on-light" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><span class="sr">Switch theme</span></button>
+      <a class="btn btn-main" href="/install/">Get Bracer</a>
+      <button type="button" class="icon-btn menu-btn" popovertarget="site-menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="wrap page-head">
+      <h1>Changelog</h1>
+      <p class="lead">What changed in each version. To get the newest, see <a href="/install/#upgrade">how to upgrade</a>.</p>
+    </div>
+    <div class="wrap doc">
+      <details class="outline" open>
+        <summary>On this page</summary>
+        <nav aria-label="On this page"><ul>
+        <li><a href="#v0-5-1">Bracer 0.5.1</a></li>
+        <li><a href="#v0-5-0">Bracer 0.5.0</a></li>
+        <li><a href="#v0-4-0">Bracer 0.4.0</a></li>
+        <li><a href="#v0-3-0">Bracer 0.3.0</a></li>
+        <li><a href="#v0-2-0">Forge 0.2.0</a></li>
+        <li><a href="#v0-1-0">Forge 0.1.0</a></li>
+        </ul></nav>
+      </details>
+      <div class="doc-body">
+      <section aria-labelledby="v0-5-1">
+<h2 id="v0-5-1">Bracer 0.5.1</h2>
+<p class="release-meta"><time datetime="2026-12-31">31 December 2026</time></p>
+<p>Node.js and other tools are found again in the terminal on Windows. Nothing changed for Linux, so you can skip this version there.</p>
+<h3>Fixed</h3>
+<ul class="bullets">
+  <li>When the setup opened Bracer, programs reached through a link were missing from the terminal, extensions and language servers. This hid Node.js installed with nvm, and tools installed with winget, such as <code>make</code>.</li>
+</ul>
+<p style="margin-top: 1.5rem"><a href="https://github.com/sukantamajhi/forge-ide/releases/tag/v0.5.1">Files and full notes on GitHub</a></p>
+      </section>
+
+      <section aria-labelledby="v0-5-0">
+<h2 id="v0-5-0">Bracer 0.5.0</h2>
+<p class="release-meta"><time datetime="2026-12-30">30 December 2026</time></p>
+<p>Extensions can show their own views. VS Code extensions with trees in the sidebar, such as Makefile Tools and CMake Tools, now show them in Bracer.</p>
+<h3>Views of extensions</h3>
+<ul class="bullets">
+  <li>An extension’s views get an icon at the top of the sidebar, and <strong>View: Show</strong> commands in the palette.</li>
+  <li>Extensions can add sections to the Explorer and Source Control. They stay closed until you open them.</li>
+  <li>Trees have icons, descriptions, check boxes, buttons, right-click menus and keyboard control.</li>
+  <li>Empty views show the text and buttons the extension has for them.</li>
+</ul>
+<h3>Fixed</h3>
+<ul class="bullets">
+  <li>Extensions that wait for a file in the folder, such as <code>CMakeLists.txt</code>, never started.</li>
+  <li>Extensions could not read a group of settings at once.</li>
+  <li>Extensions that also use debugging, tasks or sign-in stopped as they started. Bracer now ignores those calls.</li>
+</ul>
+<p style="margin-top: 1.5rem"><a href="https://github.com/sukantamajhi/forge-ide/releases/tag/v0.5.0">Files and full notes on GitHub</a></p>
+      </section>
+
+      <section aria-labelledby="v0-4-0">
+<h2 id="v0-4-0">Bracer 0.4.0</h2>
+<p class="release-meta"><time datetime="2026-12-30">30 December 2026</time></p>
+<p>Easier to use, with better Git tools. The whole window can be used from the keyboard, diffs have colours, and conflicts and rebases can be handled in the app.</p>
+<h3>Git</h3>
+<ul class="bullets">
+  <li>Interactive rebase can stop at a commit so you can change it, or pause between commits.</li>
+  <li>Conflicts: accept the base version or write the result yourself. The page shows where the sides differ.</li>
+  <li>Diffs have syntax colours and mark the changed part of a line.</li>
+</ul>
+<h3>Code</h3>
+<ul class="bullets">
+  <li>Peek Definition opens a window under your line.</li>
+  <li>Call and type hierarchies are a tree you open level by level.</li>
+  <li>Hover cards show formatted text with coloured code, and the problems on the line first.</li>
+  <li>Breadcrumbs show the symbols around the caret, and each part opens a list.</li>
+  <li>Pictures open in a tab, with zoom and their size.</li>
+</ul>
+<h3>The window</h3>
+<ul class="bullets">
+  <li>Settings has a search box and more settings.</li>
+  <li><kbd>F6</kbd> goes round the parts of the window, and <kbd>Tab</kbd> and the arrows go through their buttons.</li>
+  <li>Notifications show failures and warnings until you have seen them.</li>
+  <li>Delete, Discard, Move and Replace ask in a dialog.</li>
+  <li>The command palette starts with the commands you used last.</li>
+</ul>
+<h3>Fixed</h3>
+<ul class="bullets">
+  <li>New commit messages were lost when a rebase stopped for a conflict.</li>
+  <li>Problem underlines stayed on the old line while you typed.</li>
+  <li>Check for Updates could fail on networks shared by many people.</li>
+</ul>
+<h3>Linux</h3>
+<ul class="bullets">
+  <li>API keys for OpenAI and Gemini are kept in the login keyring.</li>
+  <li><strong>Show in Files</strong> selects the file, and every file named on the command line opens.</li>
+</ul>
+<p style="margin-top: 1.5rem"><a href="https://github.com/sukantamajhi/forge-ide/releases/tag/v0.4.0">Files and full notes on GitHub</a></p>
+      </section>
+
+      <section aria-labelledby="v0-3-0">
+<h2 id="v0-3-0">Bracer 0.3.0</h2>
+<p class="release-meta"><time datetime="2026-12-30">30 December 2026</time></p>
+<p>Forge is now Bracer. New name, new logo, same editor. Your settings, extensions and unsaved edits carry over.</p>
+<h3>New</h3>
+<ul class="bullets">
+  <li>Check for Updates in the Help menu. On Windows it downloads, checks and installs the new version, then reopens your folder.</li>
+  <li>Claude chat in a panel beside the editor, with permission prompts, edit diffs and saved conversations.</li>
+  <li>Extensions can supply completion, hover, go to definition, formatting and code actions.</li>
+  <li><code>launch.json</code> configurations, conditional breakpoints, logpoints and watch expressions.</li>
+  <li>A tests panel for Rust and Python, and tasks from <code>.vscode/tasks.json</code>.</li>
+  <li>Symbol search across the project, Peek Definition, call and type hierarchies, and Code Lens.</li>
+  <li>Several folders in one window.</li>
+  <li>A Linux install script.</li>
+</ul>
+<h3>Better</h3>
+<ul class="bullets">
+  <li>Closing a file with unsaved changes asks: Save, Don’t Save or Cancel.</li>
+  <li>Lists have scrollbars, and you can click suggestions.</li>
+  <li>Search results show line numbers and the text around each match.</li>
+  <li>Small windows keep room for the editor.</li>
+  <li>Text and icons are easier to read in all three themes.</li>
+</ul>
+<p style="margin-top: 1.5rem"><a href="https://github.com/sukantamajhi/forge-ide/releases/tag/v0.3.0">Files and full notes on GitHub</a></p>
+      </section>
+
+      <section aria-labelledby="v0-2-0">
+<h2 id="v0-2-0">Forge 0.2.0</h2>
+<p class="release-meta"><time datetime="2026-11-01">1 November 2026</time></p>
+<p>Text boxes that behave as you expect, and the first Linux build.</p>
+<h3>New</h3>
+<ul class="bullets">
+  <li>Text boxes support clicking, selecting, copying, undo and a right-click menu.</li>
+  <li><strong>Git: Pull from</strong> picks a branch of a remote and merges it into yours.</li>
+  <li>Extension icons from Open VSX show in the Extensions view.</li>
+  <li>The first build for Linux.</li>
+</ul>
+<p style="margin-top: 1.5rem"><a href="https://github.com/sukantamajhi/forge-ide/releases/tag/v0.2.0">Files and full notes on GitHub</a></p>
+      </section>
+
+      <section aria-labelledby="v0-1-0">
+<h2 id="v0-1-0">Forge 0.1.0</h2>
+<p class="release-meta"><time datetime="2026-10-30">30 October 2026</time></p>
+<p>The first release, for Windows.</p>
+<h3>In it</h3>
+<ul class="bullets">
+  <li>Editing with several cursors, find and replace, folding, Emmet and about 280 snippets.</li>
+  <li>Quick Open, the command palette, symbols, split editors and Zen mode.</li>
+  <li>Git with partial staging, side-by-side diffs, conflicts, interactive rebase and a commit graph.</li>
+  <li>A terminal, debugging for Python, Node and Rust, and extensions from Open VSX.</li>
+  <li>Previews for Markdown, CSV and pictures.</li>
+</ul>
+<p style="margin-top: 1.5rem"><a href="https://github.com/sukantamajhi/forge-ide/releases/tag/v0.1.0">Files and full notes on GitHub</a></p>
+      </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="foot-about">
+        <a class="brand" href="/"><img src="/assets/bracer-logo.svg" alt="" width="30" height="30">Bracer</a>
+        <p>A code editor for Windows and Linux. Free and open source under the MIT license.</p>
+        <p>Interface icons are VS Code’s Codicons, © Microsoft, CC BY 4.0.</p>
+      </div>
+      <div>
+        <h2>Bracer</h2>
+        <ul>
+          <li><a href="/features/">Features</a></li>
+          <li><a href="/install/">Install and upgrade</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+          <li><a href="/features/#not-yet">What is missing</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="https://github.com/sukantamajhi/forge-ide">Source on GitHub</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide/issues/new/choose">Report a problem</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide/releases">All releases</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide/blob/main/docs/ARCHITECTURE.md">How it is built</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

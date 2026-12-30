@@ -5,6 +5,8 @@ server {
     root /usr/share/nginx/html;
     index index.html;
     server_tokens off;
+    # /features becomes /features/ with a relative address: the port here is not the public one.
+    absolute_redirect off;
 
     gzip on;
     gzip_comp_level 6;
@@ -25,7 +27,7 @@ server {
     }
 
     # nginx drops server-level headers in a location that sets its own, so each one includes the shared set.
-    location = /index.html {
+    location ~ \.html$ {
         include /etc/nginx/snippets/security-headers.conf;
         # Always revalidate HTML via ETag; browsers re-download only when the file changes.
         add_header Cache-Control "no-cache, must-revalidate" always;
@@ -52,8 +54,8 @@ server {
     }
 
     # CSS, JS, WebP images, SVG and ICO: 1 year immutable.
-    # These files are small enough that a 1-year cache is safe — bump the
-    # filename (e.g. style.v2.css) whenever content changes.
+    # The pages ask for site.css?v=1: raise that number in every page when the CSS or JS changes,
+    # and give a changed picture a new name.
     location ~* \.(?:css|js|webp|svg|ico)$ {
         include /etc/nginx/snippets/security-headers.conf;
         add_header Cache-Control "public, max-age=31536000, immutable" always;

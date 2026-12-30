@@ -17,7 +17,7 @@ edit() { # edit FILE SED-ARGS...
   cat "$tmp" > "$file"
 }
 
-for f in index.html robots.txt sitemap.xml; do
+for f in index.html features/index.html install/index.html changelog/index.html robots.txt sitemap.xml; do
   edit "$root/$f" "s|__SITE_URL__|${base}|g"
 done
 if [ -z "$base" ]; then

@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Features | Bracer</title>
+  <meta name="description" content="Everything Bracer can do: editing, search, language features, Git, debugging, terminal, Claude chat, extensions, previews and every shortcut, and what is still missing.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="__SITE_URL__/features/">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eeeff2">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1d24">
+  <meta property="og:site_name" content="Bracer">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="__SITE_URL__/features/">
+  <meta property="og:title" content="Features | Bracer">
+  <meta property="og:description" content="Everything Bracer can do: editing, search, language features, Git, debugging, terminal, Claude chat, extensions, previews and every shortcut, and what is still missing.">
+  <meta property="og:image" content="__SITE_URL__/assets/og-bracer.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Bracer code editor with a Rust file open.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/assets/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/assets/bracer-logo.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/fonts/geist-400.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="/assets/fonts/geist-600.ttf" as="font" type="font/ttf" crossorigin>
+  <script src="/js/theme.js?v=1"></script>
+  <link rel="stylesheet" href="/css/site.css?v=1">
+  <script src="/js/site.js?v=1" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="/"><img src="/assets/bracer-logo.svg" alt="" width="30" height="30">Bracer</a>
+      <nav aria-label="Main">
+        <ul id="site-menu" class="site-menu" popover>
+          <li><a href="/features/" aria-current="page">Features</a></li>
+          <li><a href="/install/">Install</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide">GitHub</a></li>
+        </ul>
+      </nav>
+      <button type="button" class="icon-btn theme-btn"><svg class="on-dark" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4"/></svg><svg class="on-light" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/></svg><span class="sr">Switch theme</span></button>
+      <a class="btn btn-main" href="/install/">Get Bracer</a>
+      <button type="button" class="icon-btn menu-btn" popovertarget="site-menu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <div class="wrap page-head">
+      <h1>What Bracer can do</h1>
+      <p class="lead">Everything here is in the version you download today. Features marked <span class="tag">Early</span> work in part or have had little testing.</p>
+    </div>
+    <div class="wrap doc">
+      <details class="outline" open>
+        <summary>On this page</summary>
+        <nav aria-label="On this page"><ul>
+        <li><a href="#editing">Editing</a></li>
+        <li><a href="#navigation">Finding your way</a></li>
+        <li><a href="#languages">Language features</a></li>
+        <li><a href="#git">Git</a></li>
+        <li><a href="#debugging">Debugging, tests and tasks</a></li>
+        <li><a href="#terminal">Terminal</a></li>
+        <li><a href="#claude">Claude chat</a></li>
+        <li><a href="#extensions">Extensions</a></li>
+        <li><a href="#previews">Previews and other files</a></li>
+        <li><a href="#window">The window</a></li>
+        <li><a href="#shortcuts">Shortcuts</a></li>
+        <li><a href="#not-yet">What is missing</a></li>
+        </ul></nav>
+      </details>
+      <div class="doc-body">
+      <section aria-labelledby="editing">
+<h2 id="editing">Editing</h2>
+<p>Typing, selecting and changing code, with the shortcuts you have in VS Code.</p>
+<dl class="facts">
+  <div>
+    <dt>Several cursors <kbd>Ctrl+D</kbd></dt>
+    <dd>Add the next match, every match with <kbd>Ctrl+Shift+L</kbd>, or a line above and below with <kbd>Ctrl+Alt+Up</kbd> and <kbd>Down</kbd>.</dd>
+  </div>
+  <div>
+    <dt>Whole lines <kbd>Alt+Up</kbd></dt>
+    <dd>Move, copy, join, sort, delete and indent lines without selecting them first.</dd>
+  </div>
+  <div>
+    <dt>Expand selection <kbd>Shift+Alt+Right</kbd></dt>
+    <dd>Grows by syntax: the word, the call, the statement, the block. It shrinks back the same way.</dd>
+  </div>
+  <div>
+    <dt>Find and replace <kbd>Ctrl+F</kbd></dt>
+    <dd>Match case, whole word and regular expressions, with capture groups in the replacement.</dd>
+  </div>
+  <div>
+    <dt>Snippets <kbd>Tab</kbd></dt>
+    <dd>About 280 built in, plus your own and those from extensions. Tab stops, mirrored text, choices and variables work.</dd>
+  </div>
+  <div>
+    <dt>Emmet <kbd>Tab</kbd></dt>
+    <dd>Expands abbreviations in HTML, JSX and CSS, such as <code>ul&gt;li.item$*3</code>.</dd>
+  </div>
+  <div>
+    <dt>Tags in pairs</dt>
+    <dd>HTML and JSX tags close themselves, and renaming one end renames the other.</dd>
+  </div>
+  <div>
+    <dt>Brackets</dt>
+    <dd>Pairs are coloured by depth, close themselves, and wrap what you have selected.</dd>
+  </div>
+  <div>
+    <dt>Folding and sticky scroll <kbd>Ctrl+Shift+[</kbd></dt>
+    <dd>Fold any block. The lines that open the block you are in stay at the top.</dd>
+  </div>
+  <div>
+    <dt>Comments <kbd>Ctrl+/</kbd></dt>
+    <dd>Uses the comment style of the code under the caret, also for scripts inside HTML.</dd>
+  </div>
+  <div>
+    <dt>Auto save</dt>
+    <dd>Save after a pause or when you switch files. Trim spaces and format as you save.</dd>
+  </div>
+  <div>
+    <dt>Nothing lost</dt>
+    <dd>Unsaved edits and untitled files come back when you open the folder again, even after a crash.</dd>
+  </div>
+</dl>
+      </section>
+
+      <section aria-labelledby="navigation">
+<h2 id="navigation">Finding your way</h2>
+<p>Reach any file, symbol or command from the keyboard.</p>
+<dl class="facts">
+  <div>
+    <dt>Go to file <kbd>Ctrl+P</kbd></dt>
+    <dd>Type part of a name. Start with <code>&gt;</code> for commands, <code>:</code> for a line, <code>@</code> for symbols.</dd>
+  </div>
+  <div>
+    <dt>Command palette <kbd>Ctrl+Shift+P</kbd></dt>
+    <dd>Every command with its shortcut. The ones you used last come first.</dd>
+  </div>
+  <div>
+    <dt>Find in files <kbd>Ctrl+Shift+F</kbd></dt>
+    <dd>Respects <code>.gitignore</code>. Replacing across files asks before it changes anything.</dd>
+  </div>
+  <div>
+    <dt>Symbols <kbd>Ctrl+Shift+O</kbd></dt>
+    <dd>Jump to a symbol in the file, or in the whole project with <kbd>Ctrl+T</kbd>.</dd>
+  </div>
+  <div>
+    <dt>Outline and breadcrumbs</dt>
+    <dd>A tree of the file’s symbols that follows the caret, and a path above the code you can click.</dd>
+  </div>
+  <div>
+    <dt>Back and forward <kbd>Alt+Left</kbd></dt>
+    <dd>Return to where you were before a jump. <kbd>Ctrl+Shift+T</kbd> reopens a closed tab.</dd>
+  </div>
+  <div>
+    <dt>Split editors and tabs <kbd>Ctrl+\</kbd></dt>
+    <dd>Drag tabs between groups, pin them, and close others, saved or all.</dd>
+  </div>
+  <div>
+    <dt>Compare files</dt>
+    <dd>See the difference between the open file and any other, unsaved changes included.</dd>
+  </div>
+  <div>
+    <dt>Zen mode <kbd>Ctrl+K Z</kbd></dt>
+    <dd>Hides the sidebar and panel. The same keys bring them back.</dd>
+  </div>
+</dl>
+      </section>
+
+      <section aria-labelledby="languages">
+<h2 id="languages">Language features</h2>
+<p>Language servers supply completion, errors and navigation. Syntax highlighting is built in and needs none.</p>
+<dl class="facts">
+  <div>
+    <dt>Completion <kbd>Ctrl+Space</kbd></dt>
+    <dd>Suggestions from the language server and your snippets. Without a server, words from the file.</dd>
+  </div>
+  <div>
+    <dt>Problems <kbd>F8</kbd></dt>
+    <dd>Errors and warnings under the code and in one list. <kbd>F8</kbd> goes to the next.</dd>
+  </div>
+  <div>
+    <dt>Definition <kbd>F12</kbd></dt>
+    <dd>Go there, or press <kbd>Alt+F12</kbd> to read it in a window under your line.</dd>
+  </div>
+  <div>
+    <dt>References and rename <kbd>F2</kbd></dt>
+    <dd>List every use with <kbd>Shift+F12</kbd>, or rename them all.</dd>
+  </div>
+  <div>
+    <dt>Quick fixes <kbd>Ctrl+.</kbd></dt>
+    <dd>The fixes the language server offers for the problem under the caret.</dd>
+  </div>
+  <div>
+    <dt>Formatting <kbd>Shift+Alt+F</kbd></dt>
+    <dd>The file, the selection, or on save. You can set it for each language.</dd>
+  </div>
+  <div>
+    <dt>Calls and types <kbd>Shift+Alt+H</kbd></dt>
+    <dd>A tree of what calls a function, what it calls, and the types above and below.</dd>
+  </div>
+  <div>
+    <dt>Inlay hints</dt>
+    <dd>Inferred types and parameter names inside the line, when the server offers them.</dd>
+  </div>
+  <div>
+    <dt>Code Lens <span class="tag">Early</span></dt>
+    <dd>Shown at the end of the line. Clicking one does nothing yet.</dd>
+  </div>
+</dl><figure class="shot">
+  <div class="frame crop" style="--cx: -11.5rem; --cy: 0px; --ch: 24rem">
+    <img class="on-light" src="/assets/shots/peek-light.webp" width="1424" height="891" loading="lazy" decoding="async" alt="Peek Definition open under a line of JavaScript, showing the function being called.">
+    <img class="on-dark" src="/assets/shots/peek-dark.webp" width="1424" height="891" loading="lazy" decoding="async" alt="Peek Definition open under a line of JavaScript, showing the function being called.">
+  </div>
+  <figcaption>Peek Definition on a call, without leaving the line.</figcaption>
+</figure>
+<h3>Highlighting</h3>
+<p>29 languages and kinds of file: Rust, JavaScript, JSX, TypeScript, TSX, JSON, HTML, CSS, SCSS and Less, XML, YAML, TOML, Markdown, Python, Shell, Go, C, C++, Java, C#, PHP, Ruby, Lua, SQL, <code>.env</code>, INI, Dockerfile, Makefile, ignore files and diffs. Extensions add more.</p>
+<h3>Language servers</h3>
+<p>Run <strong>Language Servers: Manage and Install</strong> from the command palette. Bracer keeps the ones it installs in its own folder.</p>
+<div class="table"><table class="stack">
+  <thead><tr><th scope="col">Setup</th><th scope="col">Languages</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Bracer installs it</th><td>TypeScript and JavaScript, HTML, CSS, JSON, YAML, Shell, Python, Dockerfile, PHP, Markdown, and XML (needs Java)</td></tr>
+    <tr><th scope="row">You install it, Bracer finds it on your <code>PATH</code></th><td>Rust, Go, C and C++, Java, C#, Ruby, Lua, TOML, SQL</td></tr>
+  </tbody>
+</table></div>
+      </section>
+
+      <section aria-labelledby="git">
+<h2 id="git">Git</h2>
+<p>Bracer runs the <code>git</code> you have installed, with your settings and credential helpers.</p>
+<dl class="facts">
+  <div>
+    <dt>Everyday work <kbd>Ctrl+Shift+G</kbd></dt>
+    <dd>Stage, commit, pull, push, sync, fetch and stash. Long operations show progress and can be cancelled.</dd>
+  </div>
+  <div>
+    <dt>Diffs</dt>
+    <dd>Side by side or in one column, in the colours of the language, with the changed part of each line marked.</dd>
+  </div>
+  <div>
+    <dt>Partial staging</dt>
+    <dd>Stage, unstage or discard one block or the lines you click, in new files too.</dd>
+  </div>
+  <div>
+    <dt>Merge conflicts</dt>
+    <dd>Current, base and incoming side by side. Accept one or both, or write the result.</dd>
+  </div>
+  <div>
+    <dt>Interactive rebase</dt>
+    <dd>Reorder, reword, squash, fix up, drop, or stop at a commit to change it.</dd>
+  </div>
+  <div>
+    <dt>Merge, cherry-pick, revert</dt>
+    <dd>If one stops for a conflict, a banner offers Continue, Skip and Abort.</dd>
+  </div>
+  <div>
+    <dt>Branches and history</dt>
+    <dd>Create and check out branches, see who last changed a line, and read a file’s timeline.</dd>
+  </div>
+  <div>
+    <dt>Commit graph</dt>
+    <dd>Every branch drawn with lanes. Right-click a commit to check it out, branch from it or cherry-pick it.</dd>
+  </div>
+  <div>
+    <dt>Submodules and worktrees</dt>
+    <dd>List them, update them, and open one in a new window.</dd>
+  </div>
+  <div>
+    <dt>Passwords and signing</dt>
+    <dd>Asks for logins, passphrases and GPG keys in the editor. Hardware keys that need a PIN are not covered.</dd>
+  </div>
+</dl><figure class="shot">
+  <div class="frame crop" style="--cx: -11.5rem; --cy: -19rem; --ch: 12rem">
+    <img class="on-light" src="/assets/shots/graph-light.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The commit graph in the bottom panel, with branch and tag labels beside the commits.">
+    <img class="on-dark" src="/assets/shots/graph-dark.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The commit graph in the bottom panel, with branch and tag labels beside the commits.">
+  </div>
+  <figcaption>The commit graph, under the file you are editing.</figcaption>
+</figure>
+<h3>Commit messages written by AI</h3>
+<p>Press the sparkle in the message box and OpenAI or Gemini writes a subject line from your staged changes. You need your own API key. Only the staged diff and your last ten commit subjects are sent, and only when you ask. Lock files, <code>.env</code> files and keys are left out.</p>
+<p>The key is encrypted for your Windows account. On Linux it is kept in the login keyring.</p>
+      </section>
+
+      <section aria-labelledby="debugging">
+<h2 id="debugging">Debugging, tests and tasks</h2>
+<p>Run and inspect a program without leaving your code.</p>
+<dl class="facts">
+  <div>
+    <dt>Start <kbd>F5</kbd></dt>
+    <dd>Runs the open file under a debugger: Python, JavaScript on Node, or Rust, which is built with <code>cargo</code> first.</dd>
+  </div>
+  <div>
+    <dt>Step <kbd>F10</kbd></dt>
+    <dd>Step over, into with <kbd>F11</kbd> and out with <kbd>Shift+F11</kbd>. Stop with <kbd>Shift+F5</kbd>.</dd>
+  </div>
+  <div>
+    <dt>Look around</dt>
+    <dd>Variables, the call stack and the console sit side by side in the panel.</dd>
+  </div>
+  <div>
+    <dt>Breakpoints <kbd>F9</kbd></dt>
+    <dd>Or click beside the line number.</dd>
+  </div>
+  <div>
+    <dt>Conditions, logpoints and watches <span class="tag">Early</span></dt>
+    <dd>Built, but not yet tried against a running debugger.</dd>
+  </div>
+  <div>
+    <dt>launch.json <span class="tag">Early</span></dt>
+    <dd>Reads the configurations in your project.</dd>
+  </div>
+  <div>
+    <dt>Tests <span class="tag">Early</span></dt>
+    <dd>A panel that finds and runs Rust tests with <code>cargo test</code> and Python tests with <code>pytest</code>.</dd>
+  </div>
+  <div>
+    <dt>Tasks <span class="tag">Early</span> <kbd>Ctrl+Shift+B</kbd></dt>
+    <dd>Runs the tasks in <code>.vscode/tasks.json</code>.</dd>
+  </div>
+</dl><figure class="shot">
+  <div class="frame crop" style="--cx: -11.5rem; --cy: -4rem; --ch: 27rem">
+    <img class="on-light" src="/assets/shots/debug-light.webp" width="1424" height="891" loading="lazy" decoding="async" alt="A JavaScript program paused on a breakpoint, with its variables and call stack below.">
+    <img class="on-dark" src="/assets/shots/debug-dark.webp" width="1424" height="891" loading="lazy" decoding="async" alt="A JavaScript program paused on a breakpoint, with its variables and call stack below.">
+  </div>
+  <figcaption>Paused on a breakpoint in a Node program.</figcaption>
+</figure>
+      </section>
+
+      <section aria-labelledby="terminal">
+<h2 id="terminal">Terminal</h2>
+<p>Your shell in the bottom panel, opened with <kbd>Ctrl+`</kbd>.</p>
+<dl class="facts">
+  <div>
+    <dt>Several at once <kbd>Ctrl+Shift+`</kbd></dt>
+    <dd>Each has its own tab and 5,000 lines of history.</dd>
+  </div>
+  <div>
+    <dt>Links</dt>
+    <dd>Click a web address or a file path. A path with a line number opens at that line.</dd>
+  </div>
+  <div>
+    <dt>Copy and paste</dt>
+    <dd>Select with the mouse, or a word with a double click. Right-click copies the selection, or pastes.</dd>
+  </div>
+  <div>
+    <dt>Any folder</dt>
+    <dd>Open one in a folder from the Explorer’s right-click menu.</dd>
+  </div>
+</dl>
+      </section>
+
+      <section aria-labelledby="claude">
+<h2 id="claude">Claude chat</h2>
+<p>A chat with <a href="https://docs.claude.com/claude-code">Claude Code</a> beside the editor, opened with <kbd>Ctrl+Alt+C</kbd>. It runs the <code>claude</code> program in your project, so you install that first and it uses your own sign-in.</p>
+<dl class="facts">
+  <div>
+    <dt>It knows what you see <kbd>Alt+K</kbd></dt>
+    <dd>The open file and your selection go with each question. You can leave them out.</dd>
+  </div>
+  <div>
+    <dt>You approve changes</dt>
+    <dd>See the exact lines or command first, then allow or deny it.</dd>
+  </div>
+  <div>
+    <dt>Four modes <kbd>Shift+Tab</kbd></dt>
+    <dd>Auto, ask before edits, edit automatically, or plan first and change nothing.</dd>
+  </div>
+  <div>
+    <dt>Edits as diffs</dt>
+    <dd>Each edit shows its added and removed lines, and opens in a tab.</dd>
+  </div>
+  <div>
+    <dt>Files and pictures</dt>
+    <dd>Attach, drop or paste them, or type <code>@</code> to name a file in the project.</dd>
+  </div>
+  <div>
+    <dt>Past conversations</dt>
+    <dd>Read one from this folder and carry on where it stopped.</dd>
+  </div>
+  <div>
+    <dt>Model and thinking</dt>
+    <dd>Choose the model and how long it thinks, or leave both to Claude Code.</dd>
+  </div>
+</dl><figure class="shot">
+  <div class="frame crop" style="--cx: -28.5rem; --cy: 0px; --ch: 20rem">
+    <img class="on-light" src="/assets/shots/claude-light.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The Claude chat panel beside a JavaScript file, with chips for the mode, model and thinking.">
+    <img class="on-dark" src="/assets/shots/claude-dark.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The Claude chat panel beside a JavaScript file, with chips for the mode, model and thinking.">
+  </div>
+  <figcaption>The panel can be hidden with <kbd>Ctrl+Alt+B</kbd>. The conversation is kept.</figcaption>
+</figure>
+      </section>
+
+      <section aria-labelledby="extensions">
+<h2 id="extensions">Extensions</h2>
+<p>Bracer installs VS Code extensions from <a href="https://open-vsx.org">Open VSX</a> or a <code>.vsix</code> file. Themes, grammars and snippets work on their own. Extensions with code run in a separate Node.js process, which needs Node on your <code>PATH</code>.</p>
+<div class="table"><table class="stack">
+  <thead><tr><th scope="col">What an extension uses</th><th scope="col">In Bracer</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">Colour themes</th><td>Work, for both the window and the code.</td></tr>
+    <tr><th scope="row">Icon themes</th><td>File icons work as pictures, not as fonts. Product icon themes work with TTF, OTF and WOFF fonts.</td></tr>
+    <tr><th scope="row">Languages and grammars</th><td>Work for languages Bracer does not already have. Grammars must be JSON.</td></tr>
+    <tr><th scope="row">Snippets</th><td>Work.</td></tr>
+    <tr><th scope="row">Commands, status bar, output, problems</th><td>Work. Messages appear without the extension’s own buttons.</td></tr>
+    <tr><th scope="row">Language features</th><td>Completion, hover, definition, formatting and quick fixes work. The others are ignored.</td></tr>
+    <tr><th scope="row">Trees in the sidebar</th><td>Work, with buttons, menus and check boxes. No drag and drop.</td></tr>
+    <tr><th scope="row">Files and settings</th><td>Work. File watchers never fire.</td></tr>
+    <tr><th scope="row">Questions to you</th><td>Input boxes and pick lists get no answer yet.</td></tr>
+    <tr><th scope="row">Webviews, notebooks, terminals, debuggers, tasks, sign-in</th><td>Not supported. The calls do nothing, so the extension still starts.</td></tr>
+  </tbody>
+</table></div>
+<h3>What has been tried</h3>
+<p>Dracula and Prettier run in automatic tests. Makefile Tools and CMake Tools show their trees in the window. GitLens starts, but looks for VS Code’s own Git extension, which Bracer does not have. Expect others to need fixes, and please <a href="https://github.com/sukantamajhi/forge-ide/issues/new/choose">report the ones that do</a>.</p>
+<figure class="shot">
+  <div class="frame crop" style="--cx: -11.5rem; --cy: 0px; --ch: 20rem">
+    <img class="on-light" src="/assets/shots/ext-light.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The Extensions view with search results for Prettier and the page of the extension.">
+    <img class="on-dark" src="/assets/shots/ext-dark.webp" width="1424" height="891" loading="lazy" decoding="async" alt="The Extensions view with search results for Prettier and the page of the extension.">
+  </div>
+  <figcaption>Searching Open VSX. The page shows the extension’s README, license and links.</figcaption>
+</figure>
+      </section>
+
+      <section aria-labelledby="previews">
+<h2 id="previews">Previews and other files</h2>
+<p>See the result beside the source, or open files that are not text.</p>
+<dl class="facts">
+  <div>
+    <dt>Markdown <kbd>Ctrl+K V</kbd></dt>
+    <dd>A live preview beside the source that scrolls with it, or in its place with <kbd>Ctrl+Shift+V</kbd>.</dd>
+  </div>
+  <div>
+    <dt>CSV and TSV <kbd>Ctrl+Shift+V</kbd></dt>
+    <dd>Shown as a table with a header row and row numbers, up to 100,000 rows.</dd>
+  </div>
+  <div>
+    <dt>Pictures</dt>
+    <dd>PNG, JPEG, GIF, BMP, WebP and ICO open in a tab, with zoom and their size.</dd>
+  </div>
+  <div>
+    <dt>Binary files</dt>
+    <dd>The first 256 KB as a read-only hex view.</dd>
+  </div>
+</dl>
+      </section>
+
+      <section aria-labelledby="window">
+<h2 id="window">The window</h2>
+<p>Arranged like VS Code, and drawn by Bracer itself.</p>
+<dl class="facts">
+  <div>
+    <dt>Explorer <kbd>Ctrl+Shift+E</kbd></dt>
+    <dd>Create, rename, move by dragging, cut, copy and paste. Deleted files go to the Recycle Bin.</dd>
+  </div>
+  <div>
+    <dt>Several folders <span class="tag">Early</span></dt>
+    <dd>Add folders to one window. <code>.code-workspace</code> files are not supported.</dd>
+  </div>
+  <div>
+    <dt>Panels</dt>
+    <dd>Drag any edge to resize. Bracer remembers the sizes and what was open in each folder.</dd>
+  </div>
+  <div>
+    <dt>Keyboard <kbd>F6</kbd></dt>
+    <dd>Go round the parts of the window, then through their buttons with <kbd>Tab</kbd> and the arrows.</dd>
+  </div>
+  <div>
+    <dt>Three themes <kbd>Ctrl+K Ctrl+T</kbd></dt>
+    <dd>Bracer Dark, Bracer Light and High Contrast. This website uses the first two.</dd>
+  </div>
+  <div>
+    <dt>Settings <kbd>Ctrl+,</kbd></dt>
+    <dd>A page with search that edits <code>settings.json</code> and keeps your comments.</dd>
+  </div>
+  <div>
+    <dt>Minimap and word wrap <kbd>Alt+Z</kbd></dt>
+    <dd>Click or drag the minimap to scroll.</dd>
+  </div>
+  <div>
+    <dt>Less motion</dt>
+    <dd>Follows the system’s animation setting, or set <code>workbench.reduceMotion</code>.</dd>
+  </div>
+  <div>
+    <dt>Updates</dt>
+    <dd>Help, then Check for Updates. On Windows it downloads, checks and installs the new version. Nothing is checked unless you ask.</dd>
+  </div>
+</dl>
+      </section>
+
+      <section aria-labelledby="shortcuts">
+<h2 id="shortcuts">Shortcuts</h2>
+<p>The default shortcuts, apart from plain typing and arrow keys. Change them in <code>keybindings.json</code>, which opens with <kbd>Ctrl+K Ctrl+S</kbd>.</p>
+<div style="margin-top: 1.5rem"><div class="finder">
+  <div class="finder-in">
+    <label for="find-all">Find a shortcut</label>
+    <input id="find-all" type="search" placeholder="Try a name or a key, such as fold or ctrl+k" autocomplete="off" spellcheck="false">
+    <span class="sr" role="status"></span>
+  </div>
+  <div tabindex="0" role="group" aria-label="Commands and shortcuts"><ul>
+    <li><span>Add Cursor Above</span><span class="keys"><kbd>Ctrl+Alt+Up</kbd></span></li>
+    <li><span>Add Cursor Below</span><span class="keys"><kbd>Ctrl+Alt+Down</kbd></span></li>
+    <li><span>Add Selection To Next Find Match</span><span class="keys"><kbd>Ctrl+D</kbd></span></li>
+    <li><span>Change Language Mode</span><span class="keys"><kbd>Ctrl+K M</kbd></span></li>
+    <li><span>Claude: Ask About Selection</span><span class="keys"><kbd>Alt+K</kbd></span></li>
+    <li><span>Claude: Open Chat</span><span class="keys"><kbd>Ctrl+Alt+C</kbd></span></li>
+    <li><span>Close All Editors</span><span class="keys"><kbd>Ctrl+K Ctrl+W</kbd></span></li>
+    <li><span>Close Editor</span><span class="keys"><kbd>Ctrl+W</kbd> <kbd>Ctrl+F4</kbd></span></li>
+    <li><span>Close Saved Editors</span><span class="keys"><kbd>Ctrl+K U</kbd></span></li>
+    <li><span>Color Theme</span><span class="keys"><kbd>Ctrl+K Ctrl+T</kbd></span></li>
+    <li><span>Copy</span><span class="keys"><kbd>Ctrl+C</kbd> <kbd>Ctrl+Insert</kbd></span></li>
+    <li><span>Copy Line Down</span><span class="keys"><kbd>Shift+Alt+Down</kbd></span></li>
+    <li><span>Copy Line Up</span><span class="keys"><kbd>Shift+Alt+Up</kbd></span></li>
+    <li><span>Copy Path of Active File</span><span class="keys"><kbd>Shift+Alt+C</kbd></span></li>
+    <li><span>Copy Relative Path of Active File</span><span class="keys"><kbd>Ctrl+K Ctrl+Shift+C</kbd></span></li>
+    <li><span>Create New Terminal</span><span class="keys"><kbd>Ctrl+Shift+`</kbd></span></li>
+    <li><span>Cursor End</span><span class="keys"><kbd>End</kbd></span></li>
+    <li><span>Cursor Home</span><span class="keys"><kbd>Home</kbd></span></li>
+    <li><span>Cursor to End of File</span><span class="keys"><kbd>Ctrl+End</kbd></span></li>
+    <li><span>Cursor to Start of File</span><span class="keys"><kbd>Ctrl+Home</kbd></span></li>
+    <li><span>Cursor Undo</span><span class="keys"><kbd>Ctrl+U</kbd></span></li>
+    <li><span>Cursor Word Left</span><span class="keys"><kbd>Ctrl+Left</kbd></span></li>
+    <li><span>Cursor Word Right</span><span class="keys"><kbd>Ctrl+Right</kbd></span></li>
+    <li><span>Cut</span><span class="keys"><kbd>Ctrl+X</kbd> <kbd>Shift+Delete</kbd></span></li>
+    <li><span>Debug: Start Debugging / Continue</span><span class="keys"><kbd>F5</kbd></span></li>
+    <li><span>Debug: Step Into</span><span class="keys"><kbd>F11</kbd></span></li>
+    <li><span>Debug: Step Out</span><span class="keys"><kbd>Shift+F11</kbd></span></li>
+    <li><span>Debug: Step Over</span><span class="keys"><kbd>F10</kbd></span></li>
+    <li><span>Debug: Stop</span><span class="keys"><kbd>Shift+F5</kbd></span></li>
+    <li><span>Debug: Toggle Breakpoint</span><span class="keys"><kbd>F9</kbd></span></li>
+    <li><span>Delete Line</span><span class="keys"><kbd>Ctrl+Shift+K</kbd></span></li>
+    <li><span>Delete Word Left</span><span class="keys"><kbd>Ctrl+Backspace</kbd></span></li>
+    <li><span>Delete Word Right</span><span class="keys"><kbd>Ctrl+Delete</kbd></span></li>
+    <li><span>Exit</span><span class="keys"><kbd>Alt+F4</kbd></span></li>
+    <li><span>Expand Line Selection</span><span class="keys"><kbd>Ctrl+L</kbd></span></li>
+    <li><span>Expand Selection</span><span class="keys"><kbd>Shift+Alt+Right</kbd></span></li>
+    <li><span>Find</span><span class="keys"><kbd>Ctrl+F</kbd></span></li>
+    <li><span>Find in Files</span><span class="keys"><kbd>Ctrl+Shift+F</kbd></span></li>
+    <li><span>Find Next</span><span class="keys"><kbd>F3</kbd></span></li>
+    <li><span>Find Previous</span><span class="keys"><kbd>Shift+F3</kbd></span></li>
+    <li><span>Focus First Editor Group</span><span class="keys"><kbd>Ctrl+1</kbd></span></li>
+    <li><span>Focus Next Part</span><span class="keys"><kbd>F6</kbd></span></li>
+    <li><span>Focus Previous Part</span><span class="keys"><kbd>Shift+F6</kbd></span></li>
+    <li><span>Focus Second Editor Group</span><span class="keys"><kbd>Ctrl+2</kbd></span></li>
+    <li><span>Fold</span><span class="keys"><kbd>Ctrl+Shift+[</kbd></span></li>
+    <li><span>Fold All</span><span class="keys"><kbd>Ctrl+K Ctrl+0</kbd></span></li>
+    <li><span>Format Document</span><span class="keys"><kbd>Shift+Alt+F</kbd></span></li>
+    <li><span>Format Selection</span><span class="keys"><kbd>Ctrl+K Ctrl+F</kbd></span></li>
+    <li><span>Go Back</span><span class="keys"><kbd>Alt+Left</kbd></span></li>
+    <li><span>Go Forward</span><span class="keys"><kbd>Alt+Right</kbd></span></li>
+    <li><span>Go to Bracket</span><span class="keys"><kbd>Ctrl+Shift+\</kbd></span></li>
+    <li><span>Go to Definition</span><span class="keys"><kbd>F12</kbd></span></li>
+    <li><span>Go to File...</span><span class="keys"><kbd>Ctrl+P</kbd></span></li>
+    <li><span>Go to Line/Column...</span><span class="keys"><kbd>Ctrl+G</kbd></span></li>
+    <li><span>Go to Next Problem</span><span class="keys"><kbd>F8</kbd></span></li>
+    <li><span>Go to Previous Problem</span><span class="keys"><kbd>Shift+F8</kbd></span></li>
+    <li><span>Go to References</span><span class="keys"><kbd>Shift+F12</kbd></span></li>
+    <li><span>Go to Symbol in Editor...</span><span class="keys"><kbd>Ctrl+Shift+O</kbd></span></li>
+    <li><span>Go to Symbol in Workspace...</span><span class="keys"><kbd>Ctrl+T</kbd></span></li>
+    <li><span>Indent Line</span><span class="keys"><kbd>Ctrl+]</kbd></span></li>
+    <li><span>Insert Line Above</span><span class="keys"><kbd>Ctrl+Shift+Enter</kbd></span></li>
+    <li><span>Insert Line Below</span><span class="keys"><kbd>Ctrl+Enter</kbd></span></li>
+    <li><span>Markdown: Open Preview</span><span class="keys"><kbd>Ctrl+Shift+V</kbd></span></li>
+    <li><span>Markdown: Open Preview to the Side</span><span class="keys"><kbd>Ctrl+K V</kbd></span></li>
+    <li><span>Move Line Down</span><span class="keys"><kbd>Alt+Down</kbd></span></li>
+    <li><span>Move Line Up</span><span class="keys"><kbd>Alt+Up</kbd></span></li>
+    <li><span>New Untitled Text File</span><span class="keys"><kbd>Ctrl+N</kbd></span></li>
+    <li><span>New Window</span><span class="keys"><kbd>Ctrl+Shift+N</kbd></span></li>
+    <li><span>Open Editor 1 to 8</span><span class="keys"><kbd>Alt+1 to Alt+8</kbd></span></li>
+    <li><span>Open Folder...</span><span class="keys"><kbd>Ctrl+K Ctrl+O</kbd></span></li>
+    <li><span>Open Keyboard Shortcuts (JSON)</span><span class="keys"><kbd>Ctrl+K Ctrl+S</kbd></span></li>
+    <li><span>Open Last Editor</span><span class="keys"><kbd>Alt+9</kbd></span></li>
+    <li><span>Open Next Editor</span><span class="keys"><kbd>Ctrl+PageDown</kbd> <kbd>Ctrl+Tab</kbd></span></li>
+    <li><span>Open Previous Editor</span><span class="keys"><kbd>Ctrl+PageUp</kbd> <kbd>Ctrl+Shift+Tab</kbd></span></li>
+    <li><span>Open Recent...</span><span class="keys"><kbd>Ctrl+R</kbd></span></li>
+    <li><span>Open Settings</span><span class="keys"><kbd>Ctrl+,</kbd></span></li>
+    <li><span>Organize Imports</span><span class="keys"><kbd>Shift+Alt+O</kbd></span></li>
+    <li><span>Outdent</span><span class="keys"><kbd>Shift+Tab</kbd></span></li>
+    <li><span>Outdent Line</span><span class="keys"><kbd>Ctrl+[</kbd></span></li>
+    <li><span>Paste</span><span class="keys"><kbd>Ctrl+V</kbd> <kbd>Shift+Insert</kbd></span></li>
+    <li><span>Peek Definition</span><span class="keys"><kbd>Alt+F12</kbd></span></li>
+    <li><span>Pin Editor</span><span class="keys"><kbd>Ctrl+K Shift+Enter</kbd></span></li>
+    <li><span>Quick Fix...</span><span class="keys"><kbd>Ctrl+.</kbd></span></li>
+    <li><span>Redo</span><span class="keys"><kbd>Ctrl+Y</kbd> <kbd>Ctrl+Shift+Z</kbd></span></li>
+    <li><span>Rename Symbol</span><span class="keys"><kbd>F2</kbd></span></li>
+    <li><span>Reopen Closed Editor</span><span class="keys"><kbd>Ctrl+Shift+T</kbd></span></li>
+    <li><span>Replace</span><span class="keys"><kbd>Ctrl+H</kbd></span></li>
+    <li><span>Replace in Files</span><span class="keys"><kbd>Ctrl+Shift+H</kbd></span></li>
+    <li><span>Reset Zoom</span><span class="keys"><kbd>Ctrl+Numpad0</kbd></span></li>
+    <li><span>Reveal Active File in Explorer View</span><span class="keys"><kbd>Ctrl+K R</kbd></span></li>
+    <li><span>Save</span><span class="keys"><kbd>Ctrl+S</kbd></span></li>
+    <li><span>Save All</span><span class="keys"><kbd>Ctrl+K S</kbd></span></li>
+    <li><span>Save As...</span><span class="keys"><kbd>Ctrl+Shift+S</kbd></span></li>
+    <li><span>Select All</span><span class="keys"><kbd>Ctrl+A</kbd></span></li>
+    <li><span>Select All Occurrences of Find Match</span><span class="keys"><kbd>Ctrl+Shift+L</kbd></span></li>
+    <li><span>Show Active File in File Explorer or the file manager</span><span class="keys"><kbd>Shift+Alt+R</kbd></span></li>
+    <li><span>Show All Commands</span><span class="keys"><kbd>Ctrl+Shift+P</kbd> <kbd>F1</kbd></span></li>
+    <li><span>Show Call Hierarchy (Incoming Calls)</span><span class="keys"><kbd>Shift+Alt+H</kbd></span></li>
+    <li><span>Show Explorer</span><span class="keys"><kbd>Ctrl+Shift+E</kbd></span></li>
+    <li><span>Show or Focus Hover</span><span class="keys"><kbd>Ctrl+K Ctrl+I</kbd></span></li>
+    <li><span>Show Problems</span><span class="keys"><kbd>Ctrl+Shift+M</kbd></span></li>
+    <li><span>Show Source Control</span><span class="keys"><kbd>Ctrl+Shift+G</kbd></span></li>
+    <li><span>Shrink Selection</span><span class="keys"><kbd>Shift+Alt+Left</kbd></span></li>
+    <li><span>Split Editor</span><span class="keys"><kbd>Ctrl+\</kbd></span></li>
+    <li><span>Tasks: Run Build Task</span><span class="keys"><kbd>Ctrl+Shift+B</kbd></span></li>
+    <li><span>Toggle Block Comment</span><span class="keys"><kbd>Shift+Alt+A</kbd></span></li>
+    <li><span>Toggle Fold</span><span class="keys"><kbd>Ctrl+K Ctrl+L</kbd></span></li>
+    <li><span>Toggle Line Comment</span><span class="keys"><kbd>Ctrl+/</kbd></span></li>
+    <li><span>Toggle Panel Visibility</span><span class="keys"><kbd>Ctrl+J</kbd></span></li>
+    <li><span>Toggle Primary Side Bar Visibility</span><span class="keys"><kbd>Ctrl+B</kbd></span></li>
+    <li><span>Toggle Terminal</span><span class="keys"><kbd>Ctrl+`</kbd></span></li>
+    <li><span>Toggle Word Wrap</span><span class="keys"><kbd>Alt+Z</kbd></span></li>
+    <li><span>Toggle Zen Mode</span><span class="keys"><kbd>Ctrl+K Z</kbd></span></li>
+    <li><span>Trigger Parameter Hints</span><span class="keys"><kbd>Ctrl+Shift+SPACE</kbd></span></li>
+    <li><span>Trigger Suggest</span><span class="keys"><kbd>Ctrl+SPACE</kbd></span></li>
+    <li><span>Trim Trailing Whitespace</span><span class="keys"><kbd>Ctrl+K Ctrl+X</kbd></span></li>
+    <li><span>Undo</span><span class="keys"><kbd>Ctrl+Z</kbd></span></li>
+    <li><span>Unfold</span><span class="keys"><kbd>Ctrl+Shift+]</kbd></span></li>
+    <li><span>Unfold All</span><span class="keys"><kbd>Ctrl+K Ctrl+J</kbd></span></li>
+    <li><span>View: Show Extensions</span><span class="keys"><kbd>Ctrl+Shift+X</kbd></span></li>
+    <li><span>View: Toggle Claude Chat</span><span class="keys"><kbd>Ctrl+Alt+B</kbd></span></li>
+    <li><span>Zoom In</span><span class="keys"><kbd>Ctrl+=</kbd> <kbd>Ctrl+Shift+=</kbd></span></li>
+    <li><span>Zoom Out</span><span class="keys"><kbd>Ctrl+-</kbd></span></li>
+  </ul></div>
+  <p class="none" hidden>No command has that name or key.</p>
+</div></div>
+      </section>
+
+      <section aria-labelledby="not-yet">
+<h2 id="not-yet">What is missing</h2>
+<p>So you can tell whether Bracer suits you today.</p>
+<ul class="bullets">
+  <li><strong>Systems:</strong> there is no macOS version, and no build for Alpine or other musl systems.</li>
+  <li><strong>Signing:</strong> the Windows installer is not signed, so SmartScreen may warn you.</li>
+  <li><strong>Linux:</strong> the packages pass the automatic tests, but the window has not been tried on a real Linux desktop yet. Bracer tells you about a new version there, and you install it yourself.</li>
+  <li><strong>Extensions:</strong> webviews, notebooks, terminals, debuggers, tasks and sign-in from extensions.</li>
+  <li><strong>Debugging:</strong> only Python, JavaScript on Node, and Rust.</li>
+  <li><strong>Git:</strong> keeping merge commits in an interactive rebase, managing several stashes, and hardware keys that ask for a PIN.</li>
+  <li><strong>Editing:</strong> spell checking, bookmarks, a peek window for references, clickable Code Lens, and dragging text.</li>
+  <li><strong>Files:</strong> they must be UTF-8 and under 64 MB. Highlighting stops above 4 MB.</li>
+  <li><strong>After a restart:</strong> only the tabs of the first editor group come back.</li>
+</ul>
+<p>The <a href="https://github.com/sukantamajhi/forge-ide/blob/main/README.md">README</a> has every detail, and missing features can be <a href="https://github.com/sukantamajhi/forge-ide/issues/new/choose">requested on GitHub</a>.</p>
+      </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="foot-about">
+        <a class="brand" href="/"><img src="/assets/bracer-logo.svg" alt="" width="30" height="30">Bracer</a>
+        <p>A code editor for Windows and Linux. Free and open source under the MIT license.</p>
+        <p>Interface icons are VS Code’s Codicons, © Microsoft, CC BY 4.0.</p>
+      </div>
+      <div>
+        <h2>Bracer</h2>
+        <ul>
+          <li><a href="/features/">Features</a></li>
+          <li><a href="/install/">Install and upgrade</a></li>
+          <li><a href="/changelog/">Changelog</a></li>
+          <li><a href="/features/#not-yet">What is missing</a></li>
+        </ul>
+      </div>
+      <div>
+        <h2>Project</h2>
+        <ul>
+          <li><a href="https://github.com/sukantamajhi/forge-ide">Source on GitHub</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide/issues/new/choose">Report a problem</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide/releases">All releases</a></li>
+          <li><a href="https://github.com/sukantamajhi/forge-ide/blob/main/docs/ARCHITECTURE.md">How it is built</a></li>
+        </ul>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

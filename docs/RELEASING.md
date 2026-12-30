@@ -14,6 +14,9 @@ nobody is offered the update, until you publish the draft.
 2. **Write what is new** in `docs/releases/0.4.0.md`. It becomes the text of the release page, which is what **What's New** opens
    in the app. Copy the last one and keep the download table and the upgrade section.
 
+   Then add the version at the top of `site/changelog/index.html`, with a link in its list of versions. If you
+   changed `site/css` or `site/js`, raise the `?v=1` in every page, because browsers keep those files for a year.
+
 3. **Run the tests:**
 
    ```sh

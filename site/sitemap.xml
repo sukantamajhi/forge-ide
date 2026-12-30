@@ -2,8 +2,18 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>__SITE_URL__/</loc>
-    <lastmod>2026-10-31</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>1.0</priority>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>__SITE_URL__/features/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>__SITE_URL__/install/</loc>
+    <lastmod>2026-12-31</lastmod>
+  </url>
+  <url>
+    <loc>__SITE_URL__/changelog/</loc>
+    <lastmod>2026-12-31</lastmod>
   </url>
 </urlset>
