@@ -270,6 +270,7 @@ impl Workspace {
 
         Some(
             crate::scroll::overlay_page("settings-page", left, self.claude_width(), t.bg, t.text)
+                .track_scroll(&self.settings_scroll)
                 .font_family(self.ui_font.clone())
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, cx| {
                     this.settings_model_focus = false;
@@ -279,5 +280,18 @@ impl Workspace {
                 }))
                 .child(content),
         )
+    }
+
+    /// The Settings page's scroll bar. It is a layer of its own over the page: inside it, it would scroll away.
+    pub(crate) fn settings_scrollbar(&self) -> Option<gpui::Div> {
+        self.settings_open.then(|| {
+            div()
+                .absolute()
+                .top(gpui::px(crate::menu_bar::MENU_BAR_HEIGHT))
+                .left_0()
+                .right(gpui::px(self.claude_width()))
+                .bottom(rems(1.5))
+                .child(self.scrollbar(("settings", 0), &self.settings_scroll, 2.0))
+        })
     }
 }

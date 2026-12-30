@@ -68,7 +68,7 @@ fn quiet(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
-fn curl(args: &[&str]) -> Result<Vec<u8>, String> {
+pub(crate) fn curl(args: &[&str]) -> Result<Vec<u8>, String> {
     let output = quiet(Command::new("curl").args(["--silent", "--show-error", "--location", "--fail", "--max-time", "900"]).args(args)).output().map_err(|e| format!("could not run curl: {e}"))?;
     if !output.status.success() {
         return Err(String::from_utf8_lossy(&output.stderr).lines().next().unwrap_or("the download failed").to_owned());
@@ -77,7 +77,7 @@ fn curl(args: &[&str]) -> Result<Vec<u8>, String> {
 }
 
 /// The tag, download URL and SHA-256 of the archive `matches` picks from a GitHub release listing.
-fn pick_asset(release: &Value, prefix: &str, matches: fn(&str) -> bool) -> Result<(String, String, String), String> {
+pub(crate) fn pick_asset(release: &Value, prefix: &str, matches: fn(&str) -> bool) -> Result<(String, String, String), String> {
     let tag = release["tag_name"].as_str().ok_or("the release has no version")?.to_owned();
     let asset = release["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str().is_some_and(matches)).ok_or("the release has no download for this computer")?;
     let url = asset["browser_download_url"].as_str().ok_or("the archive has no download link")?;

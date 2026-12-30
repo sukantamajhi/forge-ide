@@ -25,6 +25,8 @@ use crate::workspace::{
 
 /// Horizontal padding of the Git view, and of the text inside the commit message box.
 const SCM_PAD: f32 = 10.0;
+/// Height of a row in the palette and the other pickers, in rems.
+const OVERLAY_ROW: f32 = 1.75;
 const INPUT_PAD: f32 = 10.0;
 /// Height and corner radius of the one-line text boxes.
 const INPUT_HEIGHT: f32 = 28.0;
@@ -585,6 +587,7 @@ impl Workspace {
             .flex_col()
             .items_center()
             .justify_center()
+            .font_family(self.ui_font.clone())
             .child(mark)
             .child(div().mt_4().text_3xl().text_color(rgb(t.text)).child("Bracer"))
             .child(div().mt_1().text_sm().text_color(rgb(t.dim)).child("A fast, GPU-rendered code editor"))
@@ -614,6 +617,7 @@ impl Workspace {
             None => visible.as_ref().map_or(total, Vec::len),
         };
         let scroll = view.scroll.clone();
+        let bar_scroll = scroll.clone();
         let focused = g == self.focused_group;
         let minimap = crate::prof::time("minimap", || self.render_minimap(g, count, cx));
         let sticky = crate::prof::time("sticky", || self.render_sticky(g, cx));
@@ -638,7 +642,9 @@ impl Workspace {
                     .size_full()
                     .when(!focused, |d| d.opacity(0.92)),
                 )
-                .children(sticky),
+                .children(sticky)
+                // The minimap shows and moves the position; without it a scroll bar does.
+                .children(minimap.is_none().then(|| self.list_scrollbar(("editor", g), &bar_scroll, 2.0))),
         )
         .children(preview)
         .children(minimap)
@@ -1052,6 +1058,7 @@ impl Workspace {
             .top(rems(0.25))
             .right(rems(1.5))
             .w(rems(27.5))
+            .font_family(self.ui_font.clone())
             .flex()
             .flex_col()
             .gap_1()
@@ -1248,7 +1255,7 @@ impl Workspace {
                     .child(self.render_explorer_toolbar(cx)),
             )
             .child(
-                div().flex_1().min_h_0()
+                div().relative().flex_1().min_h_0()
                     .drag_over::<crate::explorer_dnd::DraggedEntry>(|s, _, _, _| s.bg(rgba(0x3b82f61f)))
                     .drag_over::<gpui::ExternalPaths>(|s, _, _, _| s.bg(rgba(0x3b82f61f)))
                     .on_drop(cx.listener(|this, dragged: &crate::explorer_dnd::DraggedEntry, window, cx| {
@@ -1337,7 +1344,7 @@ impl Workspace {
                                         .flex()
                                         .flex_row()
                                         .justify_between()
-                                        .pr_2()
+                                        .pr(px(crate::scroll::ROW_END))
                                         .child(
                                             div()
                                                 .flex()
@@ -1365,7 +1372,8 @@ impl Workspace {
                     )
                     .track_scroll(self.explorer_scroll.clone())
                     .size_full(),
-                ),
+                )
+                .child(self.list_scrollbar(("tree", 0), &self.explorer_scroll, crate::scroll::GRIP)),
             )
     }
 
@@ -1488,7 +1496,7 @@ impl Workspace {
             .children(s.scope.as_ref().map(|p| div().text_xs().text_color(rgb(t.accent)).child(format!("In folder: {} (Ctrl+Shift+F searches everywhere)", self.display_path(p)))))
             .child(div().text_xs().text_color(rgb(if s.error.is_some() { t.error } else { t.dim })).child(status))
             .child(
-                div().flex_1().min_h_0().child(
+                div().relative().flex_1().min_h_0().child(
                     uniform_list(
                         "search-results",
                         rows.len(),
@@ -1496,7 +1504,7 @@ impl Workspace {
                             let t = this.theme.clone();
                             range
                                 .map(|ix| {
-                                    let row = div().id(("hit", ix)).w_full().h(rems(1.625)).px_2().flex().flex_row().items_center().gap_1().overflow_hidden().cursor_pointer();
+                                    let row = div().id(("hit", ix)).w_full().h(rems(1.625)).pl_2().pr_3().flex().flex_row().items_center().gap_1().overflow_hidden().cursor_pointer();
                                     match rows[ix] {
                                         SearchRow::File { first, count } => {
                                             let path = &this.search.hits[first].path;
@@ -1526,10 +1534,12 @@ impl Workspace {
                                             let hit = &this.search.hits[first];
                                             let chars: Vec<char> = hit.preview.chars().collect();
                                             // Skip the indentation; if the match sits far right, start a little before it.
+                                            let start = hit.preview_start;
+                                            let col = hit.col - start;
                                             let mut skip = chars.iter().take_while(|c| c.is_whitespace()).count();
-                                            let cut = hit.col > skip + 16;
+                                            let cut = start > 0 || col > skip + 16;
                                             if cut {
-                                                skip = hit.col - 16;
+                                                skip = skip.max(col.saturating_sub(16)).min(col);
                                             }
                                             let mut text = String::new();
                                             if cut {
@@ -1541,20 +1551,21 @@ impl Workspace {
                                             let shown = bytes.len() - 1;
                                             let marks: Vec<(Range<usize>, HighlightStyle)> = this.search.hits[first..end]
                                                 .iter()
-                                                .filter(|h| h.col >= skip)
+                                                .filter(|h| h.col >= start + skip)
                                                 .filter_map(|h| {
-                                                    let s = h.col - skip + lead;
+                                                    let s = h.col - start - skip + lead;
                                                     (s < shown).then(|| {
                                                         let e = (s + h.len).min(shown);
                                                         (bytes[s]..bytes[e], HighlightStyle { background_color: Some(rgb(t.find_current).into()), ..Default::default() })
                                                     })
                                                 })
                                                 .collect();
-                                            row.pl(rems(2.25))
+                                            row.pl_2()
                                                 .cursor_pointer()
                                                 .when(selected, |d| d.bg(rgb(t.selection)))
                                                 .hover(|s| s.bg(rgb(t.tab_active)))
                                                 .on_click(cx.listener(move |this, _, _, cx| this.open_hit(first, cx)))
+                                                .child(div().flex_none().min_w(rems(1.5)).text_right().text_xs().text_color(rgb(if selected { t.text } else { t.dim })).child((hit.line + 1).to_string()))
                                                 .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_sm().child(StyledText::new(text).with_highlights(marks)))
                                         }
                                     }
@@ -1564,7 +1575,8 @@ impl Workspace {
                     )
                     .track_scroll(s.scroll.clone())
                     .size_full(),
-                ),
+                )
+                .child(self.list_scrollbar(("search", 0), &s.scroll, 0.0)),
             )
     }
 
@@ -1986,7 +1998,7 @@ impl Workspace {
             })))
             .children(nothing.then(|| div().px(px(SCM_PAD)).pt_1().text_xs().text_color(rgb(t.dim)).child("No changes detected.")))
             .child(
-                div().flex_1().min_h_0().child(
+                div().relative().flex_1().min_h_0().child(
                     uniform_list(
                         "scm",
                         rows.len(),
@@ -2006,7 +2018,8 @@ impl Workspace {
                                             .items_center()
                                             .gap(rems(0.375))
                                             .h(rems(1.75))
-                                            .px(rems(0.375))
+                                            .pl(rems(0.375))
+                                            .pr(px(crate::scroll::ROW_END))
                                             .cursor_pointer()
                                             .text_sm()
                                             .bg(rgb(t.tab_active))
@@ -2055,7 +2068,8 @@ impl Workspace {
                                             .items_center()
                                             .gap(rems(0.375))
                                             .h(rems(1.75))
-                                            .px(rems(0.375))
+                                            .pl(rems(0.375))
+                                            .pr(px(crate::scroll::ROW_END))
                                             .cursor_pointer()
                                             .text_sm()
                                             .font_weight(FontWeight::BOLD)
@@ -2203,7 +2217,7 @@ impl Workspace {
                                             .gap(rems(0.375))
                                             .h(rems(1.75))
                                             .pl(rems(1.75))
-                                            .pr(rems(0.5))
+                                            .pr(px(crate::scroll::ROW_END))
                                             .cursor_pointer()
                                             .whitespace_nowrap()
                                             .when(selected, |d| d.bg(rgb(t.selection)))
@@ -2273,7 +2287,8 @@ impl Workspace {
                     )
                     .track_scroll(self.scm_scroll.clone())
                     .size_full(),
-                ),
+                )
+                .child(self.list_scrollbar(("scm", 0), &self.scm_scroll, crate::scroll::GRIP)),
             )
             .into_any_element()
     }
@@ -2392,6 +2407,7 @@ impl Workspace {
             .flex_none()
             .h(px(self.panel_height))
             .relative()
+            .font_family(self.ui_font.clone())
             .border_t_1()
             .border_color(rgb(t.border))
             .bg(rgb(t.bg))
@@ -2582,6 +2598,7 @@ impl Workspace {
         let view = div().id("terminal-view").relative().size_full();
         let view = if on_link { view.cursor_pointer() } else { view.cursor_text() };
         view
+            .font_family(self.code_font.clone())
             .px_2()
             .py_1()
             .overflow_hidden()
@@ -2620,7 +2637,8 @@ impl Workspace {
         }
         let count = rows.len();
         let selected = self.problem_selected;
-        uniform_list(
+        let bar = self.list_scrollbar(("problems", 0), &self.problems_scroll, 2.0);
+        let list = uniform_list(
             "problems",
             count,
             cx.processor(move |this, range: Range<usize>, _window, cx| {
@@ -2651,7 +2669,7 @@ impl Workspace {
                                 this.problem_selected = ix;
                                 this.open_file(&path, Some((line, col)), cx);
                             }))
-                            .child(div().text_color(rgb(color)).child(if severity == Severity::Error { "✖" } else { "⚠" }))
+                            .child(crate::icons::glyph(if severity == Severity::Error { crate::codicons::ERROR } else { crate::codicons::WARNING }, 0.875, color))
                             .child(message)
                             .child(div().text_color(rgb(t.dim)).text_xs().child(format!("{rel} [{}:{}]", line + 1, col + 1)))
                     })
@@ -2659,8 +2677,8 @@ impl Workspace {
             }),
         )
         .track_scroll(self.problems_scroll.clone())
-        .size_full()
-        .into_any_element()
+        .size_full();
+        div().relative().size_full().child(list).child(bar).into_any_element()
     }
 
     fn render_references(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2668,7 +2686,7 @@ impl Workspace {
         if self.references.is_empty() {
             return div().p_3().text_color(rgb(t.dim)).child("No references. Put the cursor on a symbol and press Shift+F12.").into_any_element();
         }
-        uniform_list(
+        let list = uniform_list(
             "references",
             self.references.len(),
             cx.processor(|this, range: Range<usize>, _window, cx| {
@@ -2702,8 +2720,8 @@ impl Workspace {
             }),
         )
         .track_scroll(self.references_scroll.clone())
-        .size_full()
-        .into_any_element()
+        .size_full();
+        div().relative().size_full().child(list).child(self.list_scrollbar(("references", 0), &self.references_scroll, 2.0)).into_any_element()
     }
 
     // ---- popups ----
@@ -2728,16 +2746,33 @@ impl Workspace {
         (y > bounds.top() - px(1.0) && y < bounds.bottom() + px_f(self.line_height())).then_some((x, y))
     }
 
-    fn render_completion(&self) -> Option<Div> {
+    fn render_completion(&self, cx: &mut Context<Self>) -> Option<Div> {
         let t = &self.theme;
         let state = self.completion.as_ref()?;
         let view = self.active_view()?;
         let doc = self.active_doc()?;
         let (line, col) = doc.buffer.offset_to_point(view.selections.primary().head);
-        let (x, y) = self.caret_position(line, col)?;
+        let (x, below) = self.caret_position(line, col)?;
+        // Near the bottom of the window the list opens above the line instead, so every row can be seen and clicked.
+        let rem = 16.0 * self.settings.font_size / 14.0;
+        let height = px(state.visible_window().len() as f32 * 1.375 * rem + 0.5 * rem + 2.0);
+        let above = below - px(self.line_height()) - height;
+        let y = if below + height > px(self.viewport.1) && above > px(0.0) { above } else { below };
         let rows = state.visible_window().map(|ix| {
             let item = &state.items[ix];
+            let selected = ix == state.selected;
             div()
+                .id(("completion", ix))
+                .cursor_pointer()
+                .when(!selected, |d| d.hover(|s| s.bg(rgb(t.tab_active))))
+                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _: &MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    if let Some(state) = this.completion.as_mut() {
+                        state.selected = ix;
+                    }
+                    this.accept_completion(false, cx);
+                    cx.notify();
+                }))
                 .flex()
                 .flex_row()
                 .gap_3()
@@ -2745,9 +2780,9 @@ impl Workspace {
                 .h(rems(1.375))
                 .items_center()
                 .whitespace_nowrap()
-                .bg(rgb(if ix == state.selected { t.selection } else { t.popup }))
+                .bg(rgb(if selected { t.selection } else { t.popup }))
                 .child(item.label.clone())
-                .children(item.detail.clone().map(|d| div().text_color(rgb(t.dim)).text_xs().child(d)))
+                .children(item.detail.clone().map(|d| div().text_color(rgb(if selected { t.text } else { t.dim })).text_xs().child(d)))
         });
         Some(div().absolute().left(x).top(y).min_w(rems(17.5)).max_w(rems(35.0)).py_1().bg(rgb(t.popup)).border_1().border_color(rgb(t.border)).rounded_md().shadow_lg().occlude().children(rows))
     }
@@ -2794,9 +2829,14 @@ impl Workspace {
     fn render_overlay(&self, cx: &mut Context<Self>) -> Option<Div> {
         let t = &self.theme;
         let overlay = self.overlay.as_ref()?;
-        let show_input = !matches!(overlay.kind, OverlayKind::ConfirmDelete(_) | OverlayKind::ConfirmMove { .. } | OverlayKind::ConfirmDiscard { .. } | OverlayKind::ConfirmDiscardMany { .. } | OverlayKind::ConfirmDiscardHunk { .. } | OverlayKind::ConfirmReplace { .. });
-        let start = overlay.selected.saturating_sub(11);
-        let end = (start + 12).min(overlay.items.len());
+        if let OverlayKind::ConfirmClose(path) = &overlay.kind {
+            let name = self.docs.iter().find(|d| crate::workspace::same_path(&d.path, path)).map(|d| d.name()).unwrap_or_default();
+            return Some(self.render_dialog(overlay, format!("Save the changes to {name}?"), "They will be lost if you close the file without saving.".to_owned(), cx));
+        }
+        if let Some((title, text)) = Self::update_text(&overlay.kind) {
+            return Some(self.render_dialog(overlay, title, text, cx));
+        }
+        let show_input = !overlay.kind.is_question();
         let input_el = show_input.then(|| {
             if overlay.kind == OverlayKind::AiKey || matches!(&overlay.kind, OverlayKind::GitCredential(p) if forge_core::askpass::is_secret(p)) {
                 // The key is never drawn: one dot per character.
@@ -2806,9 +2846,7 @@ impl Workspace {
                 self.render_input(&overlay.input, InputField::Overlay, &overlay.placeholder, true, cx)
             }
         });
-        let rows = (start..end).map(|ix| {
-            let item = &overlay.items[ix];
-            let selected = ix == overlay.selected;
+        let row = |t: &Theme, item: &crate::workspace::Item, ix: usize, selected: bool, cx: &mut Context<Self>| {
             let label_style: Vec<(Range<usize>, HighlightStyle)> = item
                 .positions
                 .iter()
@@ -2816,13 +2854,15 @@ impl Workspace {
                 .collect();
             div()
                 .id(("overlay-item", ix))
+                .w_full()
                 .flex()
                 .flex_row()
                 .items_center()
                 .justify_between()
                 .gap_3()
-                .px_2()
-                .h(rems(1.5))
+                .pl_2()
+                .pr_3()
+                .h(rems(OVERLAY_ROW))
                 .cursor_pointer()
                 .whitespace_nowrap()
                 .bg(rgb(if selected { t.selection } else { t.popup }))
@@ -2841,7 +2881,22 @@ impl Workspace {
                     this.accept_overlay(cx);
                 }))
                 .child(StyledText::new(item.label.clone()).with_highlights(label_style))
-                .child(div().text_color(rgb(t.dim)).text_xs().child(item.detail.clone()))
+                .child(div().text_color(rgb(if selected { t.text } else { t.dim })).text_xs().child(item.detail.clone()))
+        };
+        // Twelve rows show at once; the rest scrolls.
+        let count = overlay.items.len();
+        let list = (count > 0).then(|| {
+            let list = uniform_list(
+                "overlay-items",
+                count,
+                cx.processor(move |this, range: Range<usize>, _window, cx| {
+                    let Some(overlay) = this.overlay.as_ref() else { return Vec::new() };
+                    range.filter_map(|ix| overlay.items.get(ix).map(|item| row(&this.theme, item, ix, ix == overlay.selected, cx))).collect()
+                }),
+            )
+            .track_scroll(overlay.scroll.clone())
+            .size_full();
+            div().relative().h(rems(OVERLAY_ROW * count.min(12) as f32)).child(list).child(self.list_scrollbar(("overlay", 0), &overlay.scroll, 0.0))
         });
         Some(
             div()
@@ -2868,9 +2923,81 @@ impl Workspace {
                         .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
                         .children(input_el)
                         .children(overlay.note.clone().map(|n| div().px_2().py_1().text_xs().text_color(rgb(t.dim)).child(n)))
-                        .children(rows),
+                        .children(list),
                 ),
         )
+    }
+
+    /// The question about closing a tab with unsaved changes, over a dimmed window. A click beside it cancels.
+    fn render_dialog(&self, overlay: &crate::workspace::Overlay, title: String, text: String, cx: &mut Context<Self>) -> Div {
+        let t = &self.theme;
+        let buttons = overlay.items.iter().enumerate().map(|(ix, item)| {
+            let (selected, primary) = (ix == overlay.selected, ix == 0);
+            div()
+                .id(("dialog-button", ix))
+                // The button Enter presses has a ring around it, a little apart from the button itself.
+                .p(px(2.0))
+                .rounded_md()
+                .border_1()
+                .border_color(if selected { rgb(t.info).into() } else { gpui::transparent_black() })
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(o) = this.overlay.as_mut() {
+                        o.selected = ix;
+                    }
+                    this.accept_overlay(cx);
+                    cx.notify();
+                }))
+                .child(
+                    div()
+                        .px_3()
+                        .h(rems(1.75))
+                        .flex()
+                        .items_center()
+                        .rounded_sm()
+                        .border_1()
+                        .border_color(rgb(if primary { t.button } else { t.border }))
+                        .bg(rgb(if primary { t.button } else { t.popup }))
+                        .text_color(rgb(if primary { t.button_text } else { t.text }))
+                        .hover(|s| if primary { s.opacity(0.88) } else { s.bg(rgb(t.tab_active)) })
+                        .child(item.label.clone()),
+                )
+        });
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgba(0x00000073))
+            .occlude()
+            .font_family(self.ui_font.clone())
+            .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, cx| {
+                cx.stop_propagation();
+                this.overlay = None;
+                cx.notify();
+            }))
+            .child(
+                div()
+                    .w(rems(27.0))
+                    .max_w(relative(0.92))
+                    .p_4()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .bg(rgb(t.popup))
+                    .border_1()
+                    .border_color(rgb(t.border))
+                    .rounded_md()
+                    .shadow_lg()
+                    .occlude()
+                    .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                    .child(div().text_sm().text_color(rgb(t.dim)).child(text))
+                    .child(div().mt_2().flex().flex_row().justify_end().gap_1().text_sm().children(buttons)),
+            )
     }
 
     // ---- status bar ----
@@ -3009,13 +3136,20 @@ impl Workspace {
                             .id("status-problems")
                             .flex_none()
                             .cursor_pointer()
-                            .text_color(rgb(if errors > 0 { t.error } else { t.dim }))
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(rems(0.25))
+                            .tooltip(self.tooltip("Errors and warnings", Some(Command::ShowProblems)))
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.panel_view = PanelView::Problems;
                                 this.panel_visible = true;
                                 cx.notify();
                             }))
-                            .child(format!("✖ {errors}  ⚠ {warnings}")),
+                            .children([(crate::codicons::ERROR, errors, t.error), (crate::codicons::WARNING, warnings, t.warning)].into_iter().flat_map(|(icon, count, color)| {
+                                let color = if count > 0 { color } else { t.dim };
+                                [crate::icons::glyph(icon, 0.875, color), div().mr(rems(0.25)).text_color(rgb(color)).child(count.to_string())]
+                            })),
                     )
                     .child(
                         div()
@@ -3063,6 +3197,8 @@ impl Workspace {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let frame_started = std::time::Instant::now();
+        // First, because the widths of the panels depend on it.
+        self.viewport = (f32::from(window.viewport_size().width), f32::from(window.viewport_size().height));
         self.measure_font(cx);
         if std::mem::take(&mut self.product_dirty) {
             let loaded = crate::ext_support::resolve_product_icons(&self.extensions, &self.settings.product_icon_theme)
@@ -3091,7 +3227,6 @@ impl Render for Workspace {
         if self.group_fractions.len() != group_count {
             self.group_fractions = equal_shares(group_count);
         }
-        self.viewport = (f32::from(window.viewport_size().width), f32::from(window.viewport_size().height));
         let mut groups = div().flex().flex_row().flex_1().min_h_0();
         for g in 0..group_count {
             groups = groups.child(self.render_group(g, cx));
@@ -3132,10 +3267,11 @@ impl Render for Workspace {
             .child(self.render_menu_bar(window, cx))
             .child(main)
             .child(self.render_status(cx))
-            .children(self.render_completion())
+            .children(self.render_completion(cx))
             .children(self.render_hover())
             .children(signature.as_ref().and_then(|s| self.render_signature(s)))
             .children(self.render_settings(cx))
+            .children(self.settings_scrollbar())
             .children(self.render_image_page(cx))
             .children(self.render_conflict_page(cx))
             .children(self.render_rebase_page(cx))

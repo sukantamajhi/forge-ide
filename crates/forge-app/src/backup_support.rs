@@ -54,6 +54,21 @@ impl Workspace {
         }
     }
 
+    /// Put everything unsaved on disk now, for a restart. The error names a file that could not be kept (too large,
+    /// or the disk refused), which only saving it can.
+    pub(crate) fn back_up_everything(&mut self) -> Result<(), String> {
+        let unsaved = |d: &&crate::workspace::Doc| !d.readonly && if d.untitled { d.buffer.len_chars() > 0 } else { d.dirty };
+        let snapshot = self.backup_snapshot();
+        let missed = self.docs.iter().filter(unsaved).find(|d| d.buffer.len_chars() > backup::MAX_BYTES || d.diff).map(|d| d.name());
+        if let Some(name) = missed {
+            return Err(name);
+        }
+        if snapshot.is_empty() {
+            return Ok(());
+        }
+        backup::store(self.root(), &snapshot).map_err(|_| snapshot[0].name.clone())
+    }
+
     /// Bring back what was unsaved when Bracer last closed in this folder.
     pub fn restore_backups(&mut self, cx: &mut Context<Self>) {
         let backups = backup::load(self.root());

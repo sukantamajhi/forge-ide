@@ -42,8 +42,16 @@ pub struct Hit {
     /// Char column of the match within the line.
     pub col: usize,
     pub len: usize,
+    /// The part of the line to show: at most [`PREVIEW_CHARS`], always containing the start of the match.
     pub preview: String,
+    /// How many chars of the line come before `preview`.
+    pub preview_start: usize,
 }
+
+/// The most of a line kept to show in the results.
+const PREVIEW_CHARS: usize = 300;
+/// How much of the line is kept before a match that is too far right to show the line from its start.
+const PREVIEW_LEAD: usize = 40;
 
 /// Read a file as UTF-8 text, refusing binaries and very large files.
 pub fn read_text_file(path: &Path) -> Option<String> {
@@ -123,8 +131,11 @@ pub fn hits_in_text(path: &Path, text: &str, finder: &Finder) -> Vec<Hit> {
         .into_iter()
         .map(|m| {
             let line = line_starts.partition_point(|s| *s <= m.start) - 1;
-            let preview: String = lines[line].trim_end_matches('\r').chars().take(300).collect();
-            Hit { path: path.to_path_buf(), line, col: m.start - line_starts[line], len: m.end - m.start, preview }
+            let (col, len) = (m.start - line_starts[line], m.end - m.start);
+            // A long line is cut around the match, so the result never shows a piece without it.
+            let preview_start = if col + len <= PREVIEW_CHARS { 0 } else { col.saturating_sub(PREVIEW_LEAD) };
+            let preview: String = lines[line].trim_end_matches('\r').chars().skip(preview_start).take(PREVIEW_CHARS).collect();
+            Hit { path: path.to_path_buf(), line, col, len, preview, preview_start }
         })
         .collect()
 }
@@ -216,6 +227,17 @@ mod tests {
         assert_eq!(hits[1].preview, "let needle = 1;");
         assert_eq!(hits[3].preview, "NEEDLE", "CRLF is trimmed from the preview");
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn a_match_far_along_a_long_line_is_inside_its_preview() {
+        let text = format!("short needle\n{}é needle {}", "x".repeat(900), "y".repeat(900));
+        let hits = hits_in_text(Path::new("a.txt"), &text, &finder("needle"));
+        assert_eq!((hits[0].preview.as_str(), hits[0].preview_start), ("short needle", 0));
+        let far = &hits[1];
+        assert!(far.preview_start > 0 && far.preview.chars().count() <= PREVIEW_CHARS);
+        let shown: String = far.preview.chars().skip(far.col - far.preview_start).take(far.len).collect();
+        assert_eq!(shown, "needle");
     }
 
     #[test]

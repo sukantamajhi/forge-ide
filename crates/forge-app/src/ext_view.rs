@@ -84,7 +84,7 @@ impl Workspace {
             format!("{} results for \"{}\"", panel.results.len(), panel.shown_query)
         };
 
-        let mut list = div().id("ext-list").flex().flex_col().flex_1().min_h_0().overflow_y_scroll().pb_2();
+        let mut list = div().id("ext-list").flex().flex_col().size_full().overflow_y_scroll().track_scroll(&self.ext_scroll).pb_2();
 
         // Installed extensions, narrowed by what is typed.
         let installed: Vec<usize> = (0..self.extensions.len())
@@ -180,7 +180,7 @@ impl Workspace {
                     .child(self.render_input(&panel.query, crate::workspace::InputField::Extensions, "Search Extensions in Open VSX", self.focus == Focus::Extensions, cx)),
             )
             .child(div().px_3().text_xs().text_color(rgb(if panel.error.is_some() { t.error } else { t.dim })).child(status))
-            .child(list)
+            .child(div().relative().flex_1().min_h_0().child(list).child(self.scrollbar(("extensions", 0), &self.ext_scroll, 3.0)))
     }
 
     fn ext_result_row(&self, i: usize, listing: &Listing, installed: bool, busy: bool, cx: &mut Context<Self>) -> AnyElement {

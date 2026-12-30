@@ -534,6 +534,12 @@ pub(crate) enum OverlayKind {
     NewEntry { dir: PathBuf, folder: bool },
     RenameEntry(PathBuf),
     ConfirmDelete(PathBuf),
+    /// Closing the tab of this file, which has unsaved changes: Save, Don't Save or Cancel.
+    ConfirmClose(PathBuf),
+    /// A newer Bracer was found.
+    UpdateAvailable(forge_core::update::Update),
+    /// It is downloaded: restart to install it.
+    UpdateReady(forge_core::update::Update),
     /// A file or folder was dragged onto another folder in the Explorer.
     ConfirmMove { from: PathBuf, dir: PathBuf },
     GitCheckout,
@@ -572,6 +578,27 @@ pub(crate) enum OverlayKind {
     Snippets,
 }
 
+impl OverlayKind {
+    /// Whether this is a dialog in the middle of the window, with a row of buttons.
+    pub fn is_dialog(&self) -> bool {
+        matches!(self, OverlayKind::ConfirmClose(_) | OverlayKind::UpdateAvailable(_) | OverlayKind::UpdateReady(_))
+    }
+
+    /// Whether this only asks a question: there is no text box, and typing does nothing.
+    pub fn is_question(&self) -> bool {
+        use OverlayKind::*;
+        self.is_dialog() || matches!(self, ConfirmDelete(_) | ConfirmMove { .. } | ConfirmDiscard { .. } | ConfirmDiscardMany { .. } | ConfirmDiscardHunk { .. } | ConfirmReplace { .. })
+    }
+}
+
+/// The answers to closing a tab with unsaved changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CloseAnswer {
+    Save,
+    Discard,
+    Cancel,
+}
+
 /// What the language picker can set a file to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum LangChoice {
@@ -584,6 +611,9 @@ pub(crate) enum LangChoice {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ItemAction {
     Command(Command),
+    /// Answer the question about closing this file's tab.
+    CloseTab(PathBuf, CloseAnswer),
+    Update(crate::update_support::UpdateAnswer),
     File(PathBuf),
     Theme(String),
     IconTheme(String),
@@ -639,6 +669,15 @@ pub(crate) struct Overlay {
     pub selected: usize,
     pub placeholder: String,
     pub note: Option<String>,
+    pub scroll: UniformListScrollHandle,
+}
+
+impl Overlay {
+    /// The list changed: start again from its top.
+    pub fn select_first(&mut self) {
+        self.selected = 0;
+        self.scroll.scroll_to_item_strict(0, gpui::ScrollStrategy::Top);
+    }
 }
 
 pub(crate) struct SearchPanel {
@@ -843,13 +882,19 @@ pub(crate) struct Workspace {
     pub ui_font: SharedString,
     pub clipboard_lines: Option<String>,
     pub last_typing: Option<Instant>,
-    pub close_armed: Option<(usize, usize)>,
+    /// The file being saved because its tab is closing, and since when: the tab closes once the save is done
+    /// (formatting on save finishes later).
+    pub closing_after_save: Option<(PathBuf, Instant)>,
 
     pub sidebar_visible: bool,
     pub sidebar_view: SidebarView,
     pub panel_visible: bool,
     pub panel_view: PanelView,
     pub explorer_scroll: UniformListScrollHandle,
+    /// The scroll bar thumb being dragged.
+    pub scroll_drag: crate::scroll::ScrollDrag,
+    pub settings_scroll: gpui::ScrollHandle,
+    pub ext_scroll: gpui::ScrollHandle,
     /// The tab strip of each editor group scrolls sideways; with the `(active tab, tab count)` it was last
     /// scrolled for, so the active tab is brought into view when it changes and the strip is left alone otherwise.
     pub tab_scrolls: std::cell::RefCell<Vec<(gpui::ScrollHandle, (usize, usize))>>,
@@ -1065,6 +1110,7 @@ pub(crate) struct Workspace {
     pub history_path: Option<String>,
     /// Result of a language-server install running in the background.
     pub install_rx: Option<Receiver<Result<String, String>>>,
+    pub(crate) updater: crate::update_support::Updater,
     /// Installed extensions, and the background search or install in flight.
     pub extensions: Vec<forge_ext_host::Extension>,
     pub ext_rx: Option<Receiver<crate::ext_support::ExtEvent>>,
@@ -1154,12 +1200,15 @@ impl Workspace {
             status_at: Instant::now(),
             clipboard_lines: None,
             last_typing: None,
-            close_armed: None,
+            closing_after_save: None,
             sidebar_visible: true,
             sidebar_view: SidebarView::Explorer,
             panel_visible: false,
             panel_view: PanelView::Terminal,
             explorer_scroll: UniformListScrollHandle::new(),
+            scroll_drag: Default::default(),
+            settings_scroll: gpui::ScrollHandle::new(),
+            ext_scroll: gpui::ScrollHandle::new(),
             explorer_selected: None,
             lsp_progress: None,
             completion: None,
@@ -1315,6 +1364,7 @@ impl Workspace {
             timeline_scroll: UniformListScrollHandle::new(),
             history_path: None,
             install_rx: None,
+            updater: Default::default(),
             extensions,
             ext_rx: None,
             ext_listings: Vec::new(),
@@ -1727,6 +1777,11 @@ impl Workspace {
     /// Save the open document under a name picked in the system's save dialog. An untitled document becomes
     /// that file; a saved one is written to the new place and its tab follows.
     pub fn save_as(&mut self, cx: &mut Context<Self>) {
+        self.save_as_then(false, cx);
+    }
+
+    /// Save As, and with `close` also close the tab once the file is written.
+    fn save_as_then(&mut self, close: bool, cx: &mut Context<Self>) {
         let Some(view) = self.active_view() else { return };
         let doc = &self.docs[view.doc];
         if doc.readonly {
@@ -1742,17 +1797,24 @@ impl Workspace {
         let picked = cx.prompt_for_new_path(&dir, Some(&suggested));
         cx.spawn(async move |this, cx| {
             if let Ok(Ok(Some(path))) = picked.await {
-                let _ = this.update(cx, |workspace, cx| workspace.finish_save_as(&old, path, cx));
+                let _ = this.update(cx, |workspace, cx| {
+                    if workspace.finish_save_as(&old, path.clone(), cx) && close {
+                        if let Some((g, vi)) = workspace.doc_index(&path).and_then(|ix| workspace.views_of(ix).next()) {
+                            workspace.close_view(g, vi, cx);
+                        }
+                    }
+                });
             }
         })
         .detach();
     }
 
-    fn finish_save_as(&mut self, old: &Path, new: PathBuf, cx: &mut Context<Self>) {
-        let Some(ix) = self.doc_index(old) else { return };
+    /// Returns whether the document was written under its new name.
+    fn finish_save_as(&mut self, old: &Path, new: PathBuf, cx: &mut Context<Self>) -> bool {
+        let Some(ix) = self.doc_index(old) else { return false };
         if self.docs.iter().enumerate().any(|(i, d)| i != ix && same_path(&d.path, &new)) {
             self.set_status(format!("{} is open in another tab: close it first", new.display()));
-            return;
+            return false;
         }
         let mut contents = self.docs[ix].buffer.text();
         if self.docs[ix].bom {
@@ -1760,7 +1822,7 @@ impl Workspace {
         }
         if let Err(err) = std::fs::write(&new, &contents) {
             self.set_status(format!("Save failed: {err}"));
-            return;
+            return false;
         }
         let (language, was_open) = (self.docs[ix].language, self.docs[ix].lsp_open);
         if let (Some(language), true) = (language, was_open) {
@@ -1788,6 +1850,7 @@ impl Workspace {
         self.git_request_refresh();
         self.set_status(format!("Saved {}", new.display()));
         cx.notify();
+        true
     }
 
     /// Remember the caret as a place to return to with Go Back (Alt+Left).
@@ -1955,19 +2018,72 @@ impl Workspace {
         }
     }
 
-    /// Close a tab. A modified document with no other tab needs a second request.
+    /// Close a tab. A modified document with no other tab asks first whether to save it.
     pub fn close_view(&mut self, g: usize, vi: usize, cx: &mut Context<Self>) {
         let Some(view) = self.groups.get(g).and_then(|gr| gr.views.get(vi)) else { return };
         let doc_ix = view.doc;
         let others = self.views_of(doc_ix).count() > 1;
-        if self.docs[doc_ix].dirty && !others && self.close_armed != Some((g, vi)) {
-            self.close_armed = Some((g, vi));
-            let name = self.docs[doc_ix].name();
-            self.set_status(format!("{name} has unsaved changes: Ctrl+S to save, or close again to discard"));
+        if self.docs[doc_ix].dirty && !others {
+            // Show the tab the question is about.
+            self.focused_group = g;
+            self.groups[g].active = vi;
+            self.open_overlay(OverlayKind::ConfirmClose(self.docs[doc_ix].path.clone()), "");
             cx.notify();
             return;
         }
-        self.close_armed = None;
+        self.close_view_now(g, vi, cx);
+    }
+
+    /// Whether the question about closing a modified tab is on screen.
+    pub(crate) fn asking_to_close(&self) -> bool {
+        self.overlay.as_ref().is_some_and(|o| matches!(o.kind, OverlayKind::ConfirmClose(_)))
+    }
+
+    /// Do what was answered to closing the tab of `path` with unsaved changes.
+    pub(crate) fn answer_close(&mut self, path: &Path, answer: CloseAnswer, cx: &mut Context<Self>) {
+        let Some((g, vi)) = self.doc_index(path).and_then(|ix| self.views_of(ix).next()) else { return };
+        match answer {
+            CloseAnswer::Cancel => {}
+            CloseAnswer::Discard => self.close_view_now(g, vi, cx),
+            CloseAnswer::Save => {
+                self.focused_group = g;
+                self.groups[g].active = vi;
+                if self.docs[self.groups[g].views[vi].doc].untitled {
+                    self.save_as_then(true, cx);
+                } else {
+                    self.closing_after_save = Some((path.to_path_buf(), Instant::now()));
+                    let formatting = self.save_active(cx);
+                    self.close_saved_tab(cx);
+                    // Only formatting finishes later: if the file could not be written, the tab stays.
+                    if !formatting {
+                        self.closing_after_save = None;
+                    }
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// Close the tab waiting for its save, if the file has been written by now. Returns whether it closed.
+    fn close_saved_tab(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some((path, since)) = self.closing_after_save.clone() else { return false };
+        let doc = self.doc_index(&path);
+        if doc.is_some_and(|ix| self.docs[ix].dirty) {
+            if since.elapsed() > Duration::from_secs(10) {
+                self.closing_after_save = None;
+            }
+            return false;
+        }
+        self.closing_after_save = None;
+        let Some((g, vi)) = doc.and_then(|ix| self.views_of(ix).next()) else { return false };
+        self.close_view_now(g, vi, cx);
+        true
+    }
+
+    /// Close a tab without asking: unsaved changes to a document with no other tab are gone.
+    fn close_view_now(&mut self, g: usize, vi: usize, cx: &mut Context<Self>) {
+        let Some(view) = self.groups.get(g).and_then(|gr| gr.views.get(vi)) else { return };
+        let doc_ix = view.doc;
         self.completion = None;
         self.hover = None;
         if !self.docs[doc_ix].readonly && self.docs[doc_ix].path.is_file() {
@@ -2289,6 +2405,7 @@ impl Workspace {
         changed |= self.check_hover_dwell();
         changed |= self.git_tick(cx);
         changed |= self.auto_save_tick();
+        changed |= self.close_saved_tab(cx);
         if changed {
             cx.notify();
         }

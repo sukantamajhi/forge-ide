@@ -131,7 +131,7 @@ impl Workspace {
                             .gap_2()
                             .h(px(ROW_HEIGHT))
                             .pl(px(10.0 + item.depth as f32 * 12.0))
-                            .pr_2()
+                            .pr(px(crate::scroll::ROW_END))
                             .cursor_pointer()
                             .whitespace_nowrap()
                             .text_sm()
@@ -152,6 +152,6 @@ impl Workspace {
         )
         .track_scroll(self.outline_scroll.clone())
         .h(px(BODY_HEIGHT));
-        section.child(list).into_any_element()
+        section.child(div().relative().child(list).child(self.list_scrollbar(("outline", 0), &self.outline_scroll, crate::scroll::GRIP))).into_any_element()
     }
 }

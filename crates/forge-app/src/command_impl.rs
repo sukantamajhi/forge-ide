@@ -165,7 +165,9 @@ impl Workspace {
             PreviousProblem => self.jump_to_problem(false, cx),
 
             // ---- files and tabs ----
-            Save => self.save_active(cx),
+            Save => {
+                self.save_active(cx);
+            }
             SaveAll => {
                 for ix in 0..self.docs.len() {
                     if self.docs[ix].dirty {
@@ -328,6 +330,7 @@ impl Workspace {
                     cx.quit();
                 }
             }
+            CheckForUpdates => self.check_for_updates(),
             ShowAbout => self.set_status(format!("Bracer {}: a GPU-rendered code editor built on GPUI", env!("CARGO_PKG_VERSION"))),
             ReopenClosedTab => self.reopen_closed_tab(cx),
             NavigateBack => self.navigate(false, cx),
@@ -670,16 +673,17 @@ impl Workspace {
 
     // ---- files, tabs, groups ----
 
-    fn save_active(&mut self, cx: &mut Context<Self>) {
-        let Some(view) = self.active_view() else { return };
+    /// Save the file of the front tab. Returns whether the write waits for the formatter to answer.
+    pub(crate) fn save_active(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(view) = self.active_view() else { return false };
         let doc_ix = view.doc;
         if self.docs[doc_ix].readonly {
             self.set_status("This document is read-only");
-            return;
+            return false;
         }
         if self.docs[doc_ix].untitled {
             self.save_as(cx);
-            return;
+            return false;
         }
         if self.settings.trim_trailing_whitespace {
             self.mutate(cx, |b, s| b.trim_trailing_whitespace(s));
@@ -691,8 +695,10 @@ impl Workspace {
         let lang_id = self.docs[doc_ix].language.map(|l| l.vscode_id());
         if self.settings.format_on_save_for(lang_id) && self.docs[doc_ix].lsp_open {
             self.format_document(true);
+            true
         } else {
             self.write_doc(doc_ix);
+            false
         }
     }
 
@@ -739,7 +745,7 @@ impl Workspace {
             let g = self.focused_group;
             let before = self.groups.len();
             self.close_view(g, view_count - 1, cx);
-            if self.close_armed.is_some() || self.groups.len() < before {
+            if self.asking_to_close() || self.groups.len() < before {
                 break;
             }
         }

@@ -34,6 +34,7 @@ pub mod terminal;
 pub mod textarea;
 pub mod theme;
 pub mod ui_state;
+pub mod update;
 pub mod icon_theme;
 pub mod askpass;
 pub mod patch;

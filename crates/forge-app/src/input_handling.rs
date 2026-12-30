@@ -23,7 +23,7 @@ use gpui::{ClipboardItem, Context, KeyDownEvent, Keystroke, MouseButton, MouseDo
 
 use crate::completion;
 use crate::workspace::{
-    Focus, Item, ItemAction, Overlay, OverlayKind, PanelView, SidebarView, Workspace, GLYPH_WIDTH, GUTTER_WIDTH,
+    CloseAnswer, Focus, Item, ItemAction, Overlay, OverlayKind, PanelView, SidebarView, Workspace, GLYPH_WIDTH, GUTTER_WIDTH,
     LINE_NUMBER_WIDTH, TEXT_PAD,
 };
 
@@ -237,7 +237,7 @@ impl Workspace {
         false
     }
 
-    fn accept_completion(&mut self, advance: bool, cx: &mut Context<Self>) {
+    pub(crate) fn accept_completion(&mut self, advance: bool, cx: &mut Context<Self>) {
         let Some(state) = self.completion.take() else { return };
         let Some(item) = state.selected_item().cloned() else { return };
         match item.sort_text.as_deref().map(crate::snippet_support::item_kind) {
@@ -564,7 +564,7 @@ impl Workspace {
             OverlayKind::NewEntry { folder: false, .. } => "File name (a/b/c.txt creates folders)",
             OverlayKind::NewEntry { folder: true, .. } => "Folder name",
             OverlayKind::RenameEntry(_) => "New name",
-            OverlayKind::ConfirmDelete(_) | OverlayKind::ConfirmMove { .. } | OverlayKind::ConfirmDiscard { .. } | OverlayKind::ConfirmDiscardMany { .. } | OverlayKind::ConfirmDiscardHunk { .. } | OverlayKind::ConfirmReplace { .. } => "",
+            OverlayKind::UpdateAvailable(_) | OverlayKind::UpdateReady(_) | OverlayKind::ConfirmDelete(_) | OverlayKind::ConfirmClose(_) | OverlayKind::ConfirmMove { .. } | OverlayKind::ConfirmDiscard { .. } | OverlayKind::ConfirmDiscardMany { .. } | OverlayKind::ConfirmDiscardHunk { .. } | OverlayKind::ConfirmReplace { .. } => "",
             OverlayKind::GitCheckout => "Select a branch to switch to",
             OverlayKind::GitRebase => "Select the branch to rebase the current branch onto",
             OverlayKind::GitMerge => "Select a branch to merge into the current branch",
@@ -591,7 +591,7 @@ impl Workspace {
         if kind == OverlayKind::QuickOpen {
             self.ensure_file_index();
         }
-        self.overlay = Some(Overlay { kind, input: LineInput::new(initial), items: Vec::new(), selected: 0, placeholder, note: None });
+        self.overlay = Some(Overlay { kind, input: LineInput::new(initial), items: Vec::new(), selected: 0, placeholder, note: None, scroll: Default::default() });
         self.completion = None;
         self.refresh_overlay();
     }
@@ -792,6 +792,11 @@ impl Workspace {
                 let name = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| p.display().to_string());
                 overlay.note = Some(format!("Press Enter to move '{}' into '{}', Escape to cancel (hold Ctrl while dropping to copy instead)", name(from), name(dir)));
                 Vec::new()
+            }
+            kind @ (OverlayKind::UpdateAvailable(_) | OverlayKind::UpdateReady(_)) => Self::update_items(kind),
+            OverlayKind::ConfirmClose(path) => {
+                let answer = |label: &str, answer| Item { label: label.to_owned(), detail: String::new(), positions: Vec::new(), action: ItemAction::CloseTab(path.clone(), answer) };
+                vec![answer("Save", CloseAnswer::Save), answer("Don't Save", CloseAnswer::Discard), answer("Cancel", CloseAnswer::Cancel)]
             }
             OverlayKind::ConfirmDelete(path) => {
                 overlay.note = Some(format!("Press Enter to move '{}' to the Recycle Bin, Escape to cancel", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
@@ -1046,7 +1051,7 @@ impl Workspace {
             }
             InputField::Overlay => {
                 if let Some(overlay) = self.overlay.as_mut() {
-                    overlay.selected = 0;
+                    overlay.select_first();
                 }
                 self.request_workspace_symbols();
                 self.refresh_overlay();
@@ -1081,7 +1086,25 @@ impl Workspace {
         }
         let secret = self.input_is_secret(crate::workspace::InputField::Overlay);
         let Some(overlay) = self.overlay.as_mut() else { return false };
+        let before = overlay.selected;
         let ctrl = k.modifiers.control || k.modifiers.platform;
+        // The dialog's buttons are in a row: arrows and Tab move between them, a button's first letter presses it.
+        if overlay.kind.is_dialog() && !ctrl {
+            let count = overlay.items.len().max(1);
+            match (k.key.as_str(), k.modifiers.shift) {
+                ("right", _) | ("tab", false) => overlay.selected = (overlay.selected + 1) % count,
+                ("left", _) | ("tab", true) => overlay.selected = (overlay.selected + count - 1) % count,
+                ("enter", _) => self.accept_overlay(cx),
+                ("escape", _) => self.overlay = None,
+                (key, _) => {
+                    if let Some(ix) = overlay.items.iter().position(|i| key.len() == 1 && i.label.to_lowercase().starts_with(key)) {
+                        overlay.selected = ix;
+                        self.accept_overlay(cx);
+                    }
+                }
+            }
+            return true;
+        }
         match (k.key.as_str(), ctrl) {
             ("escape", _) => {
                 self.overlay = None;
@@ -1105,7 +1128,7 @@ impl Workspace {
                 return true;
             }
             _ => {
-                if matches!(overlay.kind, OverlayKind::ConfirmDelete(_) | OverlayKind::ConfirmMove { .. } | OverlayKind::ConfirmDiscard { .. } | OverlayKind::ConfirmDiscardMany { .. } | OverlayKind::ConfirmDiscardHunk { .. } | OverlayKind::ConfirmReplace { .. }) {
+                if overlay.kind.is_question() {
                     return true;
                 }
                 // A password box never gives its text back: no copy, no cut.
@@ -1114,7 +1137,7 @@ impl Workspace {
                 }
                 match line_input_key(&mut overlay.input, k, cx) {
                     Outcome::Edited => {
-                        overlay.selected = 0;
+                        overlay.select_first();
                         self.refresh_overlay();
                         // `@` in Quick Open asks the server for symbols once.
                         let wants_symbols = self.overlay.as_ref().is_some_and(|o| o.kind == OverlayKind::QuickOpen && o.input.text().starts_with('@'));
@@ -1127,6 +1150,10 @@ impl Workspace {
                     _ => {}
                 }
             }
+        }
+        if let Some(overlay) = self.overlay.as_ref().filter(|o| o.selected != before) {
+            let edge = if overlay.selected > before { gpui::ScrollStrategy::Bottom } else { gpui::ScrollStrategy::Top };
+            overlay.scroll.scroll_to_item(overlay.selected, edge);
         }
         true
     }
@@ -1231,6 +1258,8 @@ impl Workspace {
     fn perform_item(&mut self, action: ItemAction, cx: &mut Context<Self>) {
         match action {
             ItemAction::Command(c) => self.run_command(c, false, cx),
+            ItemAction::Update(answer) => self.answer_update(answer, cx),
+            ItemAction::CloseTab(path, answer) => self.answer_close(&path, answer, cx),
             ItemAction::File(path) => self.open_file(&path, None, cx),
             ItemAction::Theme(name) => {
                 self.theme = crate::ext_support::resolve_theme(&self.extensions, &name);
@@ -1587,6 +1616,7 @@ impl Workspace {
             }
         }
         changed |= self.poll_install();
+        changed |= self.poll_update();
         changed |= self.poll_ext();
         changed |= self.poll_claude();
         changed |= self.poll_ext_detail();

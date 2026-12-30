@@ -205,6 +205,7 @@ commands! {
     NewWindow, "workbench.action.newWindow", "New Window", ["ctrl+shift+n"];
     Quit, "workbench.action.quit", "Exit", ["alt+f4"];
     ShowAbout, "workbench.action.showAbout", "About Bracer", [];
+    CheckForUpdates, "update.checkForUpdate", "Check for Updates...", [];
 
     Fold, "editor.fold", "Fold", ["ctrl+shift+["];
     Unfold, "editor.unfold", "Unfold", ["ctrl+shift+]"];

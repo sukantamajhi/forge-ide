@@ -45,7 +45,8 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
   copy/cut/paste. Mouse: click, drag, double-click word, triple-click line, Shift+click, gutter line select.
 - **Find and replace:** Ctrl+F / Ctrl+H with match case, whole word and regex (capture groups in the
   replacement), match highlighting, Find in Files (Ctrl+Shift+F, respects `.gitignore`) and Replace in Files
-  (Ctrl+Shift+H: asks before changing anything, skips files with unsaved edits, keeps line endings).
+  (Ctrl+Shift+H: asks before changing anything, skips files with unsaved edits, keeps line endings). Each result shows its line
+  number and the text around the match.
 - **Navigation:** Quick Open (Ctrl+P; prefix `>` commands, `:` line, `@` symbols), Command Palette
   (Ctrl+Shift+P), Go to Line (Ctrl+G), Go to Symbol (Ctrl+Shift+O), bracket matching and jump, folding,
   breadcrumbs, next/previous problem (F8), tabs, split editor (Ctrl+\\).
@@ -115,6 +116,8 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
 - **Reopening:** Bracer remembers each folder's open files (tab order, the active tab, and the caret in each) in
   `%APPDATA%\Forge\session.json` and brings them back when you open that folder again. Started with no argument, it reopens
   the last folder. Unsaved edits are not restored, and only the first editor group's tabs are.
+- **Closing a file with unsaved changes** asks first: Save (closes once the file is written), Don't Save, or Cancel. Arrow keys or
+  Tab move between the buttons, S / D / C press them, Esc cancels.
 - **Editor buttons** at the right of the tab bar: Open Preview (Markdown files only), Split Editor, and a **...** menu with
   Copy Path / Copy Relative Path / Reveal in File Explorer, Close / Close Others / Close All (files with unsaved changes stay
   open), Toggle Minimap, Go to Line, Command Palette, and the file's Git actions.
@@ -126,6 +129,7 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
   Copy Path Shift+Alt+C, Copy Relative Path Ctrl+K Ctrl+Shift+C, Reveal in File Explorer Shift+Alt+R, Reveal in Explorer View Ctrl+K R).
 - **Menu bar and Explorer buttons:** a menu bar under the title bar has File, Edit, Selection, View, Go, Run, Terminal and Help.
   Click a title to open its menu, then move across the bar to switch menus. Every entry runs a command and shows its shortcut.
+  Help has **Check for Updates...** (see "Updating" below).
   File also has New Window and Exit (Alt+F4; with unsaved changes it asks once and a second Exit discards them). The Explorer
   header has **New File**, **New Folder**, **Refresh** and **Collapse Folders** buttons (also commands in the palette). New File
   and New Folder go in the selected folder, or the project root when nothing is selected. The Explorer's right-click menu (folders and files) also has
@@ -232,6 +236,9 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
 - **Resizable panels:** drag the edge of the sidebar, the top edge of the bottom panel, the left edge of the Markdown
   preview, the divider between split editors, or the dividers between the Debug panel's columns. The sidebar, bottom
   panel, preview and Debug columns are remembered in `%APPDATA%\Forge\ui-state.json`; split editors reset to equal shares.
+  In a small window the Claude chat, then the sidebar, give up width first so the editor stays usable.
+- **Scrollbars:** the Explorer, search results, Source Control, Outline, Extensions, Problems, References, the Settings page and the
+  command palette have a scrollbar to drag; the editor has one when the minimap is off.
 - **View:** word wrap (Alt+Z or `"editor.wordWrap": "on"`; breaks at word boundaries), a minimap (click or drag to
   scroll; `"editor.minimap.enabled"`), and a Settings page (Ctrl+,) that edits `settings.json` in place and keeps
   its comments.
@@ -273,6 +280,16 @@ and adding Bracer to `PATH` (so `bracer .` works in a terminal). Bracer also app
 from Settings > Apps; that removes the files, menu entries and `PATH` entry (settings in `%APPDATA%\Forge` are kept).
 On Windows 11 the entry is under **Show more options** (Shift+F10). The setup is unsigned, so SmartScreen may warn.
 The release build is a GUI program, so no console window opens.
+
+### Updating
+
+**Help > Check for Updates...** (also in the Command Palette) asks GitHub for the latest release; nothing is checked unless you ask.
+If there is a newer one, **Download** fetches its setup while you keep working, checks it against the SHA-256 GitHub publishes for it,
+and then offers **Restart and Update**: Bracer closes, updates and opens the same folder again with unsaved edits kept. A copy that the
+setup did not install (built from source, or Linux) gets **Open Download Page** instead.
+
+To publish an update: raise `version` in `Cargo.toml` and `AppVersion` in `installer\bracer.iss`, build the installer, and attach
+`Bracer-Setup-<version>.exe` to a GitHub release tagged `v<version>`. Versions up to 0.2.0 have no updater, so moving off them is by hand.
 
 ## Configuration
 

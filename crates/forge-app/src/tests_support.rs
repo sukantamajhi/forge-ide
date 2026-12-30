@@ -263,7 +263,7 @@ impl Workspace {
             .size_full()
             .into_any_element()
         };
-        let output = div().id("tests-output").flex_1().min_w_0().h_full().overflow_y_scroll().p_2().text_xs().text_color(rgb(t.dim)).whitespace_nowrap().children(ex.output.lines().map(|l| div().child(l.to_owned())).collect::<Vec<_>>());
+        let output = div().id("tests-output").font_family(self.code_font.clone()).flex_1().min_w_0().h_full().overflow_y_scroll().p_2().text_xs().text_color(rgb(t.dim)).whitespace_nowrap().children(ex.output.lines().map(|l| div().child(l.to_owned())).collect::<Vec<_>>());
         div()
             .flex()
             .flex_col()

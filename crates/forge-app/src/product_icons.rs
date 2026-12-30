@@ -51,6 +51,7 @@ fn ids(icon: char) -> &'static [&'static str] {
         c::REMOVE => &["remove"],
         c::DISCARD => &["discard"],
         c::ERROR => &["error"],
+        c::WARNING => &["warning"],
         c::EXTENSIONS => &["extensions", "extensions-view-icon"],
         c::TRASH => &["trash"],
         c::PINNED => &["pinned"],
@@ -59,7 +60,7 @@ fn ids(icon: char) -> &'static [&'static str] {
     }
 }
 
-const ALL: [char; 34] = [
+const ALL: [char; 35] = [
     crate::codicons::FILES,
     crate::codicons::SEARCH,
     crate::codicons::SOURCE_CONTROL,
@@ -90,6 +91,7 @@ const ALL: [char; 34] = [
     crate::codicons::REMOVE,
     crate::codicons::DISCARD,
     crate::codicons::ERROR,
+    crate::codicons::WARNING,
     crate::codicons::EXTENSIONS,
     crate::codicons::TRASH,
     crate::codicons::PINNED,

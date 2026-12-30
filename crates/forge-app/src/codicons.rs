@@ -52,6 +52,7 @@ pub const ADD: char = '\u{ea60}';
 pub const REMOVE: char = '\u{eb3b}';
 pub const DISCARD: char = '\u{eae2}';
 pub const ERROR: char = '\u{ea87}';
+pub const WARNING: char = '\u{ea6c}';
 pub const EXTENSIONS: char = '\u{eae6}';
 pub const PINNED: char = '\u{eba0}';
 pub const TRASH: char = '\u{ea81}';

@@ -934,7 +934,7 @@ impl Workspace {
                 .flex_col()
                 .size_full()
                 .child(div().px_2().h(rems(1.75)).flex().items_center().text_xs().font_weight(FontWeight::BOLD).text_color(rgb(t.dim)).child(if self.debug_build_rx.is_some() { "DEBUG CONSOLE" } else { "DEBUG CONSOLE (LAST SESSION)" }))
-                .child(div().id("debug-last-console").flex_1().min_h_0().overflow_y_scroll().text_sm().children(lines))
+                .child(div().id("debug-last-console").font_family(self.code_font.clone()).flex_1().min_h_0().overflow_y_scroll().text_sm().children(lines))
                 .into_any_element();
         };
         let column = |index: usize, title: &'static str, cx: &mut Context<Self>| {
@@ -1009,9 +1009,9 @@ impl Workspace {
             .flex()
             .flex_row()
             .size_full()
-            .child(column(0, "VARIABLES", cx).child(div().id("debug-vars").flex_1().min_h_0().overflow_y_scroll().children(watch_rows).children(variables)))
+            .child(column(0, "VARIABLES", cx).child(div().id("debug-vars").font_family(self.code_font.clone()).flex_1().min_h_0().overflow_y_scroll().children(watch_rows).children(variables)))
             .child(column(1, "CALL STACK", cx).child(div().px_2().pb_1().text_xs().text_color(rgb(t.dim)).child(status)).child(div().id("debug-frames").flex_1().min_h_0().overflow_y_scroll().children(frames)))
-            .child(column(2, "DEBUG CONSOLE", cx).child(div().id("debug-console").flex_1().min_h_0().overflow_y_scroll().text_sm().children(console)))
+            .child(column(2, "DEBUG CONSOLE", cx).child(div().id("debug-console").font_family(self.code_font.clone()).flex_1().min_h_0().overflow_y_scroll().text_sm().children(console)))
             .into_any_element()
     }
 

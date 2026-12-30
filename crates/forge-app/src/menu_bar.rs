@@ -258,6 +258,7 @@ impl Workspace {
                 c("Language Servers...", LanguageServers),
                 c("Install Extension from Open VSX...", ExtensionsInstall),
                 sep(),
+                c("Check for Updates...", CheckForUpdates),
                 c("About Bracer", ShowAbout),
             ],
         }
