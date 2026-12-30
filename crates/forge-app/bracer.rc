@@ -1,2 +1,2 @@
 // GPUI loads the window and taskbar icon from resource id 1 of the executable.
-1 ICON "../../assets/forge.ico"
+1 ICON "../../assets/bracer.ico"

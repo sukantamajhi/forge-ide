@@ -113,7 +113,7 @@ ifeq ($(HOST),windows)
 else
 	cp "target/release/forge" "$(LINUX_STAGE)/forge"
 endif
-	cp installer/linux/forge.desktop installer/linux/install.sh assets/forge-logo.svg README.md "$(LINUX_STAGE)/"
+	cp installer/linux/bracer.desktop installer/linux/install.sh assets/bracer-logo.svg README.md "$(LINUX_STAGE)/"
 	chmod +x "$(LINUX_STAGE)/forge" "$(LINUX_STAGE)/install.sh"
 	tar -C dist -czf "dist/$(LINUX_NAME).tar.gz" "$(LINUX_NAME)"
 	cd dist && sha256sum "$(LINUX_NAME).tar.gz" > "$(LINUX_NAME).tar.gz.sha256"

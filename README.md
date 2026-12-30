@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/forge-logo.svg" alt="Forge logo: lines of code with a text caret" width="128" height="128">
+  <img src="assets/bracer-logo.svg" alt="Forge logo: lines of code with a text caret" width="128" height="128">
 </p>
 
 # Forge

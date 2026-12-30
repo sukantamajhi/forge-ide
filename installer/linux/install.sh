@@ -25,8 +25,8 @@ fi
 
 mkdir -p "$bin" "$apps" "$icons"
 install -m 755 "$here/forge" "$bin/forge"
-install -m 644 "$here/forge-logo.svg" "$icons/forge.svg"
-install -m 644 "$here/forge.desktop" "$apps/forge.desktop"
+install -m 644 "$here/bracer-logo.svg" "$icons/forge.svg"
+install -m 644 "$here/bracer.desktop" "$apps/forge.desktop"
 # Point the launcher at the installed copy, so it works even if ~/.local/bin is not on the PATH.
 sed -i "s|^Exec=forge|Exec=$bin/forge|" "$apps/forge.desktop"
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t -f "${HOME}/.local/share/icons/hicolor" >/dev/null 2>&1 || true

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Bracer">
+  <title>Bracer</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#242730"/>
+      <stop offset="1" stop-color="#121419"/>
+    </linearGradient>
+    <linearGradient id="brace" gradientUnits="userSpaceOnUse" x1="64" y1="56" x2="192" y2="200">
+      <stop offset="0" stop-color="#4F9CFF"/>
+      <stop offset="1" stop-color="#2DD4BF"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="58" fill="url(#tile)"/>
+  <g fill="none" stroke="url(#brace)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M104 56 L92 56 L80 68 L80 108 L64 128 L80 148 L80 188 L92 200 L104 200"/>
+    <path d="M152 56 L164 56 L176 68 L176 108 L192 128 L176 148 L176 188 L164 200 L152 200"/>
+  </g>
+  <rect x="122" y="90" width="12" height="76" rx="6" fill="#F2F2F2"/>
+</svg>

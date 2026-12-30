@@ -20,8 +20,8 @@ command -v dpkg-deb >/dev/null 2>&1 || { echo "dpkg-deb is needed (sudo apt-get 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 install -Dm755 "$binary" "$stage/usr/bin/forge"
-install -Dm644 "$root/assets/forge-logo.svg" "$stage/usr/share/icons/hicolor/scalable/apps/forge.svg"
-install -Dm644 "$root/installer/linux/forge.desktop" "$stage/usr/share/applications/forge.desktop"
+install -Dm644 "$root/assets/bracer-logo.svg" "$stage/usr/share/icons/hicolor/scalable/apps/forge.svg"
+install -Dm644 "$root/installer/linux/bracer.desktop" "$stage/usr/share/applications/forge.desktop"
 install -Dm644 "$root/README.md" "$stage/usr/share/doc/forge/README.md"
 
 # The oldest glibc the program runs on is the newest symbol version it uses, so a build on a new system is not offered

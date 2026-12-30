@@ -14,6 +14,6 @@ $iscc = @(
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw "Inno Setup 6 not found. Run: winget install JRSoftware.InnoSetup" }
 
-& $iscc "$PSScriptRoot\forge.iss"
+& $iscc "$PSScriptRoot\bracer.iss"
 if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
 Get-ChildItem "$root\dist\Forge-Setup-*.exe" | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}

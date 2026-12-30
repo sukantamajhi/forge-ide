@@ -17,7 +17,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
 OutputBaseFilename=Forge-Setup-{#AppVersion}
-SetupIconFile=..\assets\forge.ico
+SetupIconFile=..\assets\bracer.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 Compression=lzma2/max
@@ -41,7 +41,7 @@ Name: "addtopath"; Description: "Add to PATH (so you can run ""forge ."" from a 
 
 [Files]
 Source: "..\target\release\forge.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\assets\forge.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\assets\bracer.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
