@@ -133,8 +133,7 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
   and **Cut / Copy / Paste** of files and folders (also Ctrl+X / C / V with the Explorer focused; paste goes into the selected folder,
   a copy that would clash gets "name copy", a cut never replaces anything, and open tabs follow a moved file).
   Right-clicking the empty part of the Explorer opens a menu for the project folder (New File, New Folder, Reveal, Open in
-  Integrated Terminal, Find in Folder, Paste, Copy Path, Copy Relative Path); Add / Remove Folder from Workspace are not offered
-  (no multi-root workspaces).
+  Integrated Terminal, Find in Folder, Paste, Copy Path, Copy Relative Path); Add Folder to Workspace is offered; Remove Folder is not verified.
   **Drag and drop:** drag a file or folder by its row onto a folder to move it there (onto a file to move it next to that file, onto
   the empty part of the list for the project folder). A chip with the name follows the pointer and the target folder is
   highlighted. Moves ask first ("Press Enter to move 'a.txt' into 'src'"; turn that off with `"explorer.confirmDragAndDrop": false`);
@@ -448,10 +447,10 @@ run yet**: that is the next step and needs you to choose which ones.
   merged result in the conflict view (it shows the base but only keeps current, incoming or both); actions on a commit inside
   the graph (checkout, cherry-pick, branch from it); submodule-specific commits and a Source Control view per submodule; adding a
   worktree for a new or remote branch; stash management beyond push and pop; hardware-token PIN prompts for signing.
-- **Workbench:** multi-root workspaces (so no Add / Remove Folder from Workspace), drag-and-drop of tabs or text (files and folders in the Explorer can be dragged), restoring
-  unsaved edits or a second editor group's tabs after a restart, Alt+letter access keys for the menu bar, Share / Open Changes /
+- **Workbench:** Remove Folder from Workspace and `.code-workspace` files, drag-and-drop of text, restoring
+  a second editor group's tabs after a restart, Alt+letter access keys for the menu bar, Share / Open Changes /
   Open on Remote / Timeline / Add to Chat entries in the Explorer menus.
-- **Language features:** inlay hints, semantic highlighting, Peek Definition / References, Call Hierarchy, Type
+- **Language features:** Peek Definition / References, Call Hierarchy, Type
   Hierarchy, Code Lens, Linked Editing, workspace symbol search (Ctrl+T), a permanent Outline view (only a symbol picker),
   bookmarks, a Search Editor, spell checking.
 - **Not verified against a running server:** Format Selection and Organize Imports (they build and send the requests, but were

@@ -10,7 +10,7 @@ F-008,Editing,Organize Imports,Partial,Medium,Not verified,Builds and sends sour
 F-009,Editing,Auto Save (afterDelay / onFocusChange),Done,,App,Saves only the file in front (afterDelay); format on save is not run by it,,2026-10-30
 F-010,Editing,Per-language settings ([lang] blocks),Partial,Low,Tests,Only editor.tabSize / insertSpaces / formatOnSave are read; other settings are global,,2026-10-30
 F-011,Editing,Word wrap and minimap,Done,,App,,,2026-10-30
-F-012,Editing,Emmet,Not started,Low,,,,2026-10-30
+F-012,Editing,Emmet,Done,,Tests,Described in README; not re-driven in a window on Linux,,2026-12-30
 F-013,Editing,Spell checking,Not started,Low,,,,2026-10-30
 F-014,Editing,Sticky scroll,Not started,Low,,,,2026-10-30
 F-015,Editing,Linked Editing,Not started,Low,,,,2026-10-30
@@ -43,10 +43,10 @@ F-041,Workbench,Split editor groups,Done,,App,Two groups,,2026-10-30
 F-042,Workbench,Settings page,Done,,App,,,2026-10-30
 F-043,Workbench,Resizable and remembered panels,Done,,App,,,2026-10-30
 F-044,Workbench,Session restore (open files and carets),Done,,App,,,2026-10-30
-F-045,Workbench,Restore unsaved edits after restart,Not started,High,,Hot exit,,2026-10-30
+F-045,Workbench,Restore unsaved edits after restart,Done,,Code,forge-core/src/backup.rs (hot exit); not re-driven on Linux,,2026-12-30
 F-046,Workbench,Restore the second editor group's tabs,Not started,Medium,,,,2026-10-30
-F-047,Workbench,Drag and drop of tabs,Not started,Medium,,,,2026-10-30
-F-048,Workbench,Multi-root workspaces,Not started,Medium,,Large architectural change; also needed for Add/Remove Folder from Workspace,,2026-10-30
+F-047,Workbench,Drag and drop of tabs,Done,,Code,Described in README; not re-driven on Linux,,2026-12-30
+F-048,Workbench,Multi-root workspaces,Partial,Medium,Code,Add Folder to Workspace exists (command_impl.rs); Remove Folder and .code-workspace files unverified,,2026-12-30
 F-049,Workbench,Image viewer,Done,,App,PNG JPEG GIF BMP WebP ICO,,2026-10-30
 F-050,Workbench,Hex view for binary files,Done,,App,Read-only; first 256 KiB,,2026-10-30
 F-051,Workbench,Explorer menu: Share / Open Changes / Open on Remote / Timeline / Add to Chat,Not started,Low,,Need remote links and chat features that Forge does not have,,2026-10-30
@@ -58,8 +58,8 @@ F-056,Language servers,"Completion, hover, signature help",Done,,App,,,2026-10-3
 F-057,Language servers,"Go to definition, references, rename, quick fix",Done,,App,,,2026-10-30
 F-058,Language servers,Diagnostics,Done,,App,,,2026-10-30
 F-059,Language servers,Servers installed automatically,Partial,Low,App,Several servers (rust-analyzer gopls clangd jdtls csharp-ls ruby-lsp lua-language-server taplo sqls) must be installed by the user,,2026-10-30
-F-060,Language servers,Inlay hints,Not started,Medium,,,,2026-10-30
-F-061,Language servers,Semantic highlighting,Not started,Medium,,,,2026-10-30
+F-060,Language servers,Inlay hints,Done,,Code,editor.inlayHints.enabled; textDocument/inlayHint in lsp.rs; not tried against a server here,,2026-12-30
+F-061,Language servers,Semantic highlighting,Done,,Code,editor.semanticHighlighting.enabled; semanticTokens/full in lsp.rs; not tried against a server here,,2026-12-30
 F-062,Language servers,Code Lens,Not started,Low,,,,2026-10-30
 F-063,Source control,"Stage, commit, push, pull, sync, fetch, stash",Done,,App,,,2026-10-30
 F-064,Source control,"Branches, history, blame",Done,,App,,,2026-10-30
@@ -94,4 +94,4 @@ F-092,Text and files,Files over 64 MiB,Not started,Low,,,,2026-10-30
 F-093,Highlighting,29 languages,Done,,App,Skipped above 4 MiB,,2026-10-30
 F-094,Highlighting,Embedded code (script / style in HTML; fenced Markdown),Partial,Low,App,Not above 512 KiB; not in template strings or style attributes,,2026-10-30
 F-095,Packaging,Windows installer,Partial,High,App,dist\Forge-Setup-0.1.0.exe was built before the latest changes; rebuild it,,2026-10-30
-F-096,Packaging,Commit the work to git,Not started,High,,Nothing has been committed,,2026-10-30
+F-096,Packaging,Commit the work to git,Done,,Git,72 commits,,2026-12-30
