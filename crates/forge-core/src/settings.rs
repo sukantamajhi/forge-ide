@@ -61,6 +61,27 @@ impl CursorStyle {
     }
 }
 
+/// `workbench.reduceMotion`: whether popups appear at once instead of fading in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum ReduceMotion {
+    /// As the system is set.
+    #[default]
+    Auto,
+    On,
+    Off,
+}
+
+impl ReduceMotion {
+    pub fn from_id(id: &str) -> Option<Self> {
+        Some(match id {
+            "auto" => Self::Auto,
+            "on" => Self::On,
+            "off" => Self::Off,
+            _ => return None,
+        })
+    }
+}
+
 /// Settings written for one language, as in `"[rust]": { "editor.tabSize": 2 }`. Unset fields use the global value.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LangOverrides {
@@ -133,6 +154,11 @@ pub struct Settings {
     pub code_lens: bool,
     /// `editor.cursorStyle`: the shape of the caret.
     pub cursor_style: CursorStyle,
+    /// `editor.cursorBlinking`: anything but `"solid"` blinks.
+    pub cursor_blinks: bool,
+    pub reduce_motion: ReduceMotion,
+    /// `breadcrumbs.enabled`: the path of the file, and the symbols the caret is in, over the editor.
+    pub breadcrumbs: bool,
     /// `editor.formatOnType`: ask the language server to fix up the line after a trigger character (`;`, `}`, newline).
     pub format_on_type: bool,
     /// `editor.rulers`: columns where a thin vertical line is drawn (1-120, at most 8).
@@ -197,6 +223,9 @@ impl Default for Settings {
             inlay_hints: true,
             code_lens: true,
             cursor_style: CursorStyle::Line,
+            cursor_blinks: true,
+            reduce_motion: ReduceMotion::Auto,
+            breadcrumbs: true,
             format_on_type: false,
             rulers: Vec::new(),
             semantic_highlighting: true,
@@ -356,6 +385,15 @@ impl Settings {
         let on_off = |v: &Value| v.as_bool().or_else(|| v.as_str().map(|s| s != "off" && s != "false"));
         if let Some(v) = map.get("editor.cursorStyle").and_then(Value::as_str).and_then(CursorStyle::from_id) {
             s.cursor_style = v;
+        }
+        if let Some(v) = map.get("editor.cursorBlinking").and_then(Value::as_str) {
+            s.cursor_blinks = v != "solid";
+        }
+        if let Some(v) = map.get("workbench.reduceMotion").and_then(Value::as_str).and_then(ReduceMotion::from_id) {
+            s.reduce_motion = v;
+        }
+        if let Some(v) = map.get("breadcrumbs.enabled").and_then(Value::as_bool) {
+            s.breadcrumbs = v;
         }
         if let Some(v) = map.get("editor.formatOnType").and_then(Value::as_bool) {
             s.format_on_type = v;
@@ -580,6 +618,15 @@ mod tests {
         let s = Settings::parse(r#"{ "workbench.colorTheme": "Forge Light", "workbench.iconTheme": "Forge Badges" }"#);
         assert_eq!((s.theme.as_str(), s.icon_theme.as_str()), ("Bracer Light", BUILTIN_ICON_THEME));
         assert_eq!(Settings::parse(r#"{ "workbench.colorTheme": "Forge of Empires" }"#).theme, "Forge of Empires");
+    }
+
+    #[test]
+    fn caret_motion_and_breadcrumb_settings_are_read() {
+        let d = Settings::default();
+        assert!(d.cursor_blinks && d.breadcrumbs && d.reduce_motion == ReduceMotion::Auto);
+        let s = Settings::parse(r#"{ "editor.cursorBlinking": "solid", "workbench.reduceMotion": "on", "breadcrumbs.enabled": false }"#);
+        assert!(!s.cursor_blinks && !s.breadcrumbs && s.reduce_motion == ReduceMotion::On);
+        assert!(Settings::parse(r#"{ "editor.cursorBlinking": "smooth", "workbench.reduceMotion": "maybe" }"#) == d);
     }
 
     #[test]

@@ -431,7 +431,7 @@ pub(crate) enum InputField {
     SearchReplace,
     Extensions,
     Overlay,
-    Settings,
+    Settings(crate::settings_view::SettingsField),
     Rebase(usize),
 }
 
@@ -516,6 +516,10 @@ pub(crate) enum OverlayKind {
     Symbols,
     /// Folders opened before.
     OpenRecent,
+    /// What is in a folder of the project, from the breadcrumbs.
+    Browse(PathBuf),
+    /// The symbols of the open file, from the breadcrumbs.
+    FileSymbols,
     /// Pick the language whose snippets file to open (Configure User Snippets).
     SnippetFiles,
     /// Change the language mode of the open file (the status bar's language).
@@ -639,6 +643,8 @@ pub(crate) enum ItemAction {
     OpenFolder(std::path::PathBuf),
     /// Open this folder in this window (Open Recent).
     OpenRecent(std::path::PathBuf),
+    /// List this folder in the picker.
+    Browse(PathBuf),
     CompareWith(std::path::PathBuf),
     /// Open (and create) the user's snippets file for this language id, or `global`.
     SnippetFile(String),
@@ -690,6 +696,8 @@ pub(crate) struct SearchPanel {
     pub hits: Vec<Hit>,
     pub running: bool,
     pub capped: bool,
+    /// What was last searched for, which need not be what is in the box.
+    pub searched: String,
     pub error: Option<String>,
     pub rx: Option<Receiver<crate::input_handling::SearchMsg>>,
     pub cancel: Arc<AtomicBool>,
@@ -1093,8 +1101,15 @@ pub(crate) struct Workspace {
     pub settings_open: bool,
     /// The image shown in the viewer over the editor.
     pub image_page: Option<PathBuf>,
-    pub settings_model: LineInput,
-    pub settings_model_focus: bool,
+    /// The text boxes of the Settings page, the one being typed in, and how Tab gets to each.
+    pub(crate) settings_inputs: [LineInput; 4],
+    pub(crate) settings_field: Option<crate::settings_view::SettingsField>,
+    pub(crate) settings_handles: [FocusHandle; 4],
+    /// The rows of the Settings page by name, to know which one has the keyboard, and the one last scrolled to.
+    pub(crate) settings_rows: std::cell::RefCell<std::collections::HashMap<String, FocusHandle>>,
+    pub(crate) settings_shown: std::rc::Rc<std::cell::RefCell<String>>,
+    pub(crate) controls: crate::controls::Controls,
+    pub(crate) motion: crate::motion::Motion,
     /// A language-server request made while the server was still starting: run it once it is ready.
     pub lsp_retry: Option<(String, RequestTag, Instant)>,
     /// The folder's languages have not been scanned for servers to start yet.
@@ -1257,6 +1272,7 @@ impl Workspace {
                 hits: Vec::new(),
                 running: false,
                 capped: false,
+                searched: String::new(),
                 error: None,
                 rx: None,
                 cancel: Arc::new(AtomicBool::new(false)),
@@ -1352,8 +1368,13 @@ impl Workspace {
             ai_key: None,
             settings_open: false,
             image_page: None,
-            settings_model: LineInput::default(),
-            settings_model_focus: false,
+            settings_inputs: Default::default(),
+            settings_field: None,
+            settings_handles: std::array::from_fn(|_| cx.focus_handle().tab_index(0).tab_stop(true)),
+            settings_rows: Default::default(),
+            settings_shown: Default::default(),
+            controls: crate::controls::Controls::new(cx),
+            motion: crate::motion::Motion::new(),
             lsp_retry: None,
             autostart_pending: false,
             scm_scroll: UniformListScrollHandle::new(),
@@ -2425,6 +2446,7 @@ impl Workspace {
         changed |= self.auto_save_tick();
         changed |= self.close_saved_tab(cx);
         changed |= self.clear_stale_messages();
+        changed |= self.caret_tick();
         if changed {
             cx.notify();
         }
@@ -2627,7 +2649,7 @@ impl Workspace {
                 if self.outline_requested.take().is_some_and(|p| self.active_doc().is_some_and(|d| same_path(&d.path, &p))) && !symbols.is_empty() {
                     self.outline_items = symbols
                         .iter()
-                        .map(|s| forge_core::outline::OutlineItem { name: s.name.clone(), kind: s.kind_label(), line: s.range.start.line, col: s.range.start.character, depth: s.depth })
+                        .map(|s| forge_core::outline::OutlineItem { name: s.name.clone(), kind: s.kind_label(), line: s.range.start.line, col: s.range.start.character, depth: s.depth, end: Some(s.end) })
                         .collect();
                 }
             }
@@ -2879,7 +2901,7 @@ impl Workspace {
                 self.search.replace_focused = field == InputField::SearchReplace;
             }
             InputField::Extensions => self.focus = Focus::Extensions,
-            InputField::Settings => self.settings_model_focus = true,
+            InputField::Settings(field) => self.enter_setting_field(field),
             InputField::Overlay => {}
             InputField::Rebase(i) => {
                 if let Some(p) = self.rebase_page.as_mut() {
@@ -2904,7 +2926,7 @@ impl Workspace {
             InputField::SearchReplace => Some(&mut self.search.replace),
             InputField::Extensions => Some(&mut self.ext_panel.query),
             InputField::Overlay => self.overlay.as_mut().map(|o| &mut o.input),
-            InputField::Settings => Some(&mut self.settings_model),
+            InputField::Settings(field) => Some(&mut self.settings_inputs[field as usize]),
             InputField::Rebase(i) => self.rebase_page.as_mut().and_then(|p| p.messages.get_mut(i)),
         }
     }

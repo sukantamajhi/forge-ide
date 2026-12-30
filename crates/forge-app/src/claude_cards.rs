@@ -7,6 +7,7 @@ use forge_core::claude::{self, DiffRow, Entry, PermissionRequest, RowKind, Sessi
 use forge_core::markdown;
 use gpui::{div, prelude::*, px, rgb, rgba, AnyElement, Context, Div, FontWeight, MouseButton, MouseDownEvent, Stateful};
 
+use crate::controls::Control;
 use crate::workspace::Workspace;
 
 /// The most diff rows drawn inline; the rest are one click away in the diff tab.
@@ -29,7 +30,7 @@ impl Workspace {
             .cursor_pointer()
             .hover(|s| s.opacity(0.85))
             .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                 on_click(this);
                 cx.notify();
             }))
@@ -211,7 +212,7 @@ impl Workspace {
                         .hover(|s| s.bg(rgb(t.border)))
                         .tooltip(self.tooltip(if open_output { "Hide output" } else { "Show output" }, None))
                         .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             this.claude_toggle_output(&output_id);
                             cx.notify();

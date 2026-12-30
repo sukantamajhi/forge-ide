@@ -106,6 +106,7 @@ impl Workspace {
                 .bg(rgb(if primary { t.button } else { t.tab_active }))
                 .text_color(rgb(if primary { t.button_text } else { t.text }))
                 .hover(|s| s.opacity(0.85))
+                .active(|s| s.opacity(0.65))
                 .child(label.to_owned())
         };
         let choose = |id: SharedString, label: &str, index: Option<usize>, choice: Choice, primary: bool, cx: &mut Context<Self>| {

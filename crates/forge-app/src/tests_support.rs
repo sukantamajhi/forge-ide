@@ -7,6 +7,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use forge_core::testing::{self, Framework, RunPlan, Status, TestItem};
 use gpui::{div, prelude::*, rems, rgb, uniform_list, AnyElement, Context, UniformListScrollHandle};
 
+use crate::controls::Control;
 use crate::workspace::{PanelView, Workspace};
 
 const MAX_FILES: usize = 20_000;
@@ -198,7 +199,7 @@ impl Workspace {
         let passed = ex.items.iter().filter(|i| i.status == Status::Passed).count();
         let failed = ex.items.iter().filter(|i| i.status == Status::Failed).count();
         let button = |id: &'static str, label: &'static str, cx: &mut Context<Self>, f: fn(&mut Workspace)| {
-            div().id(id).px_2().h(rems(1.5)).flex().items_center().rounded_sm().cursor_pointer().text_xs().text_color(rgb(t.text)).hover(|s| s.bg(rgb(t.border))).on_click(cx.listener(move |this, _, _, cx| {
+            div().id(id).px_2().h(rems(1.5)).flex().items_center().rounded_sm().cursor_pointer().text_xs().text_color(rgb(t.text)).hover(|s| s.bg(rgb(t.border))).control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                 f(this);
                 cx.notify();
             })).child(label)

@@ -63,7 +63,7 @@ impl Workspace {
                                 .border_1()
                                 .border_color(rgb(t.border))
                                 .hover(|s| s.bg(rgb(t.tab_active)))
-                                .on_click(cx.listener(|this, _, _, cx| {
+                                .active(|s| s.opacity(0.65)).on_click(cx.listener(|this, _, _, cx| {
                                     this.image_page = None;
                                     cx.notify();
                                 }))

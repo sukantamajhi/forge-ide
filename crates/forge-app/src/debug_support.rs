@@ -13,6 +13,7 @@ use forge_lsp::find_executable;
 use gpui::{div, prelude::*, px, relative, rems, rgb, rgba, AnyElement, Context, FontWeight};
 use serde_json::{json, Value};
 
+use crate::controls::Control;
 use crate::resize::{Edge, Resize};
 use crate::workspace::{same_path, OverlayKind, PanelView, Workspace};
 
@@ -1030,7 +1031,7 @@ impl Workspace {
                 .justify_center()
                 .rounded_sm()
                 .tooltip(self.tooltip(name, Some(command)))
-                .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.border))))
+                .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.border))).control(&self.stop()))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if enabled {
                         this.run_command(command, false, cx);

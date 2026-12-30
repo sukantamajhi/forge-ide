@@ -11,6 +11,7 @@ use std::sync::mpsc::{self, TryRecvError};
 use forge_ext_host::openvsx::Details;
 use forge_ext_host::Extension;
 
+use crate::controls::Control;
 use crate::workspace::{Doc, ExtDetail, Focus, ItemAction, Readme, View, Workspace};
 
 /// 1234 -> "1.2K", 2_500_000 -> "2.5M".
@@ -141,7 +142,7 @@ impl Workspace {
                             .hover(|s| s.bg(rgb(t.selection)))
                             .tooltip(self.tooltip("Uninstall", None))
                             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                                 this.perform_ext_item(ItemAction::ExtInstalled(i));
                                 cx.notify();
                             }))
@@ -442,6 +443,7 @@ impl Workspace {
                 .bg(rgb(if primary { t.button } else { t.tab_active }))
                 .text_color(rgb(if primary { t.button_text } else { t.text }))
                 .hover(|s| s.opacity(0.85))
+                .control(&self.stop())
                 .child(label.to_owned())
         };
         let action: AnyElement = match (installed_ix, &d.listing) {
@@ -480,6 +482,7 @@ impl Workspace {
                 .cursor_pointer()
                 .text_color(rgb(t.info))
                 .hover(|s| s.underline())
+                .control(&self.stop())
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.open_markdown_link(&url, Path::new(""), cx);
                 }))

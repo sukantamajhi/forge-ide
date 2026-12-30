@@ -246,9 +246,19 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
 - **Recent commands:** the Command Palette starts with the last eight commands picked in it, kept between sessions, then common ones.
 - **Scrollbars:** the Explorer, search results, Source Control, Outline, Extensions, Problems, References, the Settings page and the
   command palette have a scrollbar to drag; the editor has one when the minimap is off.
+- **Breadcrumbs:** over the editor, the folders and the file, then the symbols the caret is in. Click a folder or the file for a list
+  of what is beside it (type to filter, a folder opens its own list, `..` goes up), or a symbol for the symbols of the file.
+  `"breadcrumbs.enabled": false` hides them.
+- **Keyboard:** F6 and Shift+F6 go round the parts of the window (title bar, sidebar, tabs, editor, panel, Claude, status bar). In a
+  part, Tab, Shift+Tab and the arrows go through its buttons, with a ring around the current one; Enter or Space presses it and Escape goes back
+  to the text. In a list or a one-line box Tab goes on to the buttons beside it; in the editor and a terminal it stays the Tab key.
+  Menus take the arrows, Enter and Escape, and Left / Right go along the menu bar.
+- **Caret and motion:** the caret blinks for ten seconds after a key press or a click, then stays on (`"editor.cursorBlinking": "solid"` for never).
+  Menus, dialogs, pickers and notifications fade in, unless Windows' "Animation effects" are off; `"workbench.reduceMotion"` (`"auto"`, `"on"`, `"off"`)
+  decides it for Bracer alone.
 - **View:** word wrap (Alt+Z or `"editor.wordWrap": "on"`; breaks at word boundaries), a minimap (click or drag to
-  scroll; `"editor.minimap.enabled"`), and a Settings page (Ctrl+,) that edits `settings.json` in place and keeps
-  its comments.
+  scroll; `"editor.minimap.enabled"`), and a Settings page (Ctrl+,) with 40 settings and a box to
+  find one by its name, what it does or its key; it edits `settings.json` in place and keeps its comments.
 - **Debugging (Python, JavaScript/Node and Rust):** F5 starts the active file under the debugger (debugpy for Python, Microsoft's
   js-debug for Node, CodeLLDB for Rust, which builds with `cargo` first and shows the program's output in a terminal tab;
   install them with `Debug: Install JavaScript Debugger` / `Debug: Install Rust Debugger (CodeLLDB)`, which verify checksums), F9 or a click in the margin sets a breakpoint,

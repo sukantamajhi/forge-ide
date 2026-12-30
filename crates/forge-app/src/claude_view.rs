@@ -12,6 +12,7 @@ use forge_core::input::Outcome;
 use forge_core::textarea::TextArea;
 use gpui::{div, point, prelude::*, px, rems, rgb, AnyElement, Context, FontWeight, Keystroke, MouseButton, MouseDownEvent, ScrollHandle};
 
+use crate::controls::{Control, Part};
 use crate::context_menu::{ContextMenu, MenuAction, MenuEntry};
 use crate::resize::{Edge, Resize};
 use crate::workspace::{AreaId, Focus, Workspace};
@@ -189,7 +190,7 @@ impl Workspace {
         if !claude::MODELS.iter().any(|(v, _)| v.eq_ignore_ascii_case(&current)) {
             entries.push(self.menu_item(&current, MenuAction::ClaudeModel(current.clone()), mark(true), true));
         }
-        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None, selected: None });
         cx.notify();
     }
 
@@ -202,7 +203,7 @@ impl Workspace {
             .collect();
         entries.push(MenuEntry::Separator);
         entries.push(self.menu_item("Show Claude's thinking", MenuAction::ClaudeShowThinking, if self.settings.claude_show_thinking { Some("\u{2713}".to_owned()) } else { None }, true));
-        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None, selected: None });
         cx.notify();
     }
 
@@ -783,6 +784,7 @@ impl Workspace {
             .border_l_1()
             .border_color(rgb(t.border))
             .child(self.resize_handle(("resize", 7), Resize::Claude, Edge::Left, cx))
+            .child(self.part_marker(Part::Claude))
             // Files dropped on the chat (from the Explorer or from the system) are attached to the next question.
             .drag_over::<gpui::ExternalPaths>(move |s, _, _, _| s.bg(drop_tint))
             .drag_over::<crate::explorer_dnd::DraggedEntry>(move |s, _, _, _| s.bg(drop_tint))
@@ -813,7 +815,7 @@ impl Workspace {
                 .justify_center()
                 .rounded_sm()
                 .tooltip(self.tooltip(tip, Some(command)))
-                .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.border))))
+                .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.border))).control(&self.stop()))
                 .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if enabled {
@@ -926,8 +928,9 @@ impl Workspace {
             .cursor_pointer()
             .hover(|s| s.bg(rgb(t.border)))
             .tooltip(self.tooltip("Change what Claude may do without asking", Some(Command::ClaudeCycleMode)))
-            .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                cx.stop_propagation();
+            .control(&self.stop())
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .on_click(cx.listener(|this, _, _, cx| {
                 this.claude_cycle_mode();
                 cx.notify();
             }))
@@ -946,10 +949,9 @@ impl Workspace {
                 .text_color(rgb(t.dim))
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(t.border)))
-                .on_mouse_down(MouseButton::Left, cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
-                    open(this, ev.position, cx);
-                }))
+                .control(&self.stop())
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| open(this, ev.position(), cx)))
                 .child(text)
         };
         let model_chip = picker("claude-model", format!("Model: {}", claude::model_label(&self.settings.claude_model)), Workspace::open_claude_model_menu, cx);
@@ -971,8 +973,9 @@ impl Workspace {
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(t.border)))
                 .tooltip(self.tooltip(if use_context { "Sent with the question. Click to leave it out" } else { "Not sent. Click to include it" }, None))
-                .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
+                .control(&self.stop())
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(|this, _, _, cx| {
                     this.claude.use_context = !this.claude.use_context;
                     cx.notify();
                 }))
@@ -990,7 +993,7 @@ impl Workspace {
             .items_center()
             .justify_center()
             .rounded(px(4.0))
-            .when(send_enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.border))))
+            .when(send_enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.border))).control(&self.stop()))
             .tooltip(self.tooltip("Send (Enter)", None))
             .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
             .on_click(cx.listener(move |this, _, _, cx| {
@@ -1013,6 +1016,7 @@ impl Workspace {
             .hover(|s| s.bg(rgb(t.border)))
             .tooltip(self.tooltip("Attach files or pictures (you can also paste or drop them)", None))
             .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
+            .control(&self.stop())
             .on_click(cx.listener(|this, _, _, cx| this.claude_pick_files(cx)))
             .child(crate::icons::glyph(crate::codicons::ATTACH, 0.9375, t.dim));
         let picture_chips: Vec<AnyElement> = c
@@ -1048,6 +1052,7 @@ impl Workspace {
                             .cursor_pointer()
                             .hover(|s| s.bg(rgb(t.border)))
                             .tooltip(self.tooltip("Remove", None))
+                            .control(&self.stop())
                             .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if i < this.claude.attachments.len() {
@@ -1178,7 +1183,7 @@ impl Workspace {
                             .cursor_pointer()
                             .hover(|s| s.bg(rgb(t.border)))
                             .tooltip(self.tooltip("Copy", None))
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                                 cx.write_to_clipboard(gpui::ClipboardItem::new_string(copy_text.clone()));
                                 this.set_status("Copied Claude's answer");
                                 cx.notify();

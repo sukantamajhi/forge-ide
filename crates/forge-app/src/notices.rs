@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{div, prelude::*, px, rems, rgb, AnyElement, ClipboardItem, Context, MouseButton, MouseDownEvent, SharedString};
 
+use crate::controls::Control;
 use crate::workspace::Workspace;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -120,6 +121,7 @@ impl Workspace {
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(t.tab_active)))
                 .tooltip(self.tooltip(tip, None))
+                .control(&self.stop())
                 .child(crate::icons::glyph(icon, 1.0, t.dim))
         };
         let cards = self.notices.items.iter().map(|notice| {
@@ -129,7 +131,7 @@ impl Workspace {
                 NoticeKind::Warning => (crate::codicons::WARNING, t.warning),
                 NoticeKind::Info => (crate::codicons::INFO, t.info),
             };
-            div()
+            let card = div()
                 .id(("notice", id))
                 .flex()
                 .flex_row()
@@ -165,7 +167,8 @@ impl Workspace {
                             this.notices.close(id);
                             cx.notify();
                         }))),
-                )
+                );
+            self.appear(("notice-appear", id), card)
         });
         // Beside the Claude chat, not over the box one types in.
         let room = self.viewport.0 - self.claude_width() - 32.0;

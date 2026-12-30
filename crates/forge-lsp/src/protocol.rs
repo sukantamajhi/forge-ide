@@ -221,6 +221,8 @@ pub struct Symbol {
     pub kind: u32,
     pub range: Range,
     pub depth: usize,
+    /// The last line of all of it, where `range` is only its name.
+    pub end: usize,
 }
 
 impl Symbol {
@@ -369,7 +371,7 @@ pub struct WorkspaceSymbol {
 
 impl WorkspaceSymbol {
     pub fn kind_label(&self) -> &'static str {
-        Symbol { name: String::new(), kind: self.kind, range: self.location.range, depth: 0 }.kind_label()
+        Symbol { name: String::new(), kind: self.kind, range: self.location.range, depth: 0, end: 0 }.kind_label()
     }
 }
 
@@ -400,7 +402,8 @@ pub fn parse_document_symbols(result: &Value) -> Vec<Symbol> {
                 .or_else(|| item.get("location").and_then(|l| l.get("range")))
                 .and_then(range);
             let Some(r) = r else { continue };
-            out.push(Symbol { name, kind: kind as u32, range: r, depth });
+            let end = item.get("range").and_then(range).unwrap_or(r).end.line;
+            out.push(Symbol { name, kind: kind as u32, range: r, depth, end });
             if let Some(children) = item.get("children").and_then(Value::as_array) {
                 walk(children, depth + 1, out);
             }
@@ -777,11 +780,14 @@ mod tests {
     #[test]
     fn document_symbols_flatten_with_depth_and_fall_back_to_flat_form() {
         let r = json!({"start":{"line":0,"character":0},"end":{"line":3,"character":1}});
-        let nested = json!([{ "name": "S", "kind": 23, "range": r, "selectionRange": r,
+        let name = json!({"start":{"line":1,"character":7},"end":{"line":1,"character":8}});
+        let nested = json!([{ "name": "S", "kind": 23, "range": r, "selectionRange": name,
             "children": [{ "name": "f", "kind": 6, "range": r, "selectionRange": r }] }]);
         let symbols = parse_document_symbols(&nested);
         let shape: Vec<(&str, usize, &str)> = symbols.iter().map(|s| (s.name.as_str(), s.depth, s.kind_label())).collect();
         assert_eq!(shape, [("S", 0, "struct"), ("f", 1, "fn")]);
+        // It is found at its name, and lasts to the end of its body.
+        assert_eq!((symbols[0].range.end.line, symbols[0].end), (1, 3));
         let flat = json!([{ "name": "g", "kind": 12, "location": { "uri": "file:///a", "range": r } }]);
         assert_eq!(parse_document_symbols(&flat).len(), 1);
     }

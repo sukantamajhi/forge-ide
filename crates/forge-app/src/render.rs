@@ -17,6 +17,7 @@ use gpui::{
     Pixels, SharedString, StyledText, Window,
 };
 
+use crate::controls::{Control, Part};
 use crate::resize::{equal_shares, Edge, Resize};
 use crate::workspace::{
     AreaId, Focus, InputField, InputHit, OverlayKind, PanelView, SearchRow, SidebarView, Workspace, BREADCRUMB_HEIGHT, FOLD_WIDTH, FONT, GUTTER_WIDTH,
@@ -42,6 +43,8 @@ struct LineCtx {
     matches: Vec<Match>,
     current_match: Option<Match>,
     focused: bool,
+    /// The caret blinks: whether it is on now.
+    caret_on: bool,
     breakpoints: std::collections::BTreeSet<usize>,
     debug_line: Option<usize>,
     /// Bracket nesting at each line's start, when brackets are coloured.
@@ -148,7 +151,9 @@ impl Workspace {
         let text = input.text();
         let cursor = input.cursor();
         let selection = input.selection();
-        let caret = |on: bool| div().w(px(CARET_WIDTH)).h(rems(1.0)).flex_none().rounded_full().bg(if on { rgb(t.caret).into() } else { gpui::transparent_black() });
+        // What is open on top has the keyboard.
+        let blink = (self.overlay.is_none() || matches!(field, InputField::Overlay)) && self.caret_on();
+        let caret = |on: bool| div().w(px(CARET_WIDTH)).h(rems(1.0)).flex_none().rounded_full().bg(if on && blink { rgb(t.caret).into() } else { gpui::transparent_black() });
         let content = if text.is_empty() {
             div().flex().flex_row().items_center().child(caret(focused)).child(div().text_color(rgb(t.dim)).opacity(0.8).child(placeholder.to_owned()))
         } else {
@@ -286,6 +291,7 @@ impl Workspace {
             .when(on, |d| d.bg(rgb(t.selection)))
             .when(!on, |d| d.hover(|s| s.bg(rgb(t.border))))
             .tooltip(self.tooltip(tip, None))
+            .control(&self.stop())
             .child(crate::icons::glyph(icon, 0.9375, if on { t.text } else { t.dim }))
     }
 
@@ -307,6 +313,8 @@ impl Workspace {
             }
             scrolls[g].0.clone()
         };
+        // The tab one is on, and its buttons; Ctrl+Tab goes to the others.
+        let can_stop = self.stop().is_on();
         let tabs = group.views.iter().enumerate().map(|(vi, view)| {
             let doc = &self.docs[view.doc];
             let active = group.active == vi;
@@ -341,6 +349,7 @@ impl Workspace {
                 // A thin divider on the right, and a bar across the top that marks the selected tab.
                 .child(div().absolute().top_0().right_0().bottom_0().w(px(1.0)).bg(rgb(t.border)))
                 .children(active.then(|| div().absolute().top_0().left_0().right_0().h(px(2.0)).bg(rgb(if focused_group { t.info } else { t.dim }))))
+                .control(&self.stop_when(active && can_stop))
                 .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| {
                     this.auto_save_on_focus_change();
                     this.focused_group = g;
@@ -373,6 +382,7 @@ impl Workspace {
                         .when(!active && !doc.dirty && !view.pinned, |d| d.opacity(0.0).group_hover("tab", |s| s.opacity(1.0)))
                         .hover(|s| s.bg(rgb(t.border)))
                         .tooltip(self.tooltip(if view.pinned { "Unpin" } else if doc.dirty { "Unsaved changes: close" } else { "Close" }, if view.pinned { None } else { Some(Command::CloseTab) }))
+                        .control(&self.stop_when(active && can_stop))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
                             // A pinned tab's button unpins it; closing it takes unpinning first, as in VS Code.
@@ -391,7 +401,7 @@ impl Workspace {
         })
         .collect::<Vec<_>>();
         // Icon buttons for the file: its Markdown preview, a split, and a menu of everything else.
-        let button = |id: &'static str, icon: gpui::Div, name: &'static str, command: Option<Command>, active: bool, cx: &mut Context<Self>, press: Box<dyn Fn(&mut Workspace, &gpui::MouseDownEvent, &mut Context<Workspace>)>| {
+        let button = |id: &'static str, icon: gpui::Div, name: &'static str, command: Option<Command>, active: bool, cx: &mut Context<Self>, press: Box<dyn Fn(&mut Workspace, gpui::Point<Pixels>, &mut Context<Workspace>)>| {
             div()
                 .id((id, g))
                 .tooltip(self.tooltip(name, command))
@@ -405,10 +415,11 @@ impl Workspace {
                 .cursor_pointer()
                 .when(active, |d| d.bg(rgb(t.border)))
                 .hover(|s| s.bg(rgb(t.border)))
-                .on_mouse_down(MouseButton::Left, cx.listener(move |this, ev: &MouseDownEvent, _, cx| {
-                    cx.stop_propagation();
+                .control(&self.stop())
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| {
                     this.focused_group = g;
-                    press(this, ev, cx);
+                    press(this, ev.position(), cx);
                     cx.notify();
                 }))
                 .child(icon)
@@ -429,7 +440,7 @@ impl Workspace {
             .children((has_views && (markdown || csv) && !full_preview).then(|| button("tab-preview-full", crate::icons::glyph(crate::codicons::PREVIEW, 1.125, t.dim), "Open Preview", Some(Command::MarkdownPreviewFull), false, cx, Box::new(|w, _, _| w.toggle_full_preview()))))
             .children((has_views && markdown && !full_preview).then(|| button("tab-preview", crate::icons::glyph(crate::codicons::OPEN_PREVIEW, 1.125, if preview_on { t.text } else { t.dim }), "Open Preview to the Side", Some(Command::MarkdownPreview), preview_on, cx, Box::new(|w, _, _| w.toggle_markdown_preview()))))
             .children(has_views.then(|| button("tab-split", crate::icons::glyph(crate::codicons::SPLIT_HORIZONTAL, 1.125, t.dim), "Split Editor", Some(Command::SplitEditor), false, cx, Box::new(|w, _, cx| w.run_command(Command::SplitEditor, false, cx)))))
-            .children(has_views.then(|| button("tab-more", crate::icons::glyph(crate::codicons::ELLIPSIS, 1.125, t.dim), "More Actions...", None, false, cx, Box::new(move |w, ev, cx| w.open_tab_menu(g, ev.position, cx)))));
+            .children(has_views.then(|| button("tab-more", crate::icons::glyph(crate::codicons::ELLIPSIS, 1.125, t.dim), "More Actions...", None, false, cx, Box::new(move |w, at, cx| w.open_tab_menu(g, at, cx)))));
         div()
             .flex()
             .flex_row()
@@ -438,6 +449,7 @@ impl Workspace {
             .h(px(TAB_BAR_HEIGHT))
             .font_family(self.ui_font.clone())
             .bg(rgb(t.sidebar))
+            .children(focused_group.then(|| self.part_marker(Part::Tabs)))
             .child(
                 div()
                     .id(("tab-strip", g))
@@ -469,17 +481,91 @@ impl Workspace {
             .child(actions)
     }
 
-    fn render_breadcrumbs(&self, g: usize) -> impl IntoElement {
+    /// Where the text is: the folders and the file, then the symbols the caret is inside. Each folder and the file open a
+    /// list of what is beside them, and a symbol the list of the file's symbols.
+    fn render_breadcrumbs(&self, g: usize, cx: &mut Context<Self>) -> impl IntoElement {
         let t = &self.theme;
-        let crumbs = self.groups[g].views.get(self.groups[g].active).map(|v| {
-            let doc = &self.docs[v.doc];
-            if doc.readonly || doc.untitled {
-                return doc.name();
+        let doc = self.groups[g].views.get(self.groups[g].active).map(|v| &self.docs[v.doc]);
+        let crumb = |id: (&'static str, usize), icon: Option<AnyElement>, name: String| {
+            div()
+                .id(id)
+                .flex()
+                .flex_row()
+                .items_center()
+                .min_w_0()
+                .px_1()
+                .border_1()
+                .border_color(gpui::transparent_black())
+                .rounded_sm()
+                .children(icon)
+                .child(crate::icons::label(name))
+        };
+        let mut crumbs: Vec<gpui::Stateful<Div>> = Vec::new();
+        if let Some(doc) = doc {
+            let inside = doc.path.strip_prefix(self.root()).ok().filter(|_| !doc.readonly && !doc.untitled);
+            if let Some(path) = inside {
+                let mut folder = self.root().to_path_buf();
+                let names: Vec<String> = path.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+                let last = names.len().saturating_sub(1);
+                for (i, name) in names.into_iter().enumerate() {
+                    let icon = (i == last).then(|| file_icon(self.icon_theme.as_ref(), &name).into_any_element());
+                    let list = folder.clone();
+                    folder.push(&name);
+                    crumbs.push(
+                        crumb(("crumb-path", g * 1000 + i), icon, name)
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(t.tab_active)).text_color(rgb(t.text)))
+                            .control(&self.stop())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.focused_group = g;
+                                this.browse_folder(list.clone());
+                                cx.notify();
+                            })),
+                    );
+                }
+            } else {
+                let name = if doc.readonly || doc.untitled { doc.name() } else { doc.path.display().to_string() };
+                crumbs.push(crumb(("crumb-path", g * 1000), None, name));
             }
-            let path = &doc.path;
-            path.strip_prefix(self.root()).unwrap_or(path).components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect::<Vec<_>>().join("  ›  ")
+            // The symbols are those of the editor that has the keyboard.
+            if g == self.focused_group {
+                for (n, ix) in self.symbols_at_caret().into_iter().enumerate() {
+                    let item = &self.outline_items[ix];
+                    let (icon, color, kind) = crate::outline_view::kind_icon(item.kind, t);
+                    let icon = div().mr_1().child(crate::icons::glyph(icon, 0.875, color)).into_any_element();
+                    crumbs.push(
+                        crumb(("crumb-symbol", n), Some(icon), item.name.clone())
+                            .cursor_pointer()
+                            .hover(|s| s.bg(rgb(t.tab_active)).text_color(rgb(t.text)))
+                            .tooltip(self.tooltip(&format!("{} ({kind})", item.name), None))
+                            .control(&self.stop())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.open_file_symbols(ix);
+                                cx.notify();
+                            })),
+                    );
+                }
+            }
+        }
+        let count = crumbs.len();
+        let row = crumbs.into_iter().enumerate().flat_map(|(i, crumb)| {
+            let arrow = (i + 1 < count).then(|| crate::icons::glyph(crate::codicons::CHEVRON_RIGHT, 0.75, t.dim).into_any_element());
+            [Some(crumb.into_any_element()), arrow].into_iter().flatten()
         });
-        div().flex().flex_row().items_center().flex_none().h(px(BREADCRUMB_HEIGHT)).font_family(self.ui_font.clone()).px_3().text_xs().text_color(rgb(t.dim)).bg(rgb(t.bg)).child(crumbs.unwrap_or_default())
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .flex_none()
+            .w_full()
+            .overflow_hidden()
+            .h(px(BREADCRUMB_HEIGHT))
+            .font_family(self.ui_font.clone())
+            .px_2()
+            .text_xs()
+            .text_color(rgb(t.dim))
+            .bg(rgb(t.bg))
+            .children(row)
     }
 
     fn render_group(&mut self, g: usize, cx: &mut Context<Self>) -> Div {
@@ -514,7 +600,7 @@ impl Workspace {
         column
             .when(g + 1 < self.groups.len(), |d| d.child(self.resize_handle(("resize-group", g), Resize::Groups(g), Edge::Right, cx)))
             .child(self.render_tabs(g, cx))
-            .child(self.render_breadcrumbs(g))
+            .children(self.settings.breadcrumbs.then(|| self.render_breadcrumbs(g, cx)))
             .child(
                 div()
                     .id(("group-body", g))
@@ -557,6 +643,7 @@ impl Workspace {
                 .rounded_md()
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(t.sidebar)))
+                .control(&self.stop())
                 .child(crate::icons::glyph(icon, 1.0, t.info))
                 .child(div().text_sm().text_color(rgb(t.text)).child(label))
                 .children(detail.map(|d| crate::icons::label(d).flex_1().text_xs().text_color(rgb(t.dim))))
@@ -802,7 +889,7 @@ impl Workspace {
         let depths = (self.settings.bracket_colors && !doc.diff && !doc.readonly_text_only()).then(|| doc.bracket_depths()).flatten();
         let line_comment = doc.language.and_then(|l| l.line_comment());
         let lifetimes = doc.language == Some(forge_syntax::Language::Rust);
-        let ctx = LineCtx { char_w: self.char_width, line_h: self.line_height(), spans, first_line: first, bracket, matches, current_match, focused, breakpoints, debug_line, depths, line_comment, lifetimes, scroll_x: view.scroll_x, link_cursor: focused && self.code_link_hover };
+        let ctx = LineCtx { caret_on: self.overlay.is_none() && self.focus == Focus::Editor && self.caret_on(), char_w: self.char_width, line_h: self.line_height(), spans, first_line: first, bracket, matches, current_match, focused, breakpoints, debug_line, depths, line_comment, lifetimes, scroll_x: view.scroll_x, link_cursor: focused && self.code_link_hover };
         rows.into_iter().map(|row| self.render_line(view, row.line, &ctx, row)).collect()
     }
 
@@ -886,7 +973,7 @@ impl Workspace {
             }
             let head_cell = dw(sel.head.saturating_sub(line_start));
             let in_row = head_cell >= row.start && row.end.is_none_or(|e| head_cell < e);
-            if ctx.focused && in_row && doc.buffer.offset_to_point(sel.head).0 == line {
+            if ctx.focused && ctx.caret_on && in_row && doc.buffer.offset_to_point(sel.head).0 == line {
                 let x = x_of(sel.head - line_start);
                 let caret = div().absolute().bg(rgb(t.caret));
                 use forge_core::settings::CursorStyle as C;
@@ -1054,7 +1141,7 @@ impl Workspace {
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(t.border)))
                 .tooltip(self.tooltip(if forward { "Next Match" } else { "Previous Match" }, Some(if forward { Command::FindNext } else { Command::FindPrevious })))
-                .on_click(cx.listener(move |this, _, _, cx| this.find_next(forward, cx)))
+                .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| this.find_next(forward, cx)))
                 .child(crate::icons::glyph(icon, 1.0, t.text))
         };
         let status = f.status_label();
@@ -1079,6 +1166,7 @@ impl Workspace {
                 this.focus = Focus::Find;
                 cx.stop_propagation();
             }))
+            .child(self.part_marker(Part::Find))
             .child(
                 div()
                     .flex()
@@ -1112,7 +1200,7 @@ impl Workspace {
                             .cursor_pointer()
                             .hover(|s| s.bg(rgb(t.border)))
                             .tooltip(self.tooltip("Close (Escape)", None))
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                                 this.find.open = false;
                                 this.focus = Focus::Editor;
                                 cx.notify();
@@ -1128,11 +1216,11 @@ impl Workspace {
                     .items_center()
                     .gap_1()
                     .child(div().flex_1().min_w_0().child(self.render_input(&f.replacement, InputField::FindReplace, "Replace", self.focus == Focus::Find && f.focus_replace, cx)))
-                    .child(div().id("replace-one").px_1().cursor_pointer().text_xs().text_color(rgb(t.text)).on_click(cx.listener(|this, _, _, cx| {
+                    .child(div().id("replace-one").px_1().cursor_pointer().text_xs().text_color(rgb(t.text)).control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                         this.find.focus_replace = true;
                         this.replace_current(cx);
                     })).child("Replace"))
-                    .child(div().id("replace-all").px_1().cursor_pointer().text_xs().text_color(rgb(t.text)).on_click(cx.listener(|this, _, _, cx| this.replace_all(cx))).child("All")),
+                    .child(div().id("replace-all").px_1().cursor_pointer().text_xs().text_color(rgb(t.text)).control(&self.stop()).on_click(cx.listener(|this, _, _, cx| this.replace_all(cx))).child("All")),
             );
         }
         widget
@@ -1159,7 +1247,7 @@ impl Workspace {
                 .when(active, |d| d.bg(rgb(t.tab_active)))
                 .hover(|s| s.bg(rgb(t.tab_active)))
                 .tooltip(self.tooltip(name, Some(command)))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                     this.sidebar_view = view;
                     this.focus = match view {
                         SidebarView::Search => Focus::Search,
@@ -1204,6 +1292,7 @@ impl Workspace {
             .border_r_1()
             .border_color(rgb(t.border))
             .child(self.resize_handle(("resize", 0), Resize::Sidebar, Edge::Right, cx))
+            .child(self.part_marker(Part::Sidebar))
             .child(
                 div()
                     .flex()
@@ -1229,9 +1318,9 @@ impl Workspace {
                             .cursor_pointer()
                             .hover(|s| s.bg(rgb(t.tab_active)))
                             .tooltip(self.tooltip("More Views", None))
-                            .on_mouse_down(MouseButton::Left, cx.listener(|this, ev: &MouseDownEvent, _, cx| {
+                            .control(&self.stop()).on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(cx.listener(|this, ev: &gpui::ClickEvent, _, cx| {
                                 cx.stop_propagation();
-                                this.open_more_views_menu(ev.position, cx);
+                                this.open_more_views_menu(ev.position(), cx);
                             }))
                             .child(crate::icons::glyph(crate::codicons::ELLIPSIS, 1.25, t.dim)),
                     ),
@@ -1409,6 +1498,8 @@ impl Workspace {
             format!("Searching... {} results", s.hits.len())
         } else if s.query.text().is_empty() {
             "Type a query and press Enter".to_owned()
+        } else if s.hits.is_empty() && s.searched != s.query.text() {
+            "Press Enter to search".to_owned()
         } else if s.hits.is_empty() {
             "No results found".to_owned()
         } else {
@@ -1444,7 +1535,7 @@ impl Workspace {
                             .cursor_pointer()
                             .text_color(rgb(t.dim))
                             .hover(|s| s.bg(rgb(t.tab_active)))
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                                 this.search.replace_open = !this.search.replace_open;
                                 this.search.replace_focused = this.search.replace_open;
                                 this.focus = Focus::Search;
@@ -1496,7 +1587,7 @@ impl Workspace {
                             .when(!s.hits.is_empty(), |d| d.cursor_pointer().hover(|s| s.opacity(0.85)))
                             .bg(rgb(if s.hits.is_empty() { t.tab_active } else { t.button }))
                             .text_color(rgb(if s.hits.is_empty() { t.dim } else { t.button_text }))
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                                 this.prompt_replace_all();
                                 cx.notify();
                             }))
@@ -1619,7 +1710,8 @@ impl Workspace {
         let column_at = move |x: Pixels| (((f32::from(x) - text_left) / char_w).round().max(0.0)) as usize;
 
         let row_elements = rows.iter().enumerate().map(|(ri, r)| {
-            let caret = |on: bool| div().w(px(1.0)).h(px(line_h - 4.0)).flex_none().bg(rgb(if on { t.caret } else { t.bg }));
+            let blink = self.overlay.is_none() && self.caret_on();
+            let caret = |on: bool| div().w(px(1.0)).h(px(line_h - 4.0)).flex_none().bg(if on && blink { rgb(t.caret).into() } else { gpui::transparent_black() });
             let mut row = div()
                 .id((id, ri))
                 .flex()
@@ -1742,7 +1834,7 @@ impl Workspace {
             .tooltip(self.tooltip(ai_tip, Some(Command::GitGenerateMessage)))
             .when(can_ai, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.tab_active))))
             .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
-            .on_click(cx.listener(move |this, _, _, cx| {
+            .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                 if can_ai {
                     this.run_command(Command::GitGenerateMessage, false, cx);
                 }
@@ -1770,7 +1862,7 @@ impl Workspace {
                         .cursor_pointer()
                         .bg(rgb(t.button))
                         .text_color(rgb(t.button_text))
-                        .on_click(cx.listener(|this, _, _, cx| this.run_command(Command::GitInit, false, cx)))
+                        .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| this.run_command(Command::GitInit, false, cx)))
                         .child("Initialize Repository"),
                 )
                 .into_any_element();
@@ -1849,6 +1941,7 @@ impl Workspace {
                 .rounded_sm()
                 .tooltip(self.tooltip(name, Some(command)))
                 .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.tab_active))))
+                .when(enabled, |d| d.control(&self.stop()))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if enabled {
                         this.run_command(command, false, cx);
@@ -1883,7 +1976,7 @@ impl Workspace {
                     .items_center()
                     .justify_center()
                     .when((can_commit || sync_label.is_some()) && !busy, |d| d.cursor_pointer().hover(|s| s.opacity(0.85)))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .control(&self.stop().on_main()).on_click(cx.listener(move |this, _, _, cx| {
                         // Nothing starts while another operation is still running.
                         if this.git.as_ref().is_some_and(|g| g.job.is_some()) {
                             return;
@@ -1921,9 +2014,9 @@ impl Workspace {
                     .border_color(rgba(0xffffff55))
                     .hover(|s| s.opacity(0.85))
                     .tooltip(self.tooltip("More Commit Actions...", None))
-                    .on_mouse_down(MouseButton::Left, cx.listener(|this, ev: &MouseDownEvent, _, cx| {
+                    .control(&self.stop().on_main()).on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(cx.listener(|this, ev: &gpui::ClickEvent, _, cx| {
                         cx.stop_propagation();
-                        this.open_scm_menu(ev.position, cx);
+                        this.open_scm_menu(ev.position(), cx);
                     }))
                     .child(crate::icons::glyph(crate::codicons::CHEVRON_DOWN, 1.0, t.button_text)),
             );
@@ -1975,9 +2068,9 @@ impl Workspace {
                                     .cursor_pointer()
                                     .hover(|s| s.bg(rgb(t.tab_active)))
                                     .tooltip(self.tooltip("More Actions...", None))
-                                    .on_mouse_down(MouseButton::Left, cx.listener(|this, ev: &MouseDownEvent, _, cx| {
+                                    .control(&self.stop()).on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(cx.listener(|this, ev: &gpui::ClickEvent, _, cx| {
                                         cx.stop_propagation();
-                                        this.open_scm_menu(ev.position, cx);
+                                        this.open_scm_menu(ev.position(), cx);
                                     }))
                                     .child(crate::icons::glyph(crate::codicons::ELLIPSIS, 1.125, t.text)),
                             ),
@@ -2000,7 +2093,7 @@ impl Workspace {
                     .text_color(rgb(t.text))
                     .hover(|s| s.bg(rgb(t.border)))
                     .tooltip(self.tooltip("Cancel the running git operation", Some(Command::GitCancel)))
-                    .on_click(cx.listener(|this, _, _, cx| {
+                    .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                         this.git_cancel();
                         cx.notify();
                     }))
@@ -2109,7 +2202,7 @@ impl Workspace {
                                                     .hover(|s| s.bg(rgb(t.border)))
                                                     .cursor_pointer()
                                                     .tooltip(this.tooltip("Discard All Changes", Some(Command::GitDiscardAll)))
-                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                    .control(&this.stop()).on_click(cx.listener(move |this, _, _, cx| {
                                                         cx.stop_propagation();
                                                         this.activate_repo(&discard_root);
                                                         this.run_command(Command::GitDiscardAll, false, cx);
@@ -2130,7 +2223,7 @@ impl Workspace {
                                                     .hover(|s| s.bg(rgb(t.border)))
                                                     .cursor_pointer()
                                                     .tooltip(this.tooltip(tip, Some(command)))
-                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                    .control(&this.stop()).on_click(cx.listener(move |this, _, _, cx| {
                                                         cx.stop_propagation();
                                                         this.activate_repo(&bulk_root);
                                                         this.run_command(command, false, cx);
@@ -2182,7 +2275,7 @@ impl Workspace {
                                                 .rounded_sm()
                                                 .cursor_pointer()
                                                 .hover(|s| s.bg(rgb(t.border)))
-                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                .active(|s| s.opacity(0.65)).on_click(cx.listener(move |this, _, _, cx| {
                                                     cx.stop_propagation();
                                                     this.activate_repo(&root);
                                                     f(this, cx);
@@ -2326,7 +2419,7 @@ impl Workspace {
                 .items_center()
                 .rounded_sm()
                 .text_xs()
-                .when(!busy, |d| d.cursor_pointer().hover(|s| s.opacity(0.85)))
+                .when(!busy, |d| d.cursor_pointer().hover(|s| s.opacity(0.85)).control(&self.stop()))
                 .when(busy, |d| d.opacity(0.5))
                 .bg(rgb(if primary { t.button } else { t.tab_active }))
                 .text_color(rgb(if primary { t.button_text } else { t.text }))
@@ -2384,7 +2477,7 @@ impl Workspace {
                 .text_color(rgb(if active { t.text } else { t.dim }))
                 .border_b_1()
                 .border_color(rgb(if active { t.info } else { t.sidebar }))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                     this.panel_view = view;
                     match view {
                         PanelView::Graph => this.request_graph(),
@@ -2421,6 +2514,7 @@ impl Workspace {
             .border_t_1()
             .border_color(rgb(t.border))
             .bg(rgb(t.bg))
+            .child(self.part_marker(Part::Panel))
             .child(
                 div()
                     .flex()
@@ -2448,7 +2542,7 @@ impl Workspace {
                             .cursor_pointer()
                             .hover(|s| s.bg(rgb(t.border)))
                             .tooltip(self.tooltip("Close Panel", Some(Command::TogglePanel)))
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                                 this.panel_visible = false;
                                 if this.focus == Focus::Terminal {
                                     this.focus = Focus::Editor;
@@ -2485,7 +2579,7 @@ impl Workspace {
                 .text_color(rgb(if active { t.text } else { t.dim }))
                 .bg(rgb(if active { t.tab_active } else { t.sidebar }))
                 .hover(|s| s.bg(rgb(t.tab_active)))
-                .on_click(cx.listener(move |this, _, _, cx| {
+                .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                     this.active_terminal = i;
                     this.focus = Focus::Terminal;
                     cx.notify();
@@ -2504,7 +2598,7 @@ impl Workspace {
                         .hover(|s| s.bg(rgb(t.border)))
                         .tooltip(self.tooltip("Kill Terminal", None))
                         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
                             this.kill_terminal(i);
                             cx.notify();
                         }))
@@ -2531,7 +2625,7 @@ impl Workspace {
                         .cursor_pointer()
                         .hover(|s| s.bg(rgb(t.border)))
                         .tooltip(self.tooltip("New Terminal", Some(Command::NewTerminal)))
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                             this.new_terminal();
                             cx.notify();
                         }))
@@ -2920,7 +3014,7 @@ impl Workspace {
                 .right_0()
                 .flex()
                 .justify_center()
-                .child(
+                .child(self.appear("picker-appear",
                     div()
                         .w(rems(40.0))
                         .font_family(self.ui_font.clone())
@@ -2938,7 +3032,7 @@ impl Workspace {
                         .children(input_el)
                         .children(overlay.note.clone().map(|n| div().px_2().py_1().text_xs().text_color(rgb(t.dim)).child(n)))
                         .children(list),
-                ),
+                )),
         )
     }
 
@@ -2949,6 +3043,7 @@ impl Workspace {
             let (selected, primary) = (ix == overlay.selected, ix == 0);
             div()
                 .id(("dialog-button", ix))
+                .active(|s| s.opacity(0.65))
                 // The button Enter presses has a ring around it, a little apart from the button itself.
                 .p(px(2.0))
                 .rounded_md()
@@ -2993,7 +3088,7 @@ impl Workspace {
                 this.overlay = None;
                 cx.notify();
             }))
-            .child(
+            .child(self.appear("dialog-appear",
                 div()
                     .w(rems(27.0))
                     .max_w(relative(0.92))
@@ -3011,7 +3106,7 @@ impl Workspace {
                     .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
                     .child(div().text_sm().text_color(rgb(t.dim)).child(text))
                     .child(div().mt_2().flex().flex_row().justify_end().gap_1().text_sm().children(buttons)),
-            )
+            ))
     }
 
     // ---- status bar ----
@@ -3085,6 +3180,7 @@ impl Workspace {
             .border_t_1()
             .border_color(rgb(t.border))
             .text_color(rgb(t.dim))
+            .child(self.part_marker(Part::Status))
             .child(
                 div()
                     .flex()
@@ -3109,7 +3205,7 @@ impl Workspace {
                             .flex_none()
                             .cursor_pointer()
                             .text_color(rgb(t.text))
-                            .on_click(cx.listener(|this, _, _, cx| this.run_command(Command::GitCheckout, false, cx)))
+                            .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| this.run_command(Command::GitCheckout, false, cx)))
                             .tooltip(self.tooltip("Checkout Branch...", Some(Command::GitCheckout)))
                             .flex()
                             .flex_row()
@@ -3128,7 +3224,7 @@ impl Workspace {
                             .text_color(rgb(t.text))
                             .hover(|s| s.bg(rgb(t.tab_active)))
                             .tooltip(self.tooltip("Cancel the running git operation", Some(Command::GitCancel)))
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                                 this.git_cancel();
                                 cx.notify();
                             }))
@@ -3144,7 +3240,7 @@ impl Workspace {
                             .items_center()
                             .gap(rems(0.25))
                             .tooltip(self.tooltip("Errors and warnings", Some(Command::ShowProblems)))
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                                 this.panel_view = PanelView::Problems;
                                 this.panel_visible = true;
                                 cx.notify();
@@ -3187,7 +3283,7 @@ impl Workspace {
                             .rounded_sm()
                             .hover(|s| s.bg(rgb(t.tab_active)).text_color(rgb(t.text)))
                             .tooltip(self.tooltip("Select Language Mode", Some(Command::ChangeLanguageMode)))
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                                 this.run_command(Command::ChangeLanguageMode, false, cx);
                                 cx.notify();
                             }))
@@ -3202,6 +3298,8 @@ impl Render for Workspace {
         let frame_started = std::time::Instant::now();
         // First, because the widths of the panels depend on it.
         self.viewport = (f32::from(window.viewport_size().width), f32::from(window.viewport_size().height));
+        self.note_window(window);
+        self.settle_focus(window, cx);
         self.measure_font(cx);
         if std::mem::take(&mut self.product_dirty) {
             let loaded = crate::ext_support::resolve_product_icons(&self.extensions, &self.settings.product_icon_theme)
@@ -3253,7 +3351,14 @@ impl Render for Workspace {
             .id("workspace")
             .key_context("Workspace")
             .track_focus(&self.focus_handle)
-            .on_key_down(cx.listener(|this, ev, _w, cx| this.on_key_down(ev, cx)))
+            .on_key_down(cx.listener(|this, ev, window, cx| this.key_down(ev, window, cx)))
+            .capture_key_up(cx.listener(|this, ev, window, _| this.key_up(ev, window)))
+            // A click gives the keyboard back to the text, and nothing it lands on takes it.
+            .capture_any_mouse_down(cx.listener(|this, _, window, _| {
+                this.wake_caret();
+                window.focus(&this.focus_handle);
+                window.prevent_default();
+            }))
             .on_mouse_down(MouseButton::Left, cx.listener(|this, ev: &MouseDownEvent, _w, cx| this.on_mouse_down(ev, cx)))
             .on_mouse_down(MouseButton::Right, cx.listener(|this, ev: &MouseDownEvent, _w, cx| this.on_right_mouse_down(ev, cx)))
             .on_mouse_move(cx.listener(|this, ev, _w, cx| this.on_mouse_move(ev, cx)))
@@ -3274,7 +3379,6 @@ impl Render for Workspace {
             .children(self.render_hover())
             .children(signature.as_ref().and_then(|s| self.render_signature(s)))
             .children(self.render_settings(cx))
-            .children(self.settings_scrollbar())
             .children(self.render_image_page(cx))
             .children(self.render_conflict_page(cx))
             .children(self.render_rebase_page(cx))

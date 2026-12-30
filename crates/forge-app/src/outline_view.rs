@@ -1,16 +1,19 @@
 //! The Outline section at the bottom of the Explorer: the symbols of the open file as a tree, following the caret.
 //! They come from the language server when there is one, else from a quick scan of the text.
 
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use forge_core::outline::{scan, OutlineItem};
+use forge_core::fuzzy::rank;
+use forge_core::outline::{enclosing, scan, OutlineItem};
 use forge_core::theme::Theme;
 use forge_lsp::document_symbol_params;
 use gpui::{div, prelude::*, px, rgb, uniform_list, AnyElement, Context, MouseButton, MouseDownEvent, ScrollStrategy};
 use std::ops::Range;
 
+use crate::controls::Control;
 use crate::lsp::RequestTag;
-use crate::workspace::{Focus, SidebarView, Workspace};
+use crate::workspace::{Focus, Item, ItemAction, OverlayKind, SidebarView, Workspace};
 
 /// How long the file has to stay unchanged before its outline is rebuilt.
 const SETTLE: Duration = Duration::from_millis(350);
@@ -19,7 +22,7 @@ const BODY_HEIGHT: f32 = 240.0;
 const ROW_HEIGHT: f32 = 22.0;
 
 /// The icon of a kind of symbol, its colour (types stand out, functions next), and the kind in full.
-fn kind_icon(kind: &str, t: &Theme) -> (char, u32, &'static str) {
+pub(crate) fn kind_icon(kind: &str, t: &Theme) -> (char, u32, &'static str) {
     use crate::codicons::*;
     match kind {
         "fn" => (SYMBOL_METHOD, t.info, "function"),
@@ -50,7 +53,7 @@ impl Workspace {
             self.outline_seen = None;
             return had;
         };
-        if self.outline_key.as_ref() == Some(&key) || !self.outline_open {
+        if self.outline_key.as_ref() == Some(&key) || !(self.outline_open || self.settings.breadcrumbs) {
             return false;
         }
         if self.outline_seen.as_ref() != Some(&key) {
@@ -90,6 +93,83 @@ impl Workspace {
         self.outline_items.iter().rposition(|item| item.line <= line)
     }
 
+    /// The symbols the caret is inside, outermost first, as indices of the outline.
+    pub(crate) fn symbols_at_caret(&self) -> Vec<usize> {
+        // The outline is of the file it was last made for, which is not yet this one just after a change of tab.
+        let Some((doc, view)) = self.active_doc().zip(self.active_view()).filter(|(d, _)| self.outline_key.as_ref().is_some_and(|(p, _)| *p == d.path)) else { return Vec::new() };
+        let (line, _) = doc.buffer.utf16_point(view.selections.primary().head);
+        enclosing(&self.outline_items, line)
+    }
+
+    /// Pick from the symbols of the open file, starting at `ix`.
+    pub(crate) fn open_file_symbols(&mut self, ix: usize) {
+        self.open_overlay(OverlayKind::FileSymbols, "");
+        self.select_in_overlay(ix);
+    }
+
+    pub(crate) fn outline_symbol_items(&self, query: &str) -> Vec<Item> {
+        let names: Vec<&str> = self.outline_items.iter().map(|s| s.name.as_str()).collect();
+        rank(query, &names, 2000)
+            .into_iter()
+            .map(|(i, m)| {
+                let s = &self.outline_items[i];
+                // A list that is filtered is not a tree any more.
+                let indent = if query.trim().is_empty() { s.depth } else { 0 };
+                Item {
+                    label: format!("{}{}", "    ".repeat(indent), s.name),
+                    detail: format!("{} :{}", kind_icon(s.kind, &self.theme).2, s.line + 1),
+                    positions: m.positions,
+                    action: ItemAction::Symbol(s.line, s.col),
+                }
+            })
+            .collect()
+    }
+
+    /// Pick from what is in `folder`, starting at the open file.
+    pub(crate) fn browse_folder(&mut self, folder: PathBuf) {
+        self.open_overlay(OverlayKind::Browse(folder), "");
+        let open = self.active_doc().map(|d| d.path.clone());
+        let at = self.overlay.as_ref().and_then(|o| o.items.iter().position(|i| matches!(&i.action, ItemAction::File(p) if Some(p) == open.as_ref())));
+        self.select_in_overlay(at.unwrap_or(0));
+    }
+
+    /// The folders in `folder`, then the files, and the way up (as far as the project goes).
+    pub(crate) fn folder_items(&self, folder: &Path, query: &str) -> Vec<Item> {
+        let mut entries: Vec<(bool, String)> = std::fs::read_dir(folder)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|e| (!e.path().is_dir(), e.file_name().to_string_lossy().into_owned()))
+            .filter(|(_, name)| name != ".git")
+            .collect();
+        entries.sort_by_cached_key(|(file, name)| (*file, name.to_lowercase()));
+        let names: Vec<&str> = entries.iter().map(|(_, name)| name.as_str()).collect();
+        let up = (query.trim().is_empty() && folder != self.root()).then(|| folder.parent()).flatten().map(|parent| Item {
+            label: "..".to_owned(),
+            detail: "up one folder".to_owned(),
+            positions: Vec::new(),
+            action: ItemAction::Browse(parent.to_path_buf()),
+        });
+        let found = rank(query, &names, 2000).into_iter().map(|(i, m)| {
+            let (file, name) = &entries[i];
+            let path = folder.join(name);
+            Item {
+                label: name.clone(),
+                detail: if *file { String::new() } else { "folder".to_owned() },
+                positions: m.positions,
+                action: if *file { ItemAction::File(path) } else { ItemAction::Browse(path) },
+            }
+        });
+        up.into_iter().chain(found).collect()
+    }
+
+    fn select_in_overlay(&mut self, ix: usize) {
+        if let Some(overlay) = self.overlay.as_mut().filter(|o| ix < o.items.len()) {
+            overlay.selected = ix;
+            overlay.scroll.scroll_to_item(ix, gpui::ScrollStrategy::Center);
+        }
+    }
+
     pub fn render_outline(&self, cx: &mut Context<Self>) -> AnyElement {
         let t = self.theme.clone();
         let open = self.outline_open;
@@ -109,6 +189,7 @@ impl Workspace {
             .text_xs()
             .text_color(rgb(t.dim))
             .hover(|s| s.bg(rgb(t.tab_active)))
+            .control(&self.stop())
             .on_click(cx.listener(|this, _, _, cx| {
                 this.outline_open = !this.outline_open;
                 this.outline_key = None;
@@ -195,7 +276,7 @@ mod tests {
         // 26 is the last kind the protocol has; those without a word of their own are "sym".
         let position = forge_lsp::Position { line: 0, character: 0 };
         let range = forge_lsp::Range { start: position, end: position };
-        kinds.extend((1..=26).map(|kind| forge_lsp::Symbol { name: String::new(), kind, range, depth: 0 }.kind_label()));
+        kinds.extend((1..=26).map(|kind| forge_lsp::Symbol { name: String::new(), kind, range, depth: 0, end: 0 }.kind_label()));
         for kind in kinds.into_iter().filter(|k| *k != "sym") {
             assert_ne!(kind_icon(kind, &t).0, crate::codicons::SYMBOL_MISC, "{kind}");
         }

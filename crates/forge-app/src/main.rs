@@ -4,6 +4,7 @@
 mod command_impl;
 mod completion;
 mod context_menu;
+mod controls;
 mod debug_support;
 mod tasks_support;
 mod tests_support;
@@ -12,6 +13,7 @@ mod input_handling;
 mod lsp;
 mod markdown_view;
 mod minimap;
+mod motion;
 mod notices;
 mod render;
 mod resize;
@@ -148,6 +150,8 @@ fn main() {
             let workspace = cx.new(|cx| Workspace::new(root.clone(), initial_file.as_deref(), cx));
             prof::mark("workspace built");
             window.focus(&workspace.focus_handle(cx));
+            // The button that had the keyboard is gone: back to the text.
+            workspace.update(cx, |_, cx| cx.on_focus_lost(window, |this, window, _| window.focus(&this.focus_handle)).detach());
             workspace
         })
         .expect("failed to open the main window");

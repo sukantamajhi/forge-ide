@@ -5,6 +5,7 @@
 use forge_core::commands::Command;
 use gpui::{div, prelude::*, px, rgb, Context, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, Point, Window, WindowControlArea};
 
+use crate::controls::{Control, Part};
 use crate::context_menu::{ContextMenu, MenuAction, MenuEntry};
 use crate::workspace::Workspace;
 
@@ -253,6 +254,7 @@ impl Workspace {
             ],
             _ => vec![
                 c("Show All Commands", CommandPalette),
+                c("Focus Next Part", FocusNextPart),
                 c("Keyboard Shortcuts (JSON)", OpenKeybindings),
                 sep(),
                 c("Language Servers...", LanguageServers),
@@ -272,15 +274,29 @@ impl Workspace {
     /// Menu `ix` of the bar hanging from `position` (a hidden one opens where the "..." menu was).
     pub(crate) fn open_bar_menu_at(&mut self, ix: usize, position: Point<gpui::Pixels>, cx: &mut Context<Self>) {
         let entries = self.bar_menu(ix);
-        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: Some(ix) });
+        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: Some(ix), selected: None });
         cx.notify();
+    }
+
+    /// The menu beside `bar`, for the Left and Right keys.
+    pub(crate) fn open_bar_menu_beside(&mut self, bar: usize, right: bool, cx: &mut Context<Self>) {
+        let shown = TitleLayout::for_width(self.viewport.0).menus;
+        // The titles that fit, then the "..." menu when some do not.
+        let count = shown + usize::from(shown < TITLES.len());
+        let at = bar.min(count - 1);
+        let next = if right { (at + 1) % count } else { (at + count - 1) % count };
+        if next < shown {
+            self.open_bar_menu(next, cx);
+        } else {
+            self.open_hidden_menus(shown, cx);
+        }
     }
 
     /// The "..." menu: the titles that did not fit, each opening its own menu.
     fn open_hidden_menus(&mut self, first: usize, cx: &mut Context<Self>) {
         let entries = (first..TITLES.len()).map(|i| self.menu_item(TITLES[i], MenuAction::BarMenu(i), None, true)).collect();
         let position = Point { x: px(title_left(first)), y: px(MENU_BAR_HEIGHT) };
-        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: Some(MORE) });
+        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: Some(MORE), selected: None });
         cx.notify();
     }
 
@@ -296,7 +312,7 @@ impl Workspace {
             c("Git Graph", ShowGitGraph),
             c("File Timeline", ShowGitTimeline),
         ];
-        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None, selected: None });
         cx.notify();
     }
 
@@ -335,6 +351,14 @@ impl Workspace {
                             }
                         }),
                     )
+                    // The mouse opens it on the way down, the keyboard when the key comes up.
+                    .control(&self.stop())
+                    .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| {
+                        if matches!(ev, gpui::ClickEvent::Keyboard(_)) {
+                            this.open_bar_menu(ix, cx);
+                            this.menu_step(true);
+                        }
+                    }))
                     // With one menu open, moving onto another title opens that one, as in every menu bar.
                     .on_mouse_move(cx.listener(move |this, _: &MouseMoveEvent, _, cx| {
                         if this.context_menu.as_ref().and_then(|m| m.bar).is_some_and(|open| open != ix) {
@@ -370,6 +394,13 @@ impl Workspace {
                         }
                     }),
                 )
+                .control(&self.stop())
+                .on_click(cx.listener(move |this, ev: &gpui::ClickEvent, _, cx| {
+                    if matches!(ev, gpui::ClickEvent::Keyboard(_)) {
+                        this.open_hidden_menus(first_hidden, cx);
+                        this.menu_step(true);
+                    }
+                }))
                 .on_mouse_move(cx.listener(move |this, _: &MouseMoveEvent, _, cx| {
                     if this.context_menu.as_ref().and_then(|m| m.bar).is_some_and(|open| open != MORE) {
                         this.open_hidden_menus(first_hidden, cx);
@@ -393,6 +424,7 @@ impl Workspace {
             .border_color(rgb(t.border))
             .text_size(px(13.0))
             .font_family(self.ui_font.clone())
+            .child(self.part_marker(Part::Title))
             .child(div().w(px(LOGO_SLOT)).h_full().flex().flex_none().items_center().justify_center().child(logo_mark(18.0)))
             .children(titles)
             .children(more)
@@ -418,6 +450,7 @@ impl Workspace {
             .cursor_pointer()
             .hover(move |s| s.bg(rgb(hover)))
             .tooltip(self.tooltip(tip, Some(command)))
+            .control(&self.stop())
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.run_command(command, false, cx);
                 cx.notify();
@@ -469,6 +502,7 @@ impl Workspace {
                         .text_color(rgb(t.dim))
                         .hover(|s| s.border_color(rgb(t.dim)))
                         .tooltip(self.tooltip("Go to File", Some(Command::QuickOpen)))
+                        .control(&self.stop())
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.run_command(Command::QuickOpen, false, cx);
                             cx.notify();
@@ -599,15 +633,13 @@ impl Workspace {
                 .rounded_sm()
                 .cursor_pointer()
                 .hover(|s| s.bg(rgb(t.border)))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |this, _: &MouseDownEvent, _, cx| {
-                        cx.stop_propagation();
-                        this.focus = crate::workspace::Focus::Explorer;
-                        this.run_command(command, false, cx);
-                        cx.notify();
-                    }),
-                )
+                .control(&self.stop())
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.focus = crate::workspace::Focus::Explorer;
+                    this.run_command(command, false, cx);
+                    cx.notify();
+                }))
                 .child(crate::icons::glyph(icon, 1.0, t.dim))
         };
         div()

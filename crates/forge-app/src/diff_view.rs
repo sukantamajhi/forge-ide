@@ -8,6 +8,7 @@ use forge_core::git;
 use forge_core::patch::{self, LineKind, Patch, SideRow};
 use gpui::{div, prelude::*, px, rems, rgb, rgba, uniform_list, AnyElement, Context, FontWeight, SharedString};
 
+use crate::controls::Control;
 use crate::workspace::{Doc, GitMsg, Workspace};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -260,7 +261,7 @@ impl Workspace {
                     .bg(rgb(t.tab_active))
                     .hover(|s| s.bg(rgb(t.border)))
                     .tooltip(self.tooltip("Show the diff as one column", Some(forge_core::commands::Command::ToggleDiffLayout)))
-                    .on_click(cx.listener(|this, _, _, cx| {
+                    .control(&self.stop()).on_click(cx.listener(|this, _, _, cx| {
                         this.toggle_diff_layout();
                         cx.notify();
                     }))

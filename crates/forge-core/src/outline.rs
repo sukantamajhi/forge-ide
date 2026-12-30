@@ -11,6 +11,24 @@ pub struct OutlineItem {
     pub line: usize,
     pub col: usize,
     pub depth: usize,
+    /// The last line of it, when a language server says so.
+    pub end: Option<usize>,
+}
+
+/// The entries `line` is inside, outermost first. Without an end, an entry reaches to the next one as deep.
+pub fn enclosing(items: &[OutlineItem], line: usize) -> Vec<usize> {
+    let mut inside = Vec::new();
+    let mut depth = usize::MAX;
+    for (ix, item) in items.iter().enumerate().rev().filter(|(_, item)| item.line <= line) {
+        if item.depth < depth {
+            depth = item.depth;
+            if item.end.is_none_or(|end| line <= end) {
+                inside.push(ix);
+            }
+        }
+    }
+    inside.reverse();
+    inside
 }
 
 /// Files bigger than this (in bytes) are not scanned: the outline is rebuilt as you type.
@@ -48,7 +66,7 @@ fn markdown(text: &str) -> Vec<OutlineItem> {
         if (1..=6).contains(&level) && trimmed[level..].starts_with(' ') {
             let name = trimmed[level..].trim().trim_end_matches('#').trim();
             if !name.is_empty() {
-                out.push(OutlineItem { name: name.to_owned(), kind: "#", line, col: 0, depth: level - 1 });
+                out.push(OutlineItem { name: name.to_owned(), kind: "#", line, col: 0, depth: level - 1, end: None });
             }
         }
     }
@@ -132,7 +150,7 @@ fn declarations(ext: &str, text: &str) -> Vec<OutlineItem> {
             continue;
         }
         let col = raw.find(&name).unwrap_or(indent);
-        nest(&mut open, &mut out, indent, OutlineItem { name, kind, line, col: raw[..col].chars().count(), depth: 0 });
+        nest(&mut open, &mut out, indent, OutlineItem { name, kind, line, col: raw[..col].chars().count(), depth: 0, end: None });
     }
     out
 }
@@ -144,7 +162,7 @@ fn arrow_function(trimmed: &str, line: usize, indent: usize) -> Option<OutlineIt
     let after = after.strip_prefix(':').map_or(after, |_| after.split_once('=').map_or("", |(_, r)| r.trim_start().trim_start_matches('=').trim_start()));
     let after = after.strip_prefix('=').unwrap_or(after).trim_start();
     let is_function = after.starts_with("function") || after.starts_with("async") || after.starts_with('(') && after.contains("=>") || after.contains("=>") && !after.contains(';') && after.split("=>").next().is_some_and(|a| !a.contains('{') || a.trim_start().starts_with('('));
-    (!name.is_empty() && is_function).then_some(OutlineItem { name, kind: "fn", line, col: indent + trimmed.find(rest).unwrap_or(0), depth: 0 })
+    (!name.is_empty() && is_function).then_some(OutlineItem { name, kind: "fn", line, col: indent + trimmed.find(rest).unwrap_or(0), depth: 0, end: None })
 }
 
 /// Give `item` its depth from the declarations whose indentation is smaller, and add it.
@@ -201,5 +219,22 @@ mod tests {
     #[test]
     fn huge_files_are_skipped() {
         assert!(scan(Path::new("a.rs"), &"fn a() {}\n".repeat(300_000)).is_empty());
+    }
+
+    #[test]
+    fn the_symbols_around_a_line_go_from_the_outside_in() {
+        let item = |name: &str, line, depth, end| OutlineItem { name: name.into(), kind: "fn", line, col: 0, depth, end };
+        // From a language server, which knows where a symbol ends.
+        let known = [item("A", 0, 0, Some(9)), item("a1", 2, 1, Some(4)), item("a2", 6, 1, Some(8)), item("b", 12, 0, Some(14))];
+        assert_eq!(enclosing(&known, 3), [0, 1]);
+        assert_eq!(enclosing(&known, 5), [0]);
+        assert_eq!(enclosing(&known, 7), [0, 2]);
+        assert_eq!(enclosing(&known, 10), [] as [usize; 0]);
+        assert_eq!(enclosing(&known, 13), [3]);
+        // From the quick scan, which does not: a symbol lasts until the next one beside it.
+        let scanned = [item("A", 1, 0, None), item("a1", 2, 1, None), item("b", 12, 0, None)];
+        assert_eq!(enclosing(&scanned, 0), [] as [usize; 0]);
+        assert_eq!(enclosing(&scanned, 5), [0, 1]);
+        assert_eq!(enclosing(&scanned, 20), [2]);
     }
 }

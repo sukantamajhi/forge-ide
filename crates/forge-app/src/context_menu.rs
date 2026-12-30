@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use forge_core::commands::Command;
-use gpui::{div, prelude::*, px, rgb, AnyElement, ClipboardItem, Context, Div, MouseButton, MouseDownEvent, Pixels, Point, Size};
+use gpui::{div, prelude::*, px, rgb, AnyElement, ClipboardItem, Context, MouseButton, MouseDownEvent, Pixels, Point, Size};
 
 use crate::workspace::{Focus, InputField, OverlayKind, SidebarView, Workspace};
 
@@ -122,6 +122,15 @@ pub(crate) struct ContextMenu {
     pub target: Option<(PathBuf, bool)>,
     /// The menu-bar title (File, Edit...) this menu hangs from, if it came from the bar.
     pub bar: Option<usize>,
+    /// The entry the arrow keys are on.
+    pub selected: Option<usize>,
+}
+
+/// The next entry that can be chosen after `from` (or before it), going round.
+fn step_menu(entries: &[MenuEntry], from: Option<usize>, forward: bool) -> Option<usize> {
+    let n = entries.len();
+    let start = from.unwrap_or(if forward { n.saturating_sub(1) } else { 0 });
+    (1..=n).map(|k| if forward { (start + k) % n } else { (start + n - k) % n }).find(|&i| matches!(entries[i], MenuEntry::Item { enabled: true, .. }))
 }
 
 impl Workspace {
@@ -155,7 +164,7 @@ impl Workspace {
             MenuEntry::Separator,
             self.command_item("Command Palette...", Command::CommandPalette, true),
         ];
-        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None, selected: None });
         cx.notify();
     }
 
@@ -183,7 +192,7 @@ impl Workspace {
             MenuEntry::Separator,
             item(self, "Select All", "Ctrl+A", InputOp::SelectAll, true),
         ];
-        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None, selected: None });
         cx.notify();
     }
 
@@ -269,7 +278,7 @@ impl Workspace {
             entries.push(self.menu_item(&format!("Stage Changes{many}"), MenuAction::Scm(ScmOp::Stage), None, true));
             entries.push(self.menu_item(&format!("Discard Changes{many}"), MenuAction::Scm(ScmOp::Discard), None, true));
         }
-        self.context_menu = Some(ContextMenu { position, entries, target: Some((PathBuf::from(rel), staged)), bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: Some((PathBuf::from(rel), staged)), bar: None, selected: None });
         cx.notify();
     }
 
@@ -314,7 +323,7 @@ impl Workspace {
             MenuEntry::Separator,
             item("Copy Commit Hash", GraphOp::CopyHash),
         ];
-        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None, selected: None });
         cx.notify();
     }
 
@@ -367,7 +376,7 @@ impl Workspace {
             self.command_item("Pop Latest Stash", Command::GitStashPop, true),
             self.command_item("View History", Command::GitLog, true),
         ];
-        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None, selected: None });
         cx.notify();
     }
 
@@ -396,7 +405,7 @@ impl Workspace {
             self.command_item("Git: Show Blame for Line", Command::GitBlame, git),
             self.command_item("Git: View File History", Command::GitFileHistory, git),
         ];
-        self.context_menu = Some(ContextMenu { position, entries, target, bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target, bar: None, selected: None });
         cx.notify();
     }
 
@@ -437,7 +446,7 @@ impl Workspace {
             self.menu_item("Reveal in Explorer View", tab(TabOp::RevealInExplorer), self.keymap.shortcut_label(Command::ShowActiveFileInExplorer), on_disk && doc.path.starts_with(self.root())),
         ];
         let target = on_disk.then(|| (doc.path.clone(), false));
-        self.context_menu = Some(ContextMenu { position, entries, target, bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target, bar: None, selected: None });
         cx.notify();
     }
 
@@ -582,7 +591,7 @@ impl Workspace {
         ];
         // Nothing is selected, so New File / New Folder go in the project folder.
         self.explorer_selected = None;
-        self.context_menu = Some(ContextMenu { position, entries, target: Some((root, true)), bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: Some((root, true)), bar: None, selected: None });
         cx.notify();
     }
 
@@ -635,7 +644,7 @@ impl Workspace {
             self.menu_item("Rename...", MenuAction::RenameEntry, Some("F2".to_owned()), true),
             self.menu_item("Delete", MenuAction::DeleteEntry, Some("Delete".to_owned()), true),
         ]);
-        self.context_menu = Some(ContextMenu { position, entries, target: Some((path, is_dir)), bar: None });
+        self.context_menu = Some(ContextMenu { position, entries, target: Some((path, is_dir)), bar: None, selected: None });
         cx.notify();
     }
 
@@ -737,6 +746,36 @@ impl Workspace {
     }
 
     /// Run the enabled item at `ix` of the open menu, closing the menu.
+    /// Go to the next (or previous) entry of the open menu.
+    pub(crate) fn menu_step(&mut self, forward: bool) {
+        if let Some(menu) = self.context_menu.as_mut() {
+            menu.selected = step_menu(&menu.entries, menu.selected, forward);
+        }
+    }
+
+    /// The keys of an open menu: the arrows go through it (and along the menu bar), Enter chooses, Escape closes it.
+    /// Another key closes the menu and then does what it always does. True when the key was used.
+    pub(crate) fn menu_key(&mut self, k: &gpui::Keystroke, cx: &mut Context<Self>) -> bool {
+        let Some(menu) = self.context_menu.as_ref() else { return false };
+        cx.notify();
+        let plain = !k.modifiers.modified();
+        match (k.key.as_str(), menu.selected, menu.bar) {
+            ("down", ..) if plain => self.menu_step(true),
+            ("up", ..) if plain => self.menu_step(false),
+            ("enter" | "space", Some(ix), _) if plain => self.run_menu_item(ix, cx),
+            ("left" | "right", _, Some(bar)) if plain => {
+                self.open_bar_menu_beside(bar, k.key == "right", cx);
+                self.menu_step(true);
+            }
+            ("escape", ..) => self.context_menu = None,
+            _ => {
+                self.context_menu = None;
+                return false;
+            }
+        }
+        true
+    }
+
     fn run_menu_item(&mut self, ix: usize, cx: &mut Context<Self>) {
         let Some(menu) = self.context_menu.take() else { return };
         if let Some(MenuEntry::Item { action: MenuAction::BarMenu(i), enabled: true, .. }) = menu.entries.get(ix) {
@@ -868,7 +907,7 @@ impl Workspace {
     }
 
     /// The open menu, kept inside the window.
-    pub fn render_context_menu(&self, viewport: Size<Pixels>, cx: &mut Context<Self>) -> Option<Div> {
+    pub fn render_context_menu(&self, viewport: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         let menu = self.context_menu.as_ref()?;
         let t = &self.theme;
         let k = (self.settings.font_size / 14.0).max(0.5);
@@ -901,6 +940,7 @@ impl Workspace {
                         .gap_4()
                         .whitespace_nowrap()
                         .text_color(rgb(if enabled { t.text } else { t.dim }))
+                        .when(menu.selected == Some(ix), |d| d.bg(rgb(t.selection)))
                         .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(rgb(t.selection))))
                         .on_mouse_down(
                             MouseButton::Left,
@@ -917,7 +957,9 @@ impl Workspace {
                 }
             })
             .collect();
-        Some(
+        // Another menu of the bar is another menu, which fades in by itself.
+        Some(self.appear(
+            ("menu-appear", menu.bar.map_or(0, |b| b.min(1000) + 1)),
             div()
                 .absolute()
                 .left(px(x))
@@ -934,7 +976,7 @@ impl Workspace {
                 .on_mouse_down(MouseButton::Left, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
                 .on_mouse_down(MouseButton::Right, cx.listener(|_, _: &MouseDownEvent, _, cx| cx.stop_propagation()))
                 .children(rows),
-        )
+        ))
     }
 }
 
@@ -948,5 +990,23 @@ fn reveal_in_file_manager(path: &Path) -> std::io::Result<()> {
     {
         let dir = if path.is_dir() { path } else { path.parent().unwrap_or(path) };
         std::process::Command::new("xdg-open").arg(dir).spawn().map(|_| ())
+    }
+}
+
+#[cfg(test)]
+mod menu_tests {
+    use super::*;
+
+    #[test]
+    fn the_arrows_skip_lines_and_what_cannot_be_chosen() {
+        let item = |enabled| MenuEntry::Item { label: String::new(), shortcut: String::new(), action: MenuAction::CloseAll, enabled };
+        let menu = [item(false), item(true), MenuEntry::Separator, item(true)];
+        assert_eq!(step_menu(&menu, None, true), Some(1));
+        assert_eq!(step_menu(&menu, Some(1), true), Some(3));
+        assert_eq!(step_menu(&menu, Some(3), true), Some(1));
+        assert_eq!(step_menu(&menu, None, false), Some(3));
+        assert_eq!(step_menu(&menu, Some(1), false), Some(3));
+        assert_eq!(step_menu(&[item(false)], None, true), None);
+        assert_eq!(step_menu(&[], None, true), None);
     }
 }

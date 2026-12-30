@@ -279,6 +279,8 @@ impl Workspace {
             GoToDefinition => self.request_at("textDocument/definition", RequestTag::Definition),
             TriggerSuggest => self.request_completion(),
             TriggerParameterHints => self.request_signature(),
+            FocusNextPart => self.go_to_part(true),
+            FocusPreviousPart => self.go_to_part(false),
             ShowHover => self.show_hover_at_caret(),
             Rename => self.rename_symbol(),
             PeekDefinition => self.request_at("textDocument/definition", RequestTag::PeekDefinition),

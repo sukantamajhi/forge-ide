@@ -141,6 +141,8 @@ commands! {
     SplitEditor, "workbench.action.splitEditor", "Split Editor", ["ctrl+\\"];
     FocusFirstGroup, "workbench.action.focusFirstEditorGroup", "Focus First Editor Group", ["ctrl+1"];
     FocusSecondGroup, "workbench.action.focusSecondEditorGroup", "Focus Second Editor Group", ["ctrl+2"];
+    FocusNextPart, "workbench.action.focusNextPart", "Focus Next Part", ["f6"];
+    FocusPreviousPart, "workbench.action.focusPreviousPart", "Focus Previous Part", ["shift+f6"];
     CloseGroup, "workbench.action.closeEditorsInGroup", "Close Editor Group", [];
     ZoomIn, "workbench.action.zoomIn", "Zoom In", ["ctrl+=", "ctrl+shift+="];
     ZoomOut, "workbench.action.zoomOut", "Zoom Out", ["ctrl+-"];

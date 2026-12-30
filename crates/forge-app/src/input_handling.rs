@@ -97,7 +97,7 @@ fn terminal_passthrough(command: Command) -> bool {
         command,
         ToggleTerminal | NewTerminal | TogglePanel | CommandPalette | QuickOpen | ToggleSidebar | NextTab | PreviousTab
             | FocusFirstGroup | FocusSecondGroup | FindInFiles | ShowProblems | FocusExplorer | OpenKeybindings | ChangeTheme
-            | ZoomIn | ZoomOut
+            | ZoomIn | ZoomOut | FocusNextPart | FocusPreviousPart
     )
 }
 
@@ -112,12 +112,8 @@ impl Workspace {
         self.hover_request = None;
         let pressed = chord(m.control, m.shift, m.alt, m.platform, &k.key);
 
-        // Any key dismisses a context menu; Escape is only that.
-        if self.context_menu.take().is_some() {
-            cx.notify();
-            if k.key == "escape" {
-                return;
-            }
+        if self.menu_key(k, cx) {
+            return;
         }
         if self.overlay.is_some() && self.overlay_key(k, &pressed, cx) {
             cx.notify();
@@ -550,6 +546,8 @@ impl Workspace {
             OverlayKind::Tasks => "Select the task to run",
             OverlayKind::LaunchConfigs => "Select a launch.json configuration to start",
             OverlayKind::WorkspaceSymbols => "Search symbols in the whole project (needs a running language server)",
+            OverlayKind::Browse(_) => "Select a file to open, or a folder to look into",
+            OverlayKind::FileSymbols => "Go to a symbol in this file",
             OverlayKind::OpenRecent => "Select a folder to open (Ctrl+Enter: in a new window)",
             OverlayKind::SnippetFiles => "Select a language for the snippets file, or a global one",
             OverlayKind::Language => "Select the language mode for the file, or Auto Detect",
@@ -680,6 +678,8 @@ impl Workspace {
                 overlay.note = Some(format!("Current line: {}. Type a line number between 1 and {total}.", current + 1));
                 Vec::new()
             }
+            OverlayKind::Browse(folder) => self.folder_items(folder, &text),
+            OverlayKind::FileSymbols => self.outline_symbol_items(&text),
             OverlayKind::Tasks => self.task_items(&mut overlay.note, &text),
             OverlayKind::LaunchConfigs => self.launch_items(&mut overlay.note, &text),
             OverlayKind::WorkspaceSymbols => {
@@ -1352,6 +1352,7 @@ impl Workspace {
                 }
             }
             ItemAction::OpenFolder(path) => self.open_in_new_window(&path),
+            ItemAction::Browse(folder) => self.browse_folder(folder),
             ItemAction::OpenRecent(path) => {
                 if self.docs.iter().any(|d| d.dirty) {
                     self.warn("Save or close modified files before opening another folder");
@@ -1563,6 +1564,7 @@ impl Workspace {
         self.search.selected = 0;
         self.search.capped = false;
         self.search.error = None;
+        self.search.searched = self.search.query.text().to_owned();
         if self.search.query.text().is_empty() {
             self.search.running = false;
             return;
