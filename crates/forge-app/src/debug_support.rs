@@ -133,6 +133,8 @@ pub(crate) struct DebugSession {
     pub vars: Vec<VarRow>,
     /// Watch expressions and their last value (`None` while it is being evaluated).
     pub watch_values: Vec<(String, Option<Result<String, String>>)>,
+    /// Settings from a launch.json configuration, laid over the `launch` request's defaults.
+    extra: Value,
     /// Console lines, `true` for error output.
     pub console: Vec<(bool, String)>,
     /// Where execution is stopped, for the editor to mark.
@@ -175,6 +177,7 @@ impl DebugSession {
             selected_frame: 0,
             vars: Vec::new(),
             watch_values: Vec::new(),
+            extra: Value::Null,
             console: Vec::new(),
             stopped_at: None,
             stopping: None,
@@ -194,6 +197,16 @@ impl DebugSession {
 
     /// The `launch` request's arguments for the main connection.
     fn launch_arguments(&self) -> Value {
+        let mut args = self.default_launch_arguments();
+        if let (Some(base), Some(extra)) = (args.as_object_mut(), self.extra.as_object()) {
+            for (k, v) in extra {
+                base.insert(k.clone(), v.clone());
+            }
+        }
+        args
+    }
+
+    fn default_launch_arguments(&self) -> Value {
         match self.target {
             Target::Python => json!({ "type": "python", "request": "launch", "name": "Forge", "program": self.program, "cwd": self.cwd, "python": self.interpreter, "console": "internalConsole", "justMyCode": true, "stopOnEntry": false }),
             Target::Rust => json!({ "type": "lldb", "request": "launch", "name": "Forge", "program": self.program, "cwd": self.cwd, "args": [], "stopOnEntry": false, "sourceLanguages": ["rust"], "terminal": "integrated" }),
@@ -366,6 +379,10 @@ impl Workspace {
             self.debug_control(Command::DebugStart, cx);
             return;
         }
+        if let Some(name) = self.selected_launch.clone() {
+            self.start_launch_config(&name, cx);
+            return;
+        }
         let Some((g, vi)) = self.active_ix() else {
             self.set_status("Open a file to debug");
             return;
@@ -381,6 +398,86 @@ impl Workspace {
             "js" | "mjs" | "cjs" => self.start_node(path),
             "rs" => self.start_rust(path),
             _ => self.set_status("There is no debugger for this file type yet. Python files can be debugged."),
+        }
+        if self.debug.is_some() {
+            self.panel_visible = true;
+            self.panel_view = PanelView::Debug;
+        }
+    }
+
+    fn load_launch(&self) -> Result<Vec<forge_core::launch::Config>, String> {
+        let path = self.root().join(".vscode").join("launch.json");
+        let text = std::fs::read_to_string(&path).map_err(|_| "No .vscode/launch.json in this folder".to_owned())?;
+        forge_core::launch::parse(&text).map_err(|e| format!("launch.json: {e}"))
+    }
+
+    /// The picker's rows: every configuration, those Forge cannot run with the reason.
+    pub(crate) fn launch_items(&self, note: &mut Option<String>, query: &str) -> Vec<crate::workspace::Item> {
+        let list = match self.load_launch() {
+            Ok(l) if l.is_empty() => {
+                *note = Some("launch.json has no configurations".to_owned());
+                return Vec::new();
+            }
+            Ok(l) => l,
+            Err(e) => {
+                *note = Some(e);
+                return Vec::new();
+            }
+        };
+        let names: Vec<&str> = list.iter().map(|c| c.name.as_str()).collect();
+        forge_core::fuzzy::rank(query, &names, 60)
+            .into_iter()
+            .map(|(i, m)| {
+                let c = &list[i];
+                let detail = c.unsupported().map(|r| format!("cannot run: {r}")).unwrap_or_else(|| c.program.clone().unwrap_or_else(|| "the active file".to_owned()));
+                crate::workspace::Item { label: c.name.clone(), detail, positions: m.positions, action: crate::workspace::ItemAction::LaunchConfig(c.name.clone()) }
+            })
+            .collect()
+    }
+
+    /// Start (and remember, for F5) the launch.json configuration called `name`.
+    pub fn start_launch_config(&mut self, name: &str, cx: &mut Context<Self>) {
+        use forge_core::launch::Kind;
+        let list = match self.load_launch() {
+            Ok(l) => l,
+            Err(e) => return self.set_status(e),
+        };
+        let Some(config) = list.into_iter().find(|c| c.name == name) else {
+            self.selected_launch = None;
+            return self.set_status(format!("No configuration named '{name}' in launch.json"));
+        };
+        if let Some(reason) = config.unsupported() {
+            return self.set_status(format!("'{name}' cannot run in Forge: {reason}"));
+        }
+        self.selected_launch = Some(name.to_owned());
+        if self.debug.is_some() {
+            return self.debug_control(Command::DebugStart, cx);
+        }
+        let root = self.root().to_path_buf();
+        let file = self.active_doc().map(|d| d.path.clone());
+        let tcx = forge_core::tasks::Context { workspace: &root, file: file.as_deref() };
+        let program = config.program_path(&tcx).map(PathBuf::from).or(file.clone());
+        let Some(program) = program else { return self.set_status("Open a file, or give the configuration a \"program\"") };
+        if let Some(ix) = self.doc_index(&program).filter(|ix| self.docs[*ix].dirty) {
+            self.write_doc(ix);
+        }
+        self.pending_launch = Some(config.overrides(&tcx));
+        let mut note = config.pre_launch_task.as_ref().map(|t| format!("preLaunchTask '{t}' was not run: Forge does not run it yet"));
+        match config.kind {
+            Some(Kind::Python) => self.start_python(program),
+            Some(Kind::Node) => self.start_node(program),
+            Some(Kind::Lldb) => {
+                let cwd = config.cwd.as_ref().map(|c| PathBuf::from(forge_core::tasks::expand(c, &tcx))).unwrap_or_else(|| root.clone());
+                if config.program.is_some() {
+                    self.start_rust_session(program, cwd);
+                } else {
+                    self.start_rust(program);
+                }
+            }
+            None => {}
+        }
+        if let (Some(n), Some(s)) = (note.take(), self.debug.as_mut()) {
+            s.log(true, n);
         }
         if self.debug.is_some() {
             self.panel_visible = true;
@@ -410,6 +507,7 @@ impl Workspace {
             }
         };
         let mut session = DebugSession::new(vec![client], None, Target::Python, program.clone(), root, adapter.interpreter);
+        session.extra = self.pending_launch.take().unwrap_or(Value::Null);
         session.log(false, format!("Debugging {} with {}", program.display(), python.display()));
         let init = session.initialize_arguments();
         session.request(Pending::Initialize, "initialize", init);
@@ -485,6 +583,7 @@ impl Workspace {
         };
         let carried = std::mem::take(&mut self.debug_console);
         let mut session = DebugSession::new(vec![client], Some(server), Target::Rust, program.clone(), package_dir, None);
+        session.extra = self.pending_launch.take().unwrap_or(Value::Null);
         session.console = carried;
         session.log(false, format!("Debugging {}", program.display()));
         let init = session.initialize_arguments();
@@ -534,6 +633,7 @@ impl Workspace {
             }
         };
         let mut session = DebugSession::new(vec![client], Some(server), Target::Node, program.clone(), root, Some(node.clone()));
+        session.extra = self.pending_launch.take().unwrap_or(Value::Null);
         session.log(false, format!("Debugging {} with {}", program.display(), node.display()));
         let init = session.initialize_arguments();
         session.request(Pending::Initialize, "initialize", init);
@@ -977,6 +1077,19 @@ pub(crate) fn tint(color: u32, alpha: u8) -> gpui::Rgba {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_launch_configuration_overrides_the_default_launch_arguments() {
+        let mut s = session();
+        let before = s.launch_arguments();
+        assert_eq!(before["stopOnEntry"], serde_json::json!(false));
+        s.extra = serde_json::json!({ "stopOnEntry": true, "args": ["-v"], "env": { "A": "1" } });
+        let after = s.launch_arguments();
+        assert_eq!(after["stopOnEntry"], serde_json::json!(true));
+        assert_eq!(after["args"], serde_json::json!(["-v"]));
+        assert_eq!(after["env"]["A"], serde_json::json!("1"));
+        assert_eq!(after["type"], before["type"], "what the configuration does not set stays");
+    }
+
     use super::{breakpoint_json, BpMeta};
     use std::collections::{BTreeMap, BTreeSet};
 

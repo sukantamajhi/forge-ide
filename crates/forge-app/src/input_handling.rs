@@ -545,6 +545,7 @@ impl Workspace {
             OverlayKind::BreakpointCondition { .. } => "Condition (x > 5), or log: message with {expressions}; empty removes it",
             OverlayKind::Symbols => "Go to symbol in editor",
             OverlayKind::Tasks => "Select the task to run",
+            OverlayKind::LaunchConfigs => "Select a launch.json configuration to start",
             OverlayKind::WorkspaceSymbols => "Search symbols in the whole project (needs a running language server)",
             OverlayKind::OpenRecent => "Select a folder to open (Ctrl+Enter: in a new window)",
             OverlayKind::SnippetFiles => "Select a language for the snippets file, or a global one",
@@ -677,6 +678,7 @@ impl Workspace {
                 Vec::new()
             }
             OverlayKind::Tasks => self.task_items(&mut overlay.note, &text),
+            OverlayKind::LaunchConfigs => self.launch_items(&mut overlay.note, &text),
             OverlayKind::WorkspaceSymbols => {
                 if self.ws_symbols.is_empty() {
                     overlay.note = Some(if text.is_empty() { "Type a name; the language server searches the project" } else { "No symbols (or the server is still loading)" }.to_owned());
@@ -1262,6 +1264,7 @@ impl Workspace {
                 }
             }
             ItemAction::RunTask(label) => self.run_task(&label),
+            ItemAction::LaunchConfig(name) => self.start_launch_config(&name, cx),
             ItemAction::Symbol(line, col) => self.place_caret_utf16(line, col),
             ItemAction::WorkspaceSymbol(i) => {
                 if let Some(l) = self.ws_symbols.get(i).map(|s| s.location.clone()) {

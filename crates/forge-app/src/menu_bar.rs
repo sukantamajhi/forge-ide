@@ -223,6 +223,7 @@ impl Workspace {
             5 => vec![
                 c("Start Debugging", DebugStart),
                 c("Stop Debugging", DebugStop),
+                c("Select and Start Debugging...", StartWithConfig),
                 sep(),
                 c("Step Over", DebugStepOver),
                 c("Step Into", DebugStepInto),

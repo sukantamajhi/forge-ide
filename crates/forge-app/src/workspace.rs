@@ -504,6 +504,8 @@ pub(crate) enum OverlayKind {
     GoToLine,
     /// The tasks of `.vscode/tasks.json`.
     Tasks,
+    /// The configurations of `.vscode/launch.json`.
+    LaunchConfigs,
     /// Symbols from every file the language server knows (Ctrl+T).
     WorkspaceSymbols,
     /// The condition (or `log: message`) of the breakpoint on this line.
@@ -590,6 +592,8 @@ pub(crate) enum ItemAction {
     Symbol(usize, usize),
     /// Run the task with this label from `.vscode/tasks.json`.
     RunTask(String),
+    /// Start this launch.json configuration.
+    LaunchConfig(String),
     /// An entry of `ws_symbols`.
     WorkspaceSymbol(usize),
     GitBranch(usize),
@@ -870,6 +874,9 @@ pub(crate) struct Workspace {
     pub references_title: &'static str,
     /// The line of each lens of the last `textDocument/codeLens` answer (for resolving them one by one).
     /// The file and revision an on-type formatting request was made for: its edits apply only if nothing changed since.
+    /// `launch.json` settings for the session about to start, and the configuration F5 starts.
+    pub pending_launch: Option<serde_json::Value>,
+    pub selected_launch: Option<String>,
     pub on_type_requested: Option<(PathBuf, u64)>,
     pub lens_lines: Vec<(usize, serde_json::Value)>,
     /// The candidates offered by the Definitions picker.
@@ -1163,6 +1170,8 @@ impl Workspace {
             code_actions: Vec::new(),
             references: Vec::new(),
             references_title: "REFERENCES",
+            pending_launch: None,
+            selected_launch: None,
             on_type_requested: None,
             lens_lines: Vec::new(),
             definitions: Vec::new(),
