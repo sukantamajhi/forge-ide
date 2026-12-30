@@ -23,6 +23,8 @@ use crate::workspace::{Doc, Item, ItemAction, Workspace};
 const SYNC_INTERVAL: Duration = Duration::from_millis(100);
 /// Output kept per channel.
 const MAX_OUTPUT_BYTES: usize = 1 << 20;
+/// How many files are looked through for one that starts an extension.
+const FILES_LOOKED_AT: usize = 50_000;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExtStatus {
@@ -36,10 +38,12 @@ pub struct ExtStatus {
 }
 
 /// What a request to the host was for, so its answer can be routed.
-enum Pending {
+pub(crate) enum Pending {
     Init,
     Activate(String),
     Command(String),
+    /// The children of an element of a tree.
+    Children { view: String, item: String, epoch: u64 },
     /// A `provide.<kind>` request: the LSP-shaped answer is handled as `tag`; when no provider took the file, `fallback` runs.
     Provide { tag: RequestTag, fallback: Fallback },
 }
@@ -76,6 +80,12 @@ pub struct HostState {
     /// The kinds of language feature extensions have providers for (`completion`, `hover`, `definition`, `formatting`).
     pub providers: HashSet<String>,
     pub status: BTreeMap<String, ExtStatus>,
+    /// The trees extensions have made, by the id of their view.
+    pub(crate) trees: HashMap<String, crate::ext_tree::Tree>,
+    /// What extensions have set for `when` clauses.
+    pub contexts: HashMap<String, Value>,
+    /// Which files that start an extension there are, once they were looked for.
+    looking_for: Option<Receiver<Vec<String>>>,
     pub output: BTreeMap<String, String>,
     /// Diagnostics per collection and file, as extensions last published them.
     diagnostics: HashMap<String, HashMap<String, (PathBuf, Vec<Diagnostic>)>>,
@@ -83,6 +93,37 @@ pub struct HostState {
     docs: HashMap<String, SentDoc>,
     editor: Option<(String, Vec<[usize; 4]>)>,
     last_sync: Option<Instant>,
+}
+
+impl HostState {
+    pub(crate) fn expect(&mut self, answer: Receiver<Result<Value, String>>, kind: Pending) {
+        self.pending.push((answer, kind));
+    }
+
+    /// No extension is starting.
+    pub(crate) fn idle(&self) -> bool {
+        self.activating.is_empty()
+    }
+}
+
+/// Those of `patterns` that match a file in one of `roots`.
+fn patterns_found(roots: &[PathBuf], patterns: HashSet<String>) -> Vec<String> {
+    // Only read when a pattern needs it.
+    let files: std::cell::OnceCell<Vec<String>> = std::cell::OnceCell::new();
+    let list = || {
+        let in_root = |root: &PathBuf| {
+            let files = forge_core::project_search::list_files(root, FILES_LOOKED_AT);
+            files.into_iter().filter_map(|f| Some(f.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/"))).collect::<Vec<_>>()
+        };
+        roots.iter().flat_map(in_root).collect()
+    };
+    let is_there = |pattern: &String| {
+        if !pattern.contains(['*', '?', '{', '[']) {
+            return roots.iter().any(|r| r.join(pattern).exists());
+        }
+        forge_ext_host::host::path_glob(pattern).is_some_and(|glob| files.get_or_init(list).iter().any(|f| glob.is_match(f)))
+    };
+    patterns.into_iter().filter(is_there).collect()
 }
 
 fn key_of(path: &Path) -> String {
@@ -112,6 +153,28 @@ pub fn strip_codicons(text: &str) -> String {
     }
     out.push_str(rest);
     out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The words of a short Markdown text, line by line, without the marks for bold, code, headings and links.
+pub fn strip_marks(text: &str) -> String {
+    let mut lines = Vec::new();
+    for line in text.lines() {
+        let line = line.trim().trim_start_matches('#').trim_start().replace("**", "").replace('`', "");
+        let mut out = String::new();
+        let mut rest = line.as_str();
+        // `[words](address)` keeps its words.
+        while let Some(start) = rest.find('[') {
+            let link = rest[start..].find("](").and_then(|mid| Some((start + mid, start + mid + rest[start + mid..].find(')')?)));
+            let Some((mid, end)) = link else { break };
+            out.push_str(&rest[..start]);
+            out.push_str(&rest[start + 1..mid]);
+            rest = &rest[end + 1..];
+        }
+        out.push_str(rest);
+        lines.push(strip_codicons(&out));
+    }
+    lines.retain(|l| !l.is_empty() && !l.chars().all(|c| c == '-'));
+    lines.join("\n")
 }
 
 pub fn diagnostic_from_wire(value: &Value) -> Option<Diagnostic> {
@@ -152,7 +215,7 @@ pub fn edits_from_wire(changes: &Value) -> Vec<(PathBuf, Vec<TextEditSpec>)> {
         .collect()
 }
 
-fn language_id_of(doc: &Doc) -> String {
+pub(crate) fn language_id_of(doc: &Doc) -> String {
     doc.language.map(|l| l.language_id().to_owned()).or_else(|| doc.ext_lang.as_ref().map(|l| l.id.clone())).unwrap_or_else(|| "plaintext".to_owned())
 }
 
@@ -162,7 +225,7 @@ impl Workspace {
     }
 
     /// The user's settings.json as an object, for `workspace.getConfiguration`.
-    fn host_settings(&self) -> Value {
+    pub(crate) fn host_settings(&self) -> Value {
         std::fs::read_to_string(config_dir().join("settings.json"))
             .ok()
             .and_then(|text| forge_core::jsonc::parse(&text).ok())
@@ -225,6 +288,30 @@ impl Workspace {
         }
     }
 
+    /// Start the extensions that start with the window, and look for the files that others wait for.
+    pub(crate) fn activate_at_startup(&mut self) {
+        self.activate_for(ActivationEvent::Startup);
+        let patterns: HashSet<String> = self.host_extensions().iter().flat_map(|e| e.workspace_patterns()).map(str::to_owned).collect();
+        if patterns.is_empty() {
+            return;
+        }
+        let roots = self.tree.roots();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(patterns_found(&roots, patterns));
+        });
+        self.host_state.looking_for = Some(rx);
+    }
+
+    /// Start the extensions whose files were found. Called on each tick.
+    pub(crate) fn poll_workspace_files(&mut self) {
+        let Some(found) = self.host_state.looking_for.as_ref().and_then(|rx| rx.try_recv().ok()) else { return };
+        self.host_state.looking_for = None;
+        for pattern in found {
+            self.activate_for(ActivationEvent::WorkspaceContains(pattern));
+        }
+    }
+
     /// Activate `id`; `then` is a command to run once it is up.
     fn activate_extension(&mut self, id: &str, then: Option<String>) {
         if self.host_state.active.contains(id) {
@@ -268,6 +355,7 @@ impl Workspace {
                 }
             }
             (None, Some(command)) => self.run_command(command, false, cx),
+            (None, None) if self.view_command(id, false) => {}
             (None, None) => self.warn(format!("Unknown command {id}")),
         }
     }
@@ -278,12 +366,21 @@ impl Workspace {
         let mut items = Vec::new();
         for extension in self.host_extensions() {
             for command in &extension.manifest.contributes.commands {
-                let title = extension.localize(command.title.as_deref().unwrap_or(&command.command));
+                let mut title = extension.localize(command.title.as_deref().unwrap_or(&command.command));
+                let info = self.ext_views.contributed.commands.get(&command.command);
+                if let Some(info) = info.filter(|i| !i.category.is_empty()) {
+                    title = format!("{}: {title}", info.category);
+                }
+                // One for an element of a tree does nothing without it, and its extension says so.
+                if !self.ext_views.contributed.in_palette(&command.command, &|clause| self.when_holds(clause, &[])) {
+                    continue;
+                }
                 if query.is_empty() || title.to_lowercase().contains(&query) || command.command.to_lowercase().contains(&query) {
                     items.push(Item { label: title, detail: extension.display_name(), positions: Vec::new(), action: ItemAction::ExtCommand(command.command.clone()) });
                 }
             }
         }
+        items.extend(self.view_items(&query));
         items.truncate(30);
         items
     }
@@ -298,7 +395,8 @@ impl Workspace {
             self.docs[doc].rebuild_diagnostics();
         }
         self.host_state = HostState::default();
-        self.activate_for(ActivationEvent::Startup);
+        self.refresh_ext_views();
+        self.activate_at_startup();
         let ids: Vec<String> = self.docs.iter().filter(|d| !d.readonly).map(language_id_of).collect();
         for id in ids.into_iter().collect::<HashSet<_>>() {
             self.activate_for(ActivationEvent::Language(id));
@@ -384,6 +482,7 @@ impl Workspace {
                 self.host_state.after_activation.remove(&id);
                 self.fail(format!("Extension {id} failed to start: {error}"));
             }
+            (Pending::Children { view, item, epoch }, answer) => self.tree_children(&view, &item, epoch, answer),
             (Pending::Command(_), Ok(_)) => {}
             (Pending::Command(id), Err(error)) => self.fail(format!("{id} failed: {error}")),
         }
@@ -437,13 +536,18 @@ impl Workspace {
             "providers.changed" => {
                 self.host_state.providers = params.get("kinds").and_then(Value::as_array).map(|k| k.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()).unwrap_or_default();
             }
+            "context.set" => {
+                self.host_state.contexts.insert(text("key"), params.get("value").cloned().unwrap_or(Value::Null));
+            }
+            tree if tree.starts_with("tree.") => self.on_tree_notification(tree, params),
             "commands.registered" => {
                 self.host_state.commands.insert(text("id"));
             }
             "commands.unregistered" => {
                 self.host_state.commands.remove(&text("id"));
             }
-            "extension.error" => self.fail(format!("Extension {} failed: {}", text("id"), text("message"))),
+            // The request to start it fails too, which tells the user.
+            "extension.error" => eprintln!("[ext] {} failed: {}", text("id"), text("stack")),
             _ => {}
         }
     }
@@ -534,7 +638,7 @@ impl Workspace {
             }
             "commands.execute" => {
                 let id = params.get("id").and_then(Value::as_str).ok_or("a command id is required")?.to_owned();
-                if !self.host_state.commands.contains(&id) && Command::from_id(&id).is_none() && !self.host_extensions().iter().any(|e| e.contributes_command(&id)) {
+                if !self.host_state.commands.contains(&id) && Command::from_id(&id).is_none() && !self.host_extensions().iter().any(|e| e.contributes_command(&id)) && !self.view_command(&id, true) {
                     return Err(format!("command '{id}' not found"));
                 }
                 self.run_ext_command(&id, cx);
@@ -543,6 +647,10 @@ impl Workspace {
             "window.showTextDocument" => {
                 let path = PathBuf::from(params.get("path").and_then(Value::as_str).ok_or("a path is required")?);
                 self.open_file(&path, None, cx);
+                let place = |key: &str| params.get(key).and_then(Value::as_u64).map(|n| n as usize);
+                if let Some(line) = place("line") {
+                    self.place_caret_utf16(line, place("character").unwrap_or(0));
+                }
                 Ok(Value::Null)
             }
             "document.save" => {
@@ -630,6 +738,7 @@ impl Workspace {
 
     /// Let the host see a changed settings.json.
     pub fn host_config_changed(&mut self) {
+        self.refresh_ext_config();
         if let Some(host) = self.host.as_ref() {
             host.notify("config.changed", json!({ "settings": self.host_settings() }));
         }
@@ -655,6 +764,23 @@ mod tests {
         assert_eq!(strip_codicons("$( not an icon )"), "$( not an icon )");
         assert_eq!(strip_codicons("$(unterminated"), "$(unterminated");
         assert_eq!(strip_codicons(""), "");
+    }
+
+    #[test]
+    fn files_that_start_an_extension_are_found() {
+        let root = std::env::temp_dir().join(format!("forge-found-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("sub/.vscode")).unwrap();
+        std::fs::write(root.join("sub/Makefile"), "").unwrap();
+        let all = ["**/makefile", "Makefile", "sub/.vscode", "*.sln"].map(str::to_owned);
+        let mut found = patterns_found(std::slice::from_ref(&root), all.into_iter().collect());
+        found.sort();
+        assert_eq!(found, ["**/makefile", "sub/.vscode"]);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn markdown_marks_are_left_out_of_plain_words() {
+        assert_eq!(strip_marks("## A **bold** `x`\n\n---\n$(book) see [the docs](https://a.b/c) and [this]"), "A bold x\nsee the docs and [this]");
     }
 
     #[test]

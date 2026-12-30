@@ -241,7 +241,7 @@ On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring
 - **Preview tabs:** a single click on a file in the Explorer opens it in a replaceable tab (its name in italics); the next single click replaces it. Typing in it, double-clicking the tab or double-clicking the file in the Explorer keeps it. Turn off with `"workbench.editor.enablePreview": false`. Files opened from Quick Open, search results and other places open as normal tabs.
 - **Starts maximized:** Bracer always opens with its window maximized (the restore button brings it back to a 1200 x 800 window).
 - **Custom title bar (responsive):** the menus (File, Edit, Selection, View, Go, Run, Terminal, Help) sit in the title bar next to the logo; in the middle are Go Back / Go Forward and a search box showing the folder's name (click it for Go to File); at the right are toggles for the side bar and the panel, Settings, and the minimise, maximise/restore and close buttons, all in the theme's colours. The bar adapts to the window width: below about 860 px the search box goes, below 700 the layout toggles, below 520 Settings; menus that do not fit fold into a "..." menu, and in a narrow window all of them sit behind one hamburger button. Drag the empty part of the bar to move the window, double-click it to maximise; the window edges still resize. Windows only for now.
-- **Activity bar:** the Explorer, Search, Source Control and Extensions icons sit in one row at the top of the sidebar; the open view's icon has a rounded outlined box, Source Control shows its change count on the icon, and a "..." button opens Problems, Terminal, Outline, Git Graph and File Timeline. The menu bar starts with the Bracer logo.
+- **Activity bar:** the Explorer, Search, Source Control and Extensions icons sit in one row at the top of the sidebar; the open view's icon has a rounded outlined box, Source Control shows its change count on the icon, and a "..." button opens Problems, Terminal, Outline, Git Graph and File Timeline. Extensions can add icons of their own (see "Views of extensions"). The menu bar starts with the Bracer logo.
 - **Welcome page:** with no file open, the editor area shows the logo, the name, clickable quick actions with their shortcuts (Open Folder, New File, Go to File, Show All Commands, Find in Files, Toggle Terminal) and up to five recent folders (click one to open it).
 - **Fonts and icons:** code, the terminal and diffs use a monospace font (Cascadia Mono, then Cascadia Code, then Consolas); menus,
   tabs, the side bar, the status bar, Settings and dialogs use a sans font (Segoe UI Variable Text, then Segoe UI). Pick others
@@ -429,7 +429,7 @@ Bracer installs VS Code extensions from **Open VSX** (open-vsx.org, the registry
 Microsoft's products) or from a `.vsix` file. It uses what they *declare* (themes, grammars, snippets, languages)
 and, if Node.js is on `PATH`, **runs their code** in an extension host: a separate Node process with Bracer's own
 implementation of the `vscode` API. Running extension code is new and only a part of that API exists (see below);
-an extension that needs more installs and activates but the missing parts throw "not supported by Bracer yet". The **Extensions** tab beside Source Control (Ctrl+Shift+X) searches Open VSX as you press Enter, lists what is installed, and has Install and Uninstall buttons. Extension icons come from open-vsx.org (downloaded once, in the background, into `cache/ext-icons` in the config folder; installed extensions use the icon file they shipped with), with the first letter shown until an icon is there. Clicking an extension opens its page in an editor tab (README, license, links, Install or Uninstall); close it like any tab (the x, or Ctrl+W). Commands (Ctrl+Shift+P): **Extensions: Install from Open VSX...** (search text or an exact `publisher.name`),
+an extension that needs more installs and starts, and what it calls that is missing does nothing (each is noted once in the log). The **Extensions** tab beside Source Control (Ctrl+Shift+X) searches Open VSX as you press Enter, lists what is installed, and has Install and Uninstall buttons. Extension icons come from open-vsx.org (downloaded once, in the background, into `cache/ext-icons` in the config folder; installed extensions use the icon file they shipped with), with the first letter shown until an icon is there. Clicking an extension opens its page in an editor tab (README, license, links, Install or Uninstall); close it like any tab (the x, or Ctrl+W). Commands (Ctrl+Shift+P): **Extensions: Install from Open VSX...** (search text or an exact `publisher.name`),
 **Extensions: Install from VSIX...** (a file path), **Extensions: Manage Installed...** (Enter uninstalls),
 **Preferences: Color Theme**, **Insert Snippet...**. Extensions live in `%APPDATA%\Forge\extensions`
 (`FORGE_CONFIG_DIR` moves everything, which is how the tests stay out of your real settings).
@@ -442,12 +442,13 @@ an extension that needs more installs and activates but the missing parts throw 
 | Languages | Used for languages Bracer does not bundle: file detection by extension, name or glob, the status-bar name, comment toggling from `language-configuration.json`. Bracket and auto-closing pairs are read but not yet used. First-line (shebang) detection is not. |
 | TextMate grammars | Used for those languages, through a pure-Rust port of vscode-textmate (`irosashi`): colors follow the active theme. JSON grammars only (`.tmLanguage.json`); plist and YAML grammars are skipped. Files over 1 MiB stay plain. Embedded languages and injection grammars are ignored. |
 | Snippets | Used: see "Snippets" above (popup, Tab stops, choices, variables, transforms). Your own: `snippets\<language id>.json` (or `*.code-snippets` for all) next to `settings.json`. |
-| Commands, views, status bar, anything in `main` | Not run. |
+| Views, menus, commands | Used when the extension has code: see "Views of extensions" below. |
+| Anything in `main` | Run by the extension host, see below. |
 
 ### The extension host
 
-Extensions start on the events they declare (`*`, `onStartupFinished`, `onLanguage:x`, `onCommand:x`) or when one of
-their contributed commands is run from the palette, and the host process is only started once something needs it.
+Extensions start on the events they declare (`*`, `onStartupFinished`, `onLanguage:x`, `onCommand:x`, `onView:x`,
+`workspaceContains:x`), when one of their contributed commands is run from the palette or one of their views comes on screen, and the host process is only started once something needs it.
 **Extensions: Restart Extension Host** restarts it (installing or removing an extension does too). Extension code
 runs with your permissions, as in VS Code. Extensions' `console.*` output goes to Bracer's stderr.
 
@@ -460,7 +461,28 @@ runs with your permissions, as in VS Code. Extensions' `console.*` output goes t
 | `Uri`, `Range`, `Position`, `Selection`, `TextEdit`, `WorkspaceEdit`, `Diagnostic`, `EventEmitter`, `Disposable`, `ExtensionContext` (state, storage paths) | Works. |
 | Language providers (**Language providers**): `languages.registerCompletionItemProvider`, `registerHoverProvider`, `registerDefinitionProvider`, `registerDocumentFormattingEditProvider`, `registerDocumentRangeFormattingEditProvider`, `registerCodeActionsProvider` | Works: Bracer asks the matching providers first and uses the language server only if none matches the file. A provider that throws or takes over 2 seconds is skipped. Snippet completions are inserted as plain text (tab stops removed). Extension code actions are merged with the language server's in the Quick Fix list (edits apply; a command runs only if an extension registered it, without its arguments); Format Selection asks range providers first. Checked with a test extension under real Node; the editor side was not driven in a window. |
 | Other `languages.register*Provider` (code actions, references, symbols, rename, signature help, code lens, inlay hints, ...) | Accepted and ignored: Bracer does not ask extensions for these yet.
-| Webviews, tree views, terminals, notebooks, debugging, tasks, authentication, `chat`, `lm` | Not supported. |
+| Tree views: `window.createTreeView`, `registerTreeDataProvider`, the `setContext` command | Works: see "Views of extensions". No drag and drop, and one selected item at a time. |
+| Webviews, terminals, notebooks, debugging, tasks, authentication, `chat`, `lm` | Not supported. Calls are accepted and do nothing. |
+
+### Views of extensions
+
+An extension's containers get an icon at the top of the sidebar beside Bracer's own; those that do not fit are in the "..." menu there,
+and the palette has **View: Show ...** for each. Views that belong to the Explorer or Source Control are sections at the bottom of
+those, closed until you open them; Bracer remembers which are open. A view shows what the extension puts in it:
+
+- its tree, asked for as it is opened, with icons (Codicons, picture files, or those of the file it stands for), descriptions, tooltips
+  and check boxes; its message, count and title;
+- buttons in the header and on the item under the pointer, "..." for the rest, and a right-click menu. All follow the extension's
+  `when` conditions;
+- the text and buttons it declares for when the view is empty.
+
+A click on an item runs its command, or opens and closes it if it has none. Keys: the arrows, Home and End move and open or close; Enter runs;
+Space ticks; Esc goes back to the editor.
+
+Not there: views that are web pages (`webview`) are left out, icons from fonts an extension brings are shown as the first letter of the name,
+and a command that asks something with an input box or a pick list gets no answer. Tried in a window with a test extension
+(`tests/fixtures/tree-view`), Makefile Tools 0.12, CMake Tools 1.25 (its four trees fill) and GitLens 19.8 (it starts and its views show their
+introductions; it asks for VS Code's own Git extension, which Bracer does not have, and its trees of commits were not seen filled).
 
 Checked with a purpose-built test extension under real Node (activation, diagnostics, status bar, commands, settings,
 edits, crash isolation; automated, skipped without Node) and in a real window. **Two real extensions from Open VSX have been run**
@@ -510,8 +532,8 @@ untested, and each is likely to need fixes.
 - **Auto save** only saves the file in front (afterDelay) or all modified files on a tab / file switch (onFocusChange); format on
   save is not run by it.
 - **Debugging:** only Python, JavaScript / Node and Rust. Conditional breakpoints, logpoints and watch expressions are built but were not tried with a running debugger.
-- **Extensions:** webviews, tree views, terminals, notebooks, debugging and tasks APIs, language-feature providers other than completion, hover, definition, document and range formatting and code actions (those six work: see "Language providers" under the extension API), and VS Code's
-  own extensions as language servers. Only Dracula and Prettier have been run (see above). Plan: `docs/EXTENSIONS_PLAN.md`.
+- **Extensions:** webviews, terminals, notebooks, debugging and tasks APIs, language-feature providers other than completion, hover, definition, document and range formatting and code actions (those six work: see "Language providers" under the extension API), and VS Code's
+  own extensions as language servers. Few extensions have been tried (see above). Plan: `docs/EXTENSIONS_PLAN.md`.
 - **Text and files:** layout assumes a monospace font, one cell per char (tabs = 4); files must be UTF-8 (a leading BOM is kept
   out of the text and written back on save) and under 64 MiB; highlighting is skipped above 4 MiB.
 - **Highlighting:** embedded code is highlighted (`<script>` / `<style>` in HTML, fenced code in Markdown) but not above 512 KiB,

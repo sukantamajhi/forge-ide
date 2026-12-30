@@ -85,8 +85,8 @@ F-083,Debugging,Conditional breakpoints,Partial,Medium,Tests,Built; see F-200,,2
 F-084,Debugging,Watch expressions,Partial,Medium,Tests,Built; see F-201,,2026-12-31
 F-085,Debugging,More languages,Not started,Low,,,,2026-10-30
 F-086,Extensions,"Install from Open VSX (themes, languages, grammars, snippets)",Done,,App,,,2026-10-30
-F-087,Extensions,Partial vscode API for running extension code,Partial,Medium,Tests,Dracula (themes) and Prettier 12.4.0 (ES module; activates; formatting,,2026-12-30
-F-088,Extensions,"Webviews, tree views, terminals, notebooks, tasks APIs",Not started,Low,,See docs/EXTENSIONS_PLAN.md,,2026-10-30
+F-087,Extensions,Partial vscode API for running extension code,Partial,Medium,App,Dracula and Prettier run by tests; Makefile Tools and CMake Tools and GitLens start and show their views in a window,,2026-12-31
+F-088,Extensions,"Webviews, terminals, notebooks, tasks APIs",Not started,Low,,Calls are accepted and do nothing. See docs/EXTENSIONS_PLAN.md,,2026-12-31
 F-089,Extensions,Language-feature providers from extensions,Partial,Medium,Tests,Completion / hover / definition / document formatting providers: answered by the extension host in LSP shapes (real Node test with a fixture extension); a provider that throws or takes over 2 s is skipped; an extension answers before the language server and the server is used only when no provider matches the file; the Rust routing is not driven in a window; references / symbols / code actions / rename / signature help / code lens / inlay hints providers still not used,,2026-12-30
 F-090,Text and files,Non-monospace font layout,Not started,Low,,Layout assumes one cell per character,,2026-10-30
 F-091,Text and files,Files that are not UTF-8,Not started,Low,,Such files open as a hex dump,,2026-10-30
@@ -213,3 +213,5 @@ F-215,Workbench,Questions as dialogs with buttons,Done,,App,Delete; discard; mov
 F-216,Source control,Syntax colours in diffs and commits,Done,,App,Up to 512 KiB,,2026-12-31
 F-217,Source control,Choices of an interactive rebase kept while a file is opened,Done,,App,The status bar leads back to them,,2026-12-31
 F-218,Language servers,Problems move with the text they are about,Done,,Tests,Until the server reports them anew,,2026-12-31
+F-219,Extensions,Tree views of extensions in the sidebar,Done,,App,Containers; sections; menus; check boxes; empty views. No drag and drop or multiple selection; font icons show as a letter,,2026-12-31
+F-220,Extensions,Starting extensions by the files in the folder (workspaceContains),Done,,App,Tried with CMake Tools,,2026-12-31

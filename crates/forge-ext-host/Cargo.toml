@@ -10,3 +10,4 @@ serde_json.workspace = true
 anyhow.workspace = true
 zip = { version = "2", default-features = false, features = ["deflate"] }
 sha2 = "0.10"
+regex = "1"

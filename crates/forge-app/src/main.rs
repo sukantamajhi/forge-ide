@@ -33,6 +33,8 @@ mod questions;
 mod product_icons;
 mod snippet_support;
 mod ext_support;
+mod ext_tree;
+mod ext_tree_view;
 mod ext_view;
 mod diff_view;
 mod explorer_dnd;
@@ -135,7 +137,7 @@ fn main() {
     };
 
     prof::mark("folder chosen");
-    let application = Application::new();
+    let application = Application::new().with_assets(ext_tree_view::SvgFiles);
     prof::mark("GPUI created");
     application.run(move |cx: &mut App| {
         prof::mark("application running");

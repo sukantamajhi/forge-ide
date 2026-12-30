@@ -75,9 +75,9 @@ extension for a language Bracer lacks, and a snippet pack install and visibly wo
 
 What exists: `crates/forge-ext-host/host/` (`host.js`, `vscode.js`) run by the user's Node, one process for all
 extensions, started on first need; line-delimited JSON over stdio (not LSP framing: simpler, and nothing needs byte
-counts); activation on `*`, `onStartupFinished`, `onLanguage`, `onCommand` and on contributed commands; the API
+counts); activation on `*`, `onStartupFinished`, `onLanguage`, `onCommand`, `onView`, `workspaceContains` and on contributed commands; the API
 subset listed in the README (commands, window, diagnostics, workspace documents and edits, configuration, status
-bar, output, data classes). Unsupported members throw a clear error when called. Crashing extensions are isolated.
+bar, output, tree views, data classes). Unsupported members do nothing when called and are noted once in the log. Crashing extensions are isolated.
 Verified by automated tests against a purpose-built extension under real Node and by driving it in a real window.
 
 Not verified, and the biggest open risk: **real third-party extensions**. They will hit API members that are
@@ -127,11 +127,17 @@ blocking the UI thread (the same request/poll pattern as `LspManager`). Needs ca
 and a latency budget so a slow extension cannot make typing feel slow: results arrive
 asynchronously, and a late completion list is dropped.
 
+### Tree views — built
+
+`host/trees.js` keeps the elements and gives the editor a handle for each; `src/views.rs` and `src/when.rs` read the containers,
+views, menus and conditions from the manifest; `ext_tree.rs` and `ext_tree_view.rs` in `forge-app` hold and draw the trees.
+Tested under real Node (`tests/trees_live.rs`) and in a window with Makefile Tools, CMake Tools and GitLens. Missing: drag and
+drop, several selected items, icon fonts (WOFF2).
+
 ### Not planned
 
 Webviews (an embedded browser per extension), notebooks, the debug adapter UI, remote
-development (SSH, WSL, containers), live share, custom editors, the Chat/AI APIs, and tree
-views beyond a basic list. Each would be its own large project; extensions that depend on
+development (SSH, WSL, containers), live share, custom editors and the Chat/AI APIs. Each would be its own large project; extensions that depend on
 them will install but only partly work, and Bracer will say which contributions it ignored.
 
 ## Measuring compatibility

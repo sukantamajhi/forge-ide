@@ -41,6 +41,12 @@ impl Theme {
         }
     }
 
+    /// Whether the text is light on a dark window.
+    pub fn is_dark(&self) -> bool {
+        let brightness = |c: u32| ((c >> 16) & 0xFF) * 299 + ((c >> 8) & 0xFF) * 587 + (c & 0xFF) * 114;
+        brightness(self.sidebar) < 128_000
+    }
+
     pub fn dark() -> Self {
         Self {
             name: "Bracer Dark".to_owned(),

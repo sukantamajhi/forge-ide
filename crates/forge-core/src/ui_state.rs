@@ -3,6 +3,7 @@
 //! Kept in `ui-state.json` beside `settings.json`, which holds options the user edits; this file
 //! holds what the app itself writes. A missing or damaged file just means default sizes.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
@@ -26,11 +27,13 @@ pub struct UiState {
     pub debug_columns: [f32; 3],
     /// The latest first.
     pub recent_commands: Vec<Command>,
+    /// The views of extensions that were opened or closed by hand.
+    pub views: BTreeMap<String, bool>,
 }
 
 impl Default for UiState {
     fn default() -> Self {
-        Self { sidebar: 300.0, claude: 400.0, claude_open: false, panel_height: 250.0, preview_width: None, debug_columns: [0.36, 0.30, 0.34], recent_commands: Vec::new() }
+        Self { sidebar: 300.0, claude: 400.0, claude_open: false, panel_height: 250.0, preview_width: None, debug_columns: [0.36, 0.30, 0.34], recent_commands: Vec::new(), views: BTreeMap::new() }
     }
 }
 
@@ -68,13 +71,15 @@ impl UiState {
         // A command that no longer exists is dropped.
         let recent = map.get("recentCommands").and_then(Value::as_array).into_iter().flatten();
         state.recent_commands = recent.filter_map(|id| Command::from_id(id.as_str()?)).take(MOST_RECENT_COMMANDS).collect();
+        let views = map.get("views").and_then(Value::as_object).into_iter().flatten();
+        state.views = views.filter_map(|(id, open)| Some((id.clone(), open.as_bool()?))).collect();
         state
     }
 
     pub fn to_json(&self) -> String {
         // Four decimals are plenty for a pixel size or a share, and keep the file readable.
         let tidy = |v: f32| (f64::from(v) * 10_000.0).round() / 10_000.0;
-        let mut value = json!({ "sidebar": tidy(self.sidebar), "claude": tidy(self.claude), "claudeOpen": self.claude_open, "panelHeight": tidy(self.panel_height), "debugColumns": self.debug_columns.map(tidy), "recentCommands": self.recent_commands.iter().map(|c| c.id()).collect::<Vec<_>>() });
+        let mut value = json!({ "sidebar": tidy(self.sidebar), "claude": tidy(self.claude), "claudeOpen": self.claude_open, "panelHeight": tidy(self.panel_height), "debugColumns": self.debug_columns.map(tidy), "recentCommands": self.recent_commands.iter().map(|c| c.id()).collect::<Vec<_>>(), "views": self.views });
         if let Some(width) = self.preview_width {
             value["previewWidth"] = json!(tidy(width));
         }
@@ -96,7 +101,7 @@ mod tests {
 
     #[test]
     fn sizes_survive_a_round_trip() {
-        let state = UiState { sidebar: 412.5, claude: 480.0, claude_open: true, panel_height: 310.0, preview_width: Some(520.0), debug_columns: [0.5, 0.25, 0.25], recent_commands: vec![Command::Rename, Command::Find] };
+        let state = UiState { sidebar: 412.5, claude: 480.0, claude_open: true, panel_height: 310.0, preview_width: Some(520.0), debug_columns: [0.5, 0.25, 0.25], recent_commands: vec![Command::Rename, Command::Find], views: BTreeMap::from([("a.b".to_owned(), true), ("c".to_owned(), false)]) };
         assert_eq!(UiState::parse(&state.to_json()), state);
         let without_preview = UiState { preview_width: None, ..state };
         assert_eq!(UiState::parse(&without_preview.to_json()).preview_width, None);

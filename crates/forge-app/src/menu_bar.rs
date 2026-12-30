@@ -304,7 +304,7 @@ impl Workspace {
     pub fn open_more_views_menu(&mut self, position: Point<gpui::Pixels>, cx: &mut Context<Self>) {
         use Command::*;
         let c = |label: &str, command: Command| self.command_item(label, command, true);
-        let entries = vec![
+        let mut entries = vec![
             c("Problems", ShowProblems),
             c("Terminal", ToggleTerminal),
             c("Outline", ShowOutline),
@@ -312,6 +312,11 @@ impl Workspace {
             c("Git Graph", ShowGitGraph),
             c("File Timeline", ShowGitTimeline),
         ];
+        let containers = self.own_containers();
+        if !containers.is_empty() {
+            entries.push(MenuEntry::Separator);
+        }
+        entries.extend(containers.into_iter().map(|c| self.menu_item(&c.title, MenuAction::Ext { command: format!("workbench.view.extension.{}", c.id), item: None }, None, true)));
         self.context_menu = Some(ContextMenu { position, entries, target: None, bar: None, selected: None });
         cx.notify();
     }

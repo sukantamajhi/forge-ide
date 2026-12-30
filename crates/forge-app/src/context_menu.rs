@@ -51,6 +51,8 @@ pub(crate) enum MenuAction {
     ClaudeEffort(String),
     /// Show or hide Claude's thinking in the chat.
     ClaudeShowThinking,
+    /// A command of an extension, for an element (its view and handle) of one of its trees.
+    Ext { command: String, item: Option<(String, String)> },
 }
 
 /// What a text box's right-click menu can do, as in any native text field.
@@ -894,6 +896,7 @@ impl Workspace {
             MenuAction::Input(op, target) => self.input_op(op, target, cx),
             MenuAction::ClaudeModel(value) => self.claude_set_model(&value),
             MenuAction::ClaudeEffort(value) => self.claude_set_effort(&value),
+            MenuAction::Ext { command, item } => self.run_view_command(&command, item, cx),
             MenuAction::ClaudeShowThinking => self.claude_toggle_thinking(),
             MenuAction::RevealEntry => {
                 if let Some((path, _)) = target {

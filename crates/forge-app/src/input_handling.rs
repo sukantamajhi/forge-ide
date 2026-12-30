@@ -153,6 +153,7 @@ impl Workspace {
             Focus::Claude => self.claude_key(k, cx),
             Focus::Extensions => self.ext_key(k, &pressed, cx),
             Focus::Terminal => self.terminal_key(k, &pressed, cx),
+            Focus::Views => self.view_key(k),
             Focus::Explorer => self.explorer_key(k, &pressed, cx),
             Focus::Editor => self.editor_popup_key(k, cx),
         };

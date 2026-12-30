@@ -1,6 +1,24 @@
 //! Icons from VS Code's Codicons font (assets/fonts/codicon.ttf, CC BY 4.0, see assets/fonts/LICENSE-codicons.txt).
 //! Each constant is the glyph for that icon; draw it with the `codicon` font family.
-//! Generated from the font's own stylesheet.
+//! Generated from the font's own stylesheet, which also gives the names extensions use.
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+/// The icon an extension calls `name`, such as `add` or `sync~spin` (which does not turn here).
+pub fn by_name(name: &str) -> Option<char> {
+    static NAMES: OnceLock<HashMap<&'static str, char>> = OnceLock::new();
+    let names = NAMES.get_or_init(|| {
+        // Lines such as `.codicon-add:before { content: "\ea60" }`.
+        let rule = |line: &'static str| {
+            let (name, rest) = line.strip_prefix(".codicon-")?.split_once(":before")?;
+            let code = rest.split_once("\"\\")?.1.split('"').next()?;
+            Some((name, char::from_u32(u32::from_str_radix(code, 16).ok()?)?))
+        };
+        include_str!("../../../assets/fonts/codicon.css").lines().filter_map(rule).collect()
+    });
+    names.get(name.split('~').next().unwrap_or(name)).copied()
+}
 
 pub const PREVIEW: char = '\u{eb2f}';
 pub const ATTACH: char = '\u{ec34}';

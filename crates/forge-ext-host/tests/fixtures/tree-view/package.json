@@ -1,0 +1,49 @@
+{
+  "name": "tree-view",
+  "publisher": "forge-tests",
+  "displayName": "Shelf",
+  "version": "0.1.0",
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "viewsContainers": { "activitybar": [{ "id": "shelf", "title": "Shelf", "icon": "shelf.svg" }] },
+    "views": {
+      "shelf": [
+        { "id": "shelf.books", "name": "Books" },
+        { "id": "shelf.wishes", "name": "Wishes" }
+      ],
+      "explorer": [{ "id": "shelf.files", "name": "Shelf Files" }]
+    },
+    "viewsWelcome": [{ "view": "shelf.wishes", "contents": "You have not wished for a book yet.\n[Add a Wish](command:shelf.wish)" }],
+    "configuration": {
+      "properties": {
+        "shelf.sort.by": { "type": "string", "default": "title" },
+        "shelf.sort.order": { "type": "string", "default": "up" },
+        "shelf.labels": { "type": "object", "default": { "a": 1 } }
+      }
+    },
+    "commands": [
+      { "command": "shelf.add", "title": "Add Book", "category": "Shelf", "icon": "$(add)" },
+      { "command": "shelf.wish", "title": "Add a Wish", "category": "Shelf", "icon": "$(heart)" },
+      { "command": "shelf.remove", "title": "Remove", "icon": "$(trash)" },
+      { "command": "shelf.rename", "title": "Rename to Upper Case" },
+      { "command": "shelf.find", "title": "Reveal the Last Book", "category": "Shelf" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "shelf.add", "when": "view == shelf.books", "group": "navigation" },
+        { "command": "shelf.wish", "when": "view == shelf.wishes", "group": "navigation" },
+        { "command": "shelf.find", "when": "view == shelf.books && shelf.ready" }
+      ],
+      "view/item/context": [
+        { "command": "shelf.remove", "when": "viewItem == book", "group": "inline" },
+        { "command": "shelf.rename", "when": "viewItem == book", "group": "1_edit" },
+        { "command": "shelf.remove", "when": "viewItem == book", "group": "2_remove" }
+      ],
+      "commandPalette": [
+        { "command": "shelf.remove", "when": "false" },
+        { "command": "shelf.rename", "when": "false" }
+      ]
+    }
+  }
+}

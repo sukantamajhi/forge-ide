@@ -4,11 +4,10 @@
 // `host.send` (notifications) and `host.request` (calls that return a promise).
 //
 // What is real: commands, status bar items, output channels, messages, diagnostics, documents
-// and their change events, configuration, workspace edits and the data classes (Uri, Range,
-// Position, ...). What is not: anything that needs a UI Bracer does not have yet (webviews,
-// tree views, terminals, notebooks) and language feature providers (completion, hover, ...
-// are accepted and ignored). Unsupported members throw "not supported by Bracer yet" when
-// called instead of returning undefined.
+// and their change events, configuration, workspace edits, tree views (trees.js), some language
+// feature providers and the data classes (Uri, Range, Position, ...). What is not: anything that
+// needs a UI Bracer does not have yet (webviews, terminals, notebooks). Members without an
+// implementation are inert stand-ins, and each is noted once in the log.
 
 const fs = require('fs');
 const os = require('os');
@@ -38,18 +37,21 @@ module.exports = function createApi(host) {
   }
 
   class EventEmitter {
+    // Private, since extensions derive classes with fields of their own from this.
+    #listeners = new Set();
     constructor() {
-      this._listeners = new Set();
       this.event = (listener, thisArgs, disposables) => {
         const bound = thisArgs ? listener.bind(thisArgs) : listener;
-        this._listeners.add(bound);
-        const disposable = new Disposable(() => this._listeners.delete(bound));
+        this.#listeners.add(bound);
+        const disposable = new Disposable(() => this.#listeners.delete(bound));
         if (Array.isArray(disposables)) disposables.push(disposable);
         return disposable;
       };
     }
     fire(data) {
-      for (const listener of [...this._listeners]) {
+      // Called without its object, as some extensions do by mistake, it does nothing (as in VS Code).
+      if (!this || !(#listeners in this)) return;
+      for (const listener of [...this.#listeners]) {
         try {
           listener(data);
         } catch (error) {
@@ -58,7 +60,7 @@ module.exports = function createApi(host) {
       }
     }
     dispose() {
-      this._listeners.clear();
+      this.#listeners.clear();
     }
   }
 
@@ -330,7 +332,24 @@ module.exports = function createApi(host) {
     constructor(start, end, kind) { Object.assign(this, { start, end, kind }); }
   }
   class TreeItem {
-    constructor(label, collapsibleState) { this.label = label; this.collapsibleState = collapsibleState; }
+    constructor(labelOrUri, collapsibleState = 0) {
+      if (labelOrUri instanceof Uri) this.resourceUri = labelOrUri;
+      else this.label = labelOrUri;
+      this.collapsibleState = collapsibleState;
+    }
+  }
+  /** What is dragged. Trees cannot be dragged yet, but extensions make these. */
+  class DataTransferItem {
+    constructor(value) { this.value = value; }
+    async asString() { return typeof this.value === 'string' ? this.value : JSON.stringify(this.value); }
+    asFile() { return undefined; }
+  }
+  class DataTransfer {
+    constructor() { this._items = new Map(); }
+    get(type) { return this._items.get(type); }
+    set(type, item) { this._items.set(type, item); }
+    forEach(callback, thisArg) { this._items.forEach((item, type) => callback.call(thisArg, item, type, this)); }
+    [Symbol.iterator]() { return this._items[Symbol.iterator](); }
   }
   class RelativePattern {
     constructor(base, pattern) { this.baseUri = typeof base === 'string' ? Uri.file(base) : base.uri || base; this.base = this.baseUri.fsPath; this.pattern = pattern; }
@@ -373,6 +392,7 @@ module.exports = function createApi(host) {
     FileType: Object.freeze({ Unknown: 0, File: 1, Directory: 2, SymbolicLink: 64 }),
     UIKind: Object.freeze({ Desktop: 1, Web: 2 }),
     ProgressLocation: Object.freeze({ SourceControl: 1, Window: 10, Notification: 15 }),
+    TreeItemCheckboxState: Object.freeze({ Unchecked: 0, Checked: 1 }),
     TreeItemCollapsibleState: Object.freeze({ None: 0, Collapsed: 1, Expanded: 2 }),
     CompletionItemKind: Object.freeze({ Text: 0, Method: 1, Function: 2, Constructor: 3, Field: 4, Variable: 5, Class: 6, Interface: 7, Module: 8, Property: 9, Unit: 10, Value: 11, Enum: 12, Keyword: 13, Snippet: 14, Color: 15, File: 16, Reference: 17, Folder: 18, EnumMember: 19, Constant: 20, Struct: 21, Event: 22, Operator: 23, TypeParameter: 24 }),
     SymbolKind: Object.freeze({ File: 0, Module: 1, Namespace: 2, Package: 3, Class: 4, Method: 5, Property: 6, Field: 7, Constructor: 8, Enum: 9, Interface: 10, Function: 11, Variable: 12, Constant: 13, String: 14, Number: 15, Boolean: 16, Array: 17, Object: 18, Key: 19, Null: 20, EnumMember: 21, Struct: 22, Event: 23, Operator: 24, TypeParameter: 25 }),
@@ -590,8 +610,39 @@ module.exports = function createApi(host) {
 
   // ---------- configuration ----------
 
+  const isGroup = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
+
+  /** `over` laid on `under`, group by group, as a new object. */
+  function merged(under, over) {
+    const out = { ...under };
+    for (const [key, value] of Object.entries(over)) out[key] = isGroup(value) && isGroup(out[key]) ? merged(out[key], value) : value;
+    return out;
+  }
+
+  /** The settings below `name` (`a.b.c` and `a.b.d` for `a.b`) as one object, or undefined if there are none. */
+  function groupOf(name) {
+    const prefix = name ? `${name}.` : '';
+    let group;
+    for (const source of [state.configDefaults, state.settings]) {
+      for (const [key, value] of Object.entries(source)) {
+        if (!key.startsWith(prefix)) continue;
+        const nested = key.slice(prefix.length).split('.').reduceRight((inner, part) => ({ [part]: inner }), value);
+        group = merged(group || {}, nested);
+      }
+    }
+    return group;
+  }
+
   function lookup(section, key) {
     const full = section ? `${section}.${key}` : key;
+    const hit = lookupExact(full);
+    if (hit.found && !isGroup(hit.value)) return hit;
+    const group = groupOf(full);
+    if (!group) return hit;
+    return { found: true, value: hit.found ? merged(group, hit.value) : group };
+  }
+
+  function lookupExact(full) {
     for (const source of [state.settings, state.configDefaults]) {
       if (full in source) return { found: true, value: source[full] };
       // A value stored as a nested object under a shorter key.
@@ -634,6 +685,14 @@ module.exports = function createApi(host) {
         if (prop in target || typeof prop === 'symbol') return target[prop];
         const hit = lookup(section, String(prop));
         return hit.found ? hit.value : undefined;
+      },
+      // The settings are properties of the object, for extensions that copy it.
+      has: (target, prop) => prop in target || (typeof prop === 'string' && lookup(section, prop).found),
+      ownKeys: (target) => [...new Set([...Reflect.ownKeys(target), ...Object.keys(groupOf(section) || {})])],
+      getOwnPropertyDescriptor(target, prop) {
+        if (prop in target || typeof prop === 'symbol') return Reflect.getOwnPropertyDescriptor(target, prop);
+        const hit = lookup(section, prop);
+        return hit.found ? { value: hit.value, enumerable: true, configurable: true, writable: false } : undefined;
       },
     });
   }
@@ -861,6 +920,15 @@ module.exports = function createApi(host) {
     async executeCommand(id, ...args) {
       const local = commandHandlers.get(id);
       if (local) return local(...args);
+      // Conditions for the menus and views of extensions (`when` clauses).
+      if (id === 'setContext') {
+        host.send('context.set', { key: String(args[0]), value: args[1] === undefined ? null : args[1] });
+        return undefined;
+      }
+      if (id === 'vscode.open') {
+        const uri = typeof args[0] === 'string' ? Uri.parse(args[0]) : args[0];
+        if (uri && uri.scheme === 'file') return window.showTextDocument(uri, args[1]);
+      }
       // Not ours: let Bracer run it (a built-in command, or another extension's).
       return host.request('commands.execute', { id, args: JSON.parse(JSON.stringify(args, (k, v) => (v instanceof Uri ? v.toString() : v))) });
     },
@@ -932,6 +1000,9 @@ module.exports = function createApi(host) {
     };
   }
 
+  const trees = require('./trees.js')(host, { Disposable, EventEmitter, Uri, ThemeIcon, enums, execute: (id, ...args) => commands.executeCommand(id, ...args) });
+  Object.assign(handlers, trees.handlers);
+
   const window = {
     showInformationMessage: showMessage('info'),
     showWarningMessage: showMessage('warning'),
@@ -959,14 +1030,15 @@ module.exports = function createApi(host) {
       if (title) host.send('window.message', { kind: 'info', text: title, items: [] });
       return Promise.resolve(task({ report: (value) => { if (value && value.message) host.send('window.message', { kind: 'info', text: `${title} ${value.message}`.trim(), items: [] }); } }, CancellationToken.None));
     },
-    async showTextDocument(documentOrUri) {
+    async showTextDocument(documentOrUri, columnOrOptions) {
       const uri = documentOrUri.uri || documentOrUri;
-      await host.request('window.showTextDocument', { path: uri.fsPath });
+      const selection = columnOrOptions && typeof columnOrOptions === 'object' ? columnOrOptions.selection : undefined;
+      await host.request('window.showTextDocument', { path: uri.fsPath, line: selection && selection.start.line, character: selection && selection.start.character });
       return activeEditor;
     },
     createTextEditorDecorationType: () => ({ key: 'decoration', dispose() {} }),
-    registerTreeDataProvider: noopDisposable,
-    createTreeView: unsupported('window.createTreeView'),
+    registerTreeDataProvider: trees.registerTreeDataProvider,
+    createTreeView: trees.createTreeView,
     createWebviewPanel: unsupported('window.createWebviewPanel'),
     createTerminal: unsupported('window.createTerminal'),
     registerWebviewViewProvider: noopDisposable,
@@ -1276,17 +1348,17 @@ module.exports = function createApi(host) {
     Uri, Position, Range, Selection, Disposable, EventEmitter, CancellationTokenSource, CancellationToken,
     Diagnostic, DiagnosticRelatedInformation, Location, TextEdit, WorkspaceEdit, MarkdownString, SnippetString,
     ThemeColor, ThemeIcon, Hover, CompletionItem, CompletionList, CodeAction, CodeLens, DocumentSymbol,
-    SymbolInformation, FoldingRange, TreeItem, RelativePattern, FileSystemError,
+    SymbolInformation, FoldingRange, TreeItem, DataTransfer, DataTransferItem, RelativePattern, FileSystemError,
     ...enums,
-    // Namespaces Bracer has no equivalent for: present so `vscode.debug` is an object, but unusable.
-    debug: {},
-    tasks: {},
-    scm: {},
-    notebooks: {},
-    authentication: {},
-    tests: {},
-    chat: {},
-    lm: {},
+    // Namespaces Bracer has no equivalent for: what is registered there is accepted and never used.
+    debug: guard({ activeDebugSession: undefined, breakpoints: [], startDebugging: async () => false }, 'vscode.debug'),
+    tasks: guard({ taskExecutions: [], fetchTasks: async () => [] }, 'vscode.tasks'),
+    scm: guard({}, 'vscode.scm'),
+    notebooks: guard({}, 'vscode.notebooks'),
+    authentication: guard({ getSession: async () => undefined, getAccounts: async () => [] }, 'vscode.authentication'),
+    tests: guard({}, 'vscode.tests'),
+    chat: guard({}, 'vscode.chat'),
+    lm: guard({ tools: [], selectChatModels: async () => [] }, 'vscode.lm'),
   };
 
   /** Called by the loader for each activated extension. */

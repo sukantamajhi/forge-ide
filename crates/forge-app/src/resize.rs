@@ -93,7 +93,7 @@ impl Workspace {
 
     /// Remember the panel sizes for the next session.
     pub(crate) fn save_ui_state(&mut self) {
-        let state = forge_core::ui_state::UiState { sidebar: self.sidebar_base, claude: self.claude_base, claude_open: self.claude_visible, panel_height: self.panel_height, preview_width: self.preview_px, debug_columns: self.debug_cols, recent_commands: self.recent_commands.clone() };
+        let state = forge_core::ui_state::UiState { sidebar: self.sidebar_base, claude: self.claude_base, claude_open: self.claude_visible, panel_height: self.panel_height, preview_width: self.preview_px, debug_columns: self.debug_cols, recent_commands: self.recent_commands.clone(), views: self.ext_views.open.clone() };
         if let Err(error) = state.save() {
             self.fail(error);
         }

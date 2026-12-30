@@ -95,16 +95,19 @@ fn file_badge(name: &str) -> Div {
 }
 
 /// A file's icon: the extension icon theme's image when there is one, else the letter badge.
-fn file_icon(icons: Option<&forge_core::icon_theme::IconTheme>, name: &str) -> Div {
+pub(crate) fn file_icon(icons: Option<&forge_core::icon_theme::IconTheme>, name: &str) -> Div {
     match icons.and_then(|t| t.file_icon(name, None)) {
         Some(path) => icon_image(path),
         None => file_badge(name),
     }
 }
 
-fn icon_image(path: &std::path::Path) -> Div {
+pub(crate) fn icon_image(path: &std::path::Path) -> Div {
     div().w(rems(1.5)).flex_none().flex().justify_center().items_center().child(gpui::img(path.to_path_buf()).w(rems(1.125)).h(rems(1.125)).flex_none())
 }
+
+/// Folders without an icon theme.
+pub(crate) const FOLDER_COLOR: u32 = 0xd6a85a;
 
 fn px_f(v: f32) -> Pixels {
     px(v)
@@ -1250,49 +1253,57 @@ impl Workspace {
 
     // ---- sidebar ----
 
+    /// A button at the top of the side bar, with a count in its corner.
+    pub(crate) fn sidebar_button(&self, id: impl Into<gpui::ElementId>, icon: Div, active: bool, badge: usize) -> gpui::Stateful<Div> {
+        let t = &self.theme;
+        div()
+            .id(id)
+            .relative()
+            .w(rems(2.0))
+            .h(rems(2.0))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .rounded_md()
+            .cursor_pointer()
+            .when(active, |d| d.bg(rgb(t.tab_active)))
+            .hover(|s| s.bg(rgb(t.tab_active)))
+            .control(&self.stop())
+            // The outline of the open view is its own layer under the badge: a border on the button itself
+            // would be painted over the badge's edge.
+            .children(active.then(|| div().absolute().top_0().left_0().size_full().rounded_md().border_1().border_color(rgb(t.dim))))
+            .child(icon)
+            // The change count: a pill with a ring in the sidebar's colour, so it reads as cut out of the icon.
+            .children((badge > 0).then(|| {
+                let label = if badge > 99 { "99+".to_owned() } else { badge.to_string() };
+                // The ring is a separate, larger circle behind the pill: a border would let the blue show at its edge.
+                div().absolute().bottom(px(-4.0)).right(px(-5.0)).p(px(2.0)).rounded(px(10.0)).bg(rgb(t.sidebar)).child(
+                    div().min_w(px(16.0)).h(px(16.0)).px(px(4.0)).rounded(px(8.0)).flex().items_center().justify_center().text_size(px(10.0)).line_height(px(12.0)).font_weight(FontWeight::MEDIUM).bg(rgb(t.button)).text_color(rgb(t.button_text)).child(label),
+                )
+            }))
+    }
+
     fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = &self.theme;
         let changes: usize = self.repos().map(|g| g.status.changes.len()).sum();
         let tab = |icon: char, name: &'static str, command: Command, view: SidebarView, badge: usize, cx: &mut Context<Self>| {
             let active = self.sidebar_view == view;
-            div()
-                .id(("sidebar-tab", view as usize))
-                .relative()
-                .w(rems(2.0))
-                .h(rems(2.0))
-                .flex()
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .rounded_md()
-                .cursor_pointer()
-                .when(active, |d| d.bg(rgb(t.tab_active)))
-                .hover(|s| s.bg(rgb(t.tab_active)))
+            self.sidebar_button(("sidebar-tab", view as usize), crate::icons::glyph(icon, 1.25, if active { t.text } else { t.dim }), active, badge)
                 .tooltip(self.tooltip(name, Some(command)))
-                .control(&self.stop()).on_click(cx.listener(move |this, _, _, cx| {
+                .on_click(cx.listener(move |this, _, _, cx| {
                     this.sidebar_view = view;
                     this.focus = match view {
                         SidebarView::Search => Focus::Search,
                         SidebarView::Git => Focus::Scm,
                         SidebarView::Extensions => Focus::Extensions,
                         SidebarView::Explorer => Focus::Explorer,
+                        SidebarView::Views => Focus::Views,
                     };
                     if view == SidebarView::Extensions {
                         this.open_extensions_view();
                     }
                     cx.notify();
-                }))
-                // The outline of the open view is its own layer under the badge: a border on the button itself
-                // would be painted over the badge's edge.
-                .children(active.then(|| div().absolute().top_0().left_0().size_full().rounded_md().border_1().border_color(rgb(t.dim))))
-                .child(crate::icons::glyph(icon, 1.25, if active { t.text } else { t.dim }))
-                // The change count: a pill with a ring in the sidebar's colour, so it reads as cut out of the icon.
-                .children((badge > 0).then(|| {
-                    let label = if badge > 99 { "99+".to_owned() } else { badge.to_string() };
-                    // The ring is a separate, larger circle behind the pill: a border would let the blue show at its edge.
-                    div().absolute().bottom(px(-4.0)).right(px(-5.0)).p(px(2.0)).rounded(px(10.0)).bg(rgb(t.sidebar)).child(
-                        div().min_w(px(16.0)).h(px(16.0)).px(px(4.0)).rounded(px(8.0)).flex().items_center().justify_center().text_size(px(10.0)).line_height(px(12.0)).font_weight(FontWeight::MEDIUM).bg(rgb(t.button)).text_color(rgb(t.button_text)).child(label),
-                    )
                 }))
         };
         let outline = (self.sidebar_view == SidebarView::Explorer).then(|| self.render_outline(cx));
@@ -1301,7 +1312,9 @@ impl Workspace {
             SidebarView::Search => self.render_search(cx).into_any_element(),
             SidebarView::Git => self.render_scm(cx),
             SidebarView::Extensions => self.render_extensions(cx).into_any_element(),
+            SidebarView::Views => self.render_container(cx),
         };
+        let more_views = crate::ext_tree::SHARED.iter().find(|(_, view)| *view == self.sidebar_view).map(|(id, _)| self.render_shared_views(id, cx)).unwrap_or_default();
         div()
             .flex()
             .flex_col()
@@ -1327,6 +1340,7 @@ impl Workspace {
                     .child(tab(crate::codicons::SEARCH, "Search", Command::FindInFiles, SidebarView::Search, 0, cx))
                     .child(tab(crate::codicons::SOURCE_CONTROL, "Source Control", Command::ShowGit, SidebarView::Git, changes, cx))
                     .child(tab(crate::codicons::EXTENSIONS, "Extensions", Command::ShowExtensions, SidebarView::Extensions, 0, cx))
+                    .children(self.container_buttons(cx))
                     .child(
                         div()
                             .id("sidebar-more")
@@ -1348,6 +1362,7 @@ impl Workspace {
                     ),
             )
             .child(body)
+            .children(more_views)
             .children(outline)
     }
 
@@ -1482,7 +1497,7 @@ impl Workspace {
                                                 .children((!entry.is_dir).then(|| file_icon(this.icon_theme.as_ref(), &entry.name)))
                                                 .children(entry.is_dir.then(|| match this.icon_theme.as_ref().and_then(|i| i.folder_icon(&entry.name, entry.expanded)) {
                                                     Some(path) => icon_image(path),
-                                                    None => div().w(rems(1.5)).flex_none().flex().justify_center().items_center().child(crate::icons::glyph(if entry.expanded { '\u{eaf7}' } else { '\u{ea83}' }, 1.0, 0xd6a85a)),
+                                                    None => div().w(rems(1.5)).flex_none().flex().justify_center().items_center().child(crate::icons::glyph(if entry.expanded { '\u{eaf7}' } else { '\u{ea83}' }, 1.0, FOLDER_COLOR)),
                                                 }))
                                                 .child(crate::icons::label(entry.name.clone()).flex_1()),
                                         )

@@ -1,14 +1,15 @@
-//! VS Code extension support, phase one: declarative extensions.
+//! VS Code extension support.
 //!
 //! This crate reads extension manifests, installs and removes extensions (from a `.vsix`
 //! file or from Open VSX), and exposes what they contribute: color themes, languages and
-//! their configuration, TextMate grammars, and snippets. None of that needs a running
-//! extension. Running an extension's own code (its `main` entry point) needs a Node host
-//! that does not exist yet; see `docs/EXTENSIONS_PLAN.md`.
+//! their configuration, TextMate grammars, snippets, views and menus. An extension's own code
+//! (its `main` entry point) runs in a Node process, see [`host`] and `docs/EXTENSIONS_PLAN.md`.
 
 pub mod host;
 pub mod openvsx;
+pub mod views;
 pub mod vsix;
+pub mod when;
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
@@ -208,8 +209,12 @@ impl Extension {
         add(c.grammars.len(), "grammar");
         add(c.languages.len(), "language");
         add(c.snippets.len(), "snippet file");
+        let views = views::Contributed::gather([self]).views.len();
+        if views > 0 {
+            parts.push(format!("{views} view{}", if views == 1 { "" } else { "s" }));
+        }
         if self.needs_node_host() {
-            parts.push("code not run (no extension host yet)".to_owned());
+            parts.push("runs code".to_owned());
         }
         if parts.is_empty() {
             "nothing Bracer supports yet".to_owned()

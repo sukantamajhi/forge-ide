@@ -217,7 +217,7 @@ impl Workspace {
         match self.focus {
             Focus::Editor => Part::Editor,
             Focus::Find => Part::Find,
-            Focus::Explorer | Focus::Search | Focus::Scm | Focus::Extensions => Part::Sidebar,
+            Focus::Explorer | Focus::Search | Focus::Scm | Focus::Extensions | Focus::Views => Part::Sidebar,
             Focus::Terminal => Part::Panel,
             Focus::Claude => Part::Claude,
         }
@@ -271,6 +271,7 @@ impl Workspace {
                 SidebarView::Search => Focus::Search,
                 SidebarView::Git => Focus::Scm,
                 SidebarView::Extensions => Focus::Extensions,
+                SidebarView::Views => Focus::Views,
             }),
             Part::Panel if self.panel_view == PanelView::Terminal && !self.terminals.is_empty() => Some(Focus::Terminal),
             Part::Claude => Some(Focus::Claude),
@@ -278,6 +279,9 @@ impl Workspace {
         };
         if let Some(focus) = text {
             self.focus = focus;
+            if focus == Focus::Views {
+                self.focus_views();
+            }
             if focus == Focus::Explorer && self.explorer_selected.is_none() {
                 self.explorer_selected = Some(0);
             }
@@ -303,7 +307,7 @@ impl Workspace {
                 // A page has buttons and no text.
                 Focus::Editor => self.shows_page(),
                 Focus::Terminal => false,
-                Focus::Explorer | Focus::Scm | Focus::Extensions => true,
+                Focus::Explorer | Focus::Scm | Focus::Extensions | Focus::Views => true,
                 // Tab goes to the box for the replacement first.
                 Focus::Search => !self.search.replace_open || self.search.replace_focused != back,
                 Focus::Find => !self.find.replace_visible || self.find.focus_replace != back,

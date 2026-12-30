@@ -508,6 +508,8 @@ pub(crate) enum Focus {
     Search,
     Scm,
     Extensions,
+    /// The tree of an extension (`ExtViews::focused`).
+    Views,
     Terminal,
     Claude,
 }
@@ -527,6 +529,8 @@ pub(crate) enum SidebarView {
     Search,
     Git,
     Extensions,
+    /// A container of views an extension adds (`ExtViews::container`).
+    Views,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1224,6 +1228,7 @@ pub(crate) struct Workspace {
     /// The Node extension host and what it has told us.
     pub host: Option<forge_ext_host::host::ExtHost>,
     pub host_state: crate::host_support::HostState,
+    pub ext_views: crate::ext_tree::ExtViews,
 }
 
 impl Focusable for Workspace {
@@ -1477,6 +1482,7 @@ impl Workspace {
             snippet_session: None,
             host: None,
             host_state: Default::default(),
+            ext_views: crate::ext_tree::ExtViews::with_open(saved_layout.views.clone()),
             ext_langs,
             tm,
         };
@@ -1505,7 +1511,8 @@ impl Workspace {
             }
         })
         .detach();
-        workspace.activate_for(forge_ext_host::host::ActivationEvent::Startup);
+        workspace.refresh_ext_views();
+        workspace.activate_at_startup();
         crate::prof::mark("  extensions activated");
         if workspace.settings.lsp_autostart {
             workspace.autostart_pending = true;
@@ -2492,6 +2499,8 @@ impl Workspace {
                 changed |= self.sync_preview_scroll(g, vi);
             }
         }
+        self.poll_workspace_files();
+        self.settle_trees();
         changed |= self.poll_host(cx);
         changed |= self.check_hover_dwell();
         changed |= self.git_tick(cx);

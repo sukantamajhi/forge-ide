@@ -24,6 +24,7 @@ use crate::Extension;
 /// The JavaScript that runs inside Node. Compiled into Bracer and written out on start.
 const HOST_JS: &str = include_str!("../host/host.js");
 const VSCODE_JS: &str = include_str!("../host/vscode.js");
+const TREES_JS: &str = include_str!("../host/trees.js");
 
 /// Something the host sent that the application must act on or answer.
 #[derive(Debug, Clone, PartialEq)]
@@ -50,7 +51,7 @@ pub struct ExtHost {
 /// Write the host's JavaScript into `dir` (replacing stale copies) and return the entry script.
 pub fn install_host_files(dir: &Path) -> Result<PathBuf> {
     std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
-    for (name, text) in [("host.js", HOST_JS), ("vscode.js", VSCODE_JS)] {
+    for (name, text) in [("host.js", HOST_JS), ("vscode.js", VSCODE_JS), ("trees.js", TREES_JS)] {
         let path = dir.join(name);
         if std::fs::read_to_string(&path).map_or(true, |existing| existing != text) {
             std::fs::write(&path, text).with_context(|| format!("writing {}", path.display()))?;
@@ -202,8 +203,39 @@ pub enum ActivationEvent {
     Startup,
     Language(String),
     Command(String),
+    /// A view with this id came on screen.
+    View(String),
     /// A file matching a glob exists in the workspace (checked by the caller).
     WorkspaceContains(String),
+}
+
+/// A glob over paths written with `/`: `*` and `?` stay within a folder, `**` does not, `{a,b}` is either.
+pub fn path_glob(pattern: &str) -> Option<regex::Regex> {
+    let mut out = String::from("(?i)^");
+    let mut chars = pattern.trim_start_matches("./").chars().peekable();
+    let mut braces = 0;
+    while let Some(c) = chars.next() {
+        match c {
+            '*' if chars.next_if_eq(&'*').is_some() => {
+                // `**/` may also be nothing.
+                out.push_str(if chars.next_if_eq(&'/').is_some() { "(?:.*/)?" } else { ".*" });
+            }
+            '*' => out.push_str("[^/]*"),
+            '?' => out.push_str("[^/]"),
+            '{' => {
+                braces += 1;
+                out.push_str("(?:");
+            }
+            '}' if braces > 0 => {
+                braces -= 1;
+                out.push(')');
+            }
+            ',' if braces > 0 => out.push('|'),
+            '[' | ']' => out.push(c),
+            _ => out.push_str(&regex::escape(c.encode_utf8(&mut [0; 4]))),
+        }
+    }
+    regex::Regex::new(&(out + "$")).ok()
 }
 
 impl Extension {
@@ -212,10 +244,15 @@ impl Extension {
         if !self.needs_node_host() {
             return false;
         }
+        // VS Code starts an extension for its own views without their being listed.
+        if matches!(event, ActivationEvent::View(id) if self.contributes_view(id)) {
+            return true;
+        }
         self.manifest.activation_events.iter().any(|declared| match event {
             ActivationEvent::Startup => declared == "*" || declared == "onStartupFinished",
             ActivationEvent::Language(id) => declared.strip_prefix("onLanguage:").is_some_and(|l| l == id),
             ActivationEvent::Command(id) => declared.strip_prefix("onCommand:").is_some_and(|c| c == id),
+            ActivationEvent::View(id) => declared.strip_prefix("onView:").is_some_and(|v| v == id),
             ActivationEvent::WorkspaceContains(pattern) => declared.strip_prefix("workspaceContains:").is_some_and(|p| p == pattern),
         })
     }
@@ -224,6 +261,16 @@ impl Extension {
     /// extension on its contributed commands without listing them).
     pub fn contributes_command(&self, id: &str) -> bool {
         self.manifest.contributes.commands.iter().any(|c| c.command == id)
+    }
+
+    /// The files whose presence in the folder starts this extension, as paths or globs.
+    pub fn workspace_patterns(&self) -> impl Iterator<Item = &str> {
+        self.manifest.activation_events.iter().filter_map(|e| e.strip_prefix("workspaceContains:"))
+    }
+
+    fn contributes_view(&self, id: &str) -> bool {
+        let containers = self.manifest_json.pointer("/contributes/views").and_then(Value::as_object);
+        containers.into_iter().flat_map(|c| c.values()).filter_map(Value::as_array).flatten().any(|v| v.get("id").and_then(Value::as_str) == Some(id))
     }
 
     /// `contributes.configuration` defaults as a flat `key -> value` map.
@@ -319,6 +366,17 @@ mod tests {
         let many = extension(r#"{ "name": "a", "contributes": { "configuration": [{ "properties": { "a.p": { "default": true } } }, { "properties": { "a.q": { "default": "s" } } }] } }"#);
         assert_eq!(many.configuration_defaults().len(), 2);
         assert!(extension(r#"{ "name": "a" }"#).configuration_defaults().is_empty());
+    }
+
+    #[test]
+    fn globs_match_paths_folder_by_folder() {
+        let matches = |glob: &str, path: &str| path_glob(glob).unwrap().is_match(path);
+        assert!(matches("**/Makefile", "Makefile") && matches("**/makefile", "a/b/Makefile"));
+        assert!(!matches("**/Makefile", "a/NotMakefile"));
+        assert!(matches("*/CMakeLists.txt", "a/CMakeLists.txt") && !matches("*/CMakeLists.txt", "a/b/CMakeLists.txt"));
+        assert!(matches("**/*.{sln,csproj}", "x/y.csproj") && !matches("**/*.{sln,csproj}", "x/y.cs"));
+        assert!(matches("a/**", "a/b/c") && matches("**/[Dd]ocker.txt", "docker.txt"));
+        assert!(path_glob("[").is_none());
     }
 
     #[test]
