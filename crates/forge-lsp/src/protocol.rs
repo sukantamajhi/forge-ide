@@ -1,4 +1,4 @@
-//! Typed views of the LSP messages Forge uses, parsed leniently from JSON.
+//! Typed views of the LSP messages Bracer uses, parsed leniently from JSON.
 //!
 //! Servers vary in which optional fields they send, so every parser here tolerates
 //! missing fields and skips malformed entries instead of failing the whole message.
@@ -208,7 +208,7 @@ pub fn answer_server_request(method: &str, params: &Value) -> Value {
             let count = params.get("items").and_then(Value::as_array).map_or(0, Vec::len);
             Value::Array(vec![json!({}); count])
         }
-        // Forge applies edits from its own requests; it declines ones a server pushes.
+        // Bracer applies edits from its own requests; it declines ones a server pushes.
         "workspace/applyEdit" => json!({ "applied": false }),
         _ => Value::Null,
     }
@@ -250,7 +250,7 @@ pub struct CodeAction {
     pub kind: Option<String>,
     pub preferred: bool,
     pub edit: Vec<FileEdits>,
-    /// A server-side command to run; Forge applies `edit` but cannot run commands.
+    /// A server-side command to run; Bracer applies `edit` but cannot run commands.
     pub command: Option<String>,
 }
 

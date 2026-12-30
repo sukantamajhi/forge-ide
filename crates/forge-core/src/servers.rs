@@ -1,4 +1,4 @@
-//! Which language server serves which language, where Forge keeps the ones it installs,
+//! Which language server serves which language, where Bracer keeps the ones it installs,
 //! and how to install them.
 //!
 //! One server can serve several languages (VS Code runs a single TypeScript server for
@@ -15,11 +15,11 @@ use crate::settings::config_dir;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Install {
-    /// npm packages installed into Forge's own folder (nothing global is touched).
+    /// npm packages installed into Bracer's own folder (nothing global is touched).
     Npm(&'static [&'static str]),
-    /// A single file fetched into Forge's `bin` folder.
+    /// A single file fetched into Bracer's `bin` folder.
     Download { url: &'static str, file: &'static str },
-    /// Needs a toolchain Forge does not manage; the text says how.
+    /// Needs a toolchain Bracer does not manage; the text says how.
     Manual(&'static str),
 }
 
@@ -30,7 +30,7 @@ pub struct ServerSpec {
     pub key: String,
     pub title: String,
     pub command: String,
-    /// `{managed}` expands to Forge's server folder.
+    /// `{managed}` expands to Bracer's server folder.
     pub args: Vec<String>,
     pub install: Install,
     /// Set by `languageServers` in settings.json.
@@ -86,7 +86,7 @@ fn spec_of(def: &Def) -> ServerSpec {
 }
 
 /// The server for `language`. `overrides` (from settings, by VS Code language id) win over
-/// the built-in choice and are never installed by Forge.
+/// the built-in choice and are never installed by Bracer.
 pub fn spec_for(language: Language, overrides: &BTreeMap<String, (String, Vec<String>)>) -> Option<ServerSpec> {
     if let Some((command, args)) = overrides.get(language.language_id()) {
         return Some(ServerSpec {
@@ -134,7 +134,7 @@ pub fn which_in(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     dirs.iter().find_map(|dir| suffixes.iter().map(|s| dir.join(format!("{name}{s}"))).find(|c| c.is_file()))
 }
 
-/// Search Forge's folders first, then `PATH`.
+/// Search Bracer's folders first, then `PATH`.
 pub fn which(name: &str) -> Option<PathBuf> {
     let path = Path::new(name);
     if path.is_absolute() {
@@ -193,7 +193,7 @@ fn quiet(cmd: &mut Command) -> &mut Command {
     cmd
 }
 
-/// Install packages into Forge's folder. Blocks; run it on a background thread.
+/// Install packages into Bracer's folder. Blocks; run it on a background thread.
 pub fn install_npm(packages: &[&str]) -> Result<String, String> {
     let npm = which("npm").ok_or("npm was not found on PATH (install Node.js)")?;
     std::fs::create_dir_all(managed_dir()).map_err(|e| e.to_string())?;
@@ -208,7 +208,7 @@ pub fn install_npm(packages: &[&str]) -> Result<String, String> {
     }
 }
 
-/// Download `url` into Forge's `bin` folder as `file`. Blocks; run it on a background thread.
+/// Download `url` into Bracer's `bin` folder as `file`. Blocks; run it on a background thread.
 pub fn install_download(url: &str, file: &str) -> Result<String, String> {
     std::fs::create_dir_all(managed_bin()).map_err(|e| e.to_string())?;
     let dest = managed_bin().join(file);
@@ -296,7 +296,7 @@ mod tests {
         let py = spec_for(Language::Python, &o).unwrap();
         assert_eq!((py.command.as_str(), py.args.clone(), py.custom, py.key.as_str()), ("my-pylsp", vec!["--flag".to_owned()], true, "custom:python"));
         assert_eq!(spec_for(Language::Go, &o).unwrap().key, "go");
-        // A custom server is never considered installable by Forge.
+        // A custom server is never considered installable by Bracer.
         assert!(matches!(py.install, Install::Manual(_)));
     }
 

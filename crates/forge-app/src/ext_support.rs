@@ -68,7 +68,7 @@ pub fn resolve_theme(extensions: &[Extension], name: &str) -> Theme {
     Theme::by_name(name)
 }
 
-/// The icon theme called `name` from an installed extension. `None` (Forge's own badges) for the
+/// The icon theme called `name` from an installed extension. `None` (Bracer's own badges) for the
 /// built-in name, an unknown name, or a theme that cannot be read.
 pub fn resolve_icon_theme(extensions: &[Extension], name: &str) -> Option<IconTheme> {
     if name == BUILTIN_ICON_THEME {
@@ -107,7 +107,7 @@ pub fn resolve_product_icons(extensions: &[Extension], name: &str) -> Result<Opt
 }
 
 /// Read the languages and TextMate grammars the installed extensions contribute. Languages
-/// Forge bundles keep their tree-sitter grammar. The strings say what could not be used.
+/// Bracer bundles keep their tree-sitter grammar. The strings say what could not be used.
 pub fn build_ext_languages(extensions: &[Extension]) -> (Vec<ExtLanguage>, TextMateRegistry, Vec<String>) {
     let registry = TextMateRegistry::new();
     let mut warnings = Vec::new();
@@ -173,7 +173,7 @@ fn short(text: &str, max: usize) -> String {
 }
 
 impl Workspace {
-    /// Give `doc` an extension's language when Forge has no built-in one for its file name.
+    /// Give `doc` an extension's language when Bracer has no built-in one for its file name.
     pub fn attach_ext_language(&self, doc: &mut crate::workspace::Doc) {
         if doc.language.is_some() || doc.readonly {
             return;
@@ -221,7 +221,7 @@ impl Workspace {
         items
     }
 
-    /// Forge's badges followed by the icon themes of installed extensions.
+    /// Bracer's badges followed by the icon themes of installed extensions.
     pub fn icon_theme_items(&self, query: &str) -> Vec<Item> {
         let query = query.to_lowercase();
         let mut items = Vec::new();

@@ -197,7 +197,7 @@ impl Drop for AdapterServer {
     }
 }
 
-/// Where Forge keeps the js-debug adapter: `<config>/servers/js-debug/js-debug/src/dapDebugServer.js`.
+/// Where Bracer keeps the js-debug adapter: `<config>/servers/js-debug/js-debug/src/dapDebugServer.js`.
 pub fn js_debug_script(servers_dir: &Path) -> Option<PathBuf> {
     let script = servers_dir.join("js-debug").join("js-debug").join("src").join("dapDebugServer.js");
     script.is_file().then_some(script)
@@ -228,7 +228,7 @@ pub fn start_js_debug(node: &Path, script: &Path) -> Result<AdapterServer> {
     Ok(server)
 }
 
-/// Where Forge keeps CodeLLDB: its adapter program and the LLDB library it loads.
+/// Where Bracer keeps CodeLLDB: its adapter program and the LLDB library it loads.
 pub fn codelldb_paths(servers_dir: &Path) -> Option<(PathBuf, PathBuf)> {
     let base = servers_dir.join("codelldb").join("extension");
     let exe = base.join("adapter").join(if cfg!(windows) { "codelldb.exe" } else { "codelldb" });

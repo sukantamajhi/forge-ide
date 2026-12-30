@@ -69,10 +69,10 @@ pub struct LangOverrides {
     pub format_on_save: Option<bool>,
 }
 
-/// The coloured letter badges Forge draws itself.
-pub const BUILTIN_ICON_THEME: &str = "Forge Badges";
+/// The coloured letter badges Bracer draws itself.
+pub const BUILTIN_ICON_THEME: &str = "Bracer Badges";
 
-/// The Codicons font Forge ships, which is VS Code's own default.
+/// The Codicons font Bracer ships, which is VS Code's own default.
 pub const BUILTIN_PRODUCT_ICON_THEME: &str = "Default";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -113,7 +113,7 @@ pub struct Settings {
     pub confirm_drag_and_drop: bool,
     /// `editor.snippetSuggestions`: list snippets in the completion popup (anything but `"none"`).
     pub snippet_suggestions: bool,
-    /// `editor.builtInSnippets`: the snippets that come with Forge (for every language).
+    /// `editor.builtInSnippets`: the snippets that come with Bracer (for every language).
     pub builtin_snippets: bool,
     /// `html.autoClosingTags`: typing `>` or `</` in markup types the closing tag.
     pub auto_closing_tags: bool,
@@ -171,7 +171,7 @@ impl Default for Settings {
             tab_size: 4,
             insert_spaces: true,
             auto_closing_brackets: true,
-            theme: "Forge Dark".to_owned(),
+            theme: "Bracer Dark".to_owned(),
             icon_theme: BUILTIN_ICON_THEME.to_owned(),
             product_icon_theme: BUILTIN_PRODUCT_ICON_THEME.to_owned(),
             diff_side_by_side: true,
@@ -479,7 +479,7 @@ impl Settings {
     pub fn template() -> String {
         let d = Self::default();
         format!(
-            "{{\n    // Editor font size in pixels (8-40)\n    \"editor.fontSize\": {},\n    \"editor.tabSize\": {},\n    \"editor.insertSpaces\": {},\n    \"editor.autoClosingBrackets\": \"always\",\n    // One of: Forge Dark, Forge Light, Forge High Contrast\n    \"workbench.colorTheme\": \"{}\",\n    \"files.trimTrailingWhitespace\": {},\n    \"editor.formatOnSave\": {}\n}}\n",
+            "{{\n    // Editor font size in pixels (8-40)\n    \"editor.fontSize\": {},\n    \"editor.tabSize\": {},\n    \"editor.insertSpaces\": {},\n    \"editor.autoClosingBrackets\": \"always\",\n    // One of: Bracer Dark, Bracer Light, Bracer High Contrast\n    \"workbench.colorTheme\": \"{}\",\n    \"files.trimTrailingWhitespace\": {},\n    \"editor.formatOnSave\": {}\n}}\n",
             d.font_size, d.tab_size, d.insert_spaces, d.theme, d.trim_trailing_whitespace, d.format_on_save
         )
     }
@@ -628,7 +628,7 @@ mod tests {
             "editor.tabSize": 2,
             "editor.insertSpaces": false,
             "editor.autoClosingBrackets": "never",
-            "workbench.colorTheme": "Forge Light",
+            "workbench.colorTheme": "Bracer Light",
             "files.trimTrailingWhitespace": true,
             "url": "http://not-a-comment.example", "unknown": 1
         }"#;
@@ -636,7 +636,7 @@ mod tests {
         assert_eq!(s.font_size, 40.0);
         assert_eq!(s.tab_size, 2);
         assert!(!s.insert_spaces && !s.auto_closing_brackets && s.trim_trailing_whitespace);
-        assert_eq!(s.theme, "Forge Light");
+        assert_eq!(s.theme, "Bracer Light");
     }
 
     #[test]
@@ -676,11 +676,11 @@ mod tests {
 
     #[test]
     fn set_value_replaces_in_place_and_keeps_comments() {
-        let text = "{\n    // size in pixels\n    \"editor.fontSize\": 14, // keep\n    \"workbench.colorTheme\": \"Forge Dark\",\n    \"editor.insertSpaces\": true\n}\n";
+        let text = "{\n    // size in pixels\n    \"editor.fontSize\": 14, // keep\n    \"workbench.colorTheme\": \"Bracer Dark\",\n    \"editor.insertSpaces\": true\n}\n";
         let out = set_value(text, "editor.fontSize", "18");
-        assert_eq!(out, "{\n    // size in pixels\n    \"editor.fontSize\": 18, // keep\n    \"workbench.colorTheme\": \"Forge Dark\",\n    \"editor.insertSpaces\": true\n}\n");
-        let out = set_value(&out, "workbench.colorTheme", "\"Forge Light\"");
-        assert!(out.contains("\"workbench.colorTheme\": \"Forge Light\","), "{out}");
+        assert_eq!(out, "{\n    // size in pixels\n    \"editor.fontSize\": 18, // keep\n    \"workbench.colorTheme\": \"Bracer Dark\",\n    \"editor.insertSpaces\": true\n}\n");
+        let out = set_value(&out, "workbench.colorTheme", "\"Bracer Light\"");
+        assert!(out.contains("\"workbench.colorTheme\": \"Bracer Light\","), "{out}");
         let out = set_value(&out, "editor.insertSpaces", "false");
         assert!(out.contains("\"editor.insertSpaces\": false\n}"), "{out}");
         assert_eq!(Settings::parse(&out).font_size, 18.0);

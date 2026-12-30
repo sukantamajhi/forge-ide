@@ -34,7 +34,7 @@ fn font_character(text: &str) -> Option<char> {
     }
 }
 
-/// How well Forge can read a font file: lower is better, `None` is unusable here.
+/// How well Bracer can read a font file: lower is better, `None` is unusable here.
 fn font_rank(path: &Path) -> Option<u8> {
     match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
         "ttf" | "otf" => Some(0),
@@ -71,9 +71,9 @@ impl ProductIcons {
         }
         if fonts.is_empty() {
             return Err(if skipped_woff2 {
-                "this theme only ships WOFF2 fonts, which Forge cannot read (it needs TTF, OTF or WOFF)".to_owned()
+                "this theme only ships WOFF2 fonts, which Bracer cannot read (it needs TTF, OTF or WOFF)".to_owned()
             } else {
-                "this theme ships no font Forge can read".to_owned()
+                "this theme ships no font Bracer can read".to_owned()
             });
         }
         let first = fonts[0].id.clone();

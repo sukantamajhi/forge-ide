@@ -1,4 +1,4 @@
-// Forge landing page: the editor illustration (typing, theme switch), a filterable command palette,
+// Bracer landing page: the editor illustration (typing, theme switch), a filterable command palette,
 // a commit-message demo, and the early-access form.
 
 // ---------------------------------------------------------------------------

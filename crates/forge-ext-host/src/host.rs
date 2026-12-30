@@ -1,5 +1,5 @@
-//! The Node extension host: a child process that runs extension code against Forge's own
-//! `vscode` module, and the messages Forge exchanges with it.
+//! The Node extension host: a child process that runs extension code against Bracer's own
+//! `vscode` module, and the messages Bracer exchanges with it.
 //!
 //! The wire format is one JSON object per line on the child's stdin and stdout, in both
 //! directions, in the shape of JSON-RPC: `{id?, method, params}` is a request (with an `id`)
@@ -21,7 +21,7 @@ use serde_json::{json, Value};
 
 use crate::Extension;
 
-/// The JavaScript that runs inside Node. Compiled into Forge and written out on start.
+/// The JavaScript that runs inside Node. Compiled into Bracer and written out on start.
 const HOST_JS: &str = include_str!("../host/host.js");
 const VSCODE_JS: &str = include_str!("../host/vscode.js");
 

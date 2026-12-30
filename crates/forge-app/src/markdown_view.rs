@@ -333,7 +333,7 @@ impl Workspace {
         changed
     }
 
-    /// Open a link clicked in the preview: web and mail links in the system's apps, project files in Forge.
+    /// Open a link clicked in the preview: web and mail links in the system's apps, project files in Bracer.
     pub fn open_markdown_link(&mut self, url: &str, base: &Path, cx: &mut Context<Self>) {
         match classify_link(url, base) {
             LinkTarget::External(address) => {
@@ -348,7 +348,7 @@ impl Workspace {
                 }
             }
             LinkTarget::Anchor => self.set_status("Links to a heading in the same page are not supported yet"),
-            LinkTarget::Refused => self.set_status("Forge opens web, mail and project-file links only"),
+            LinkTarget::Refused => self.set_status("Bracer opens web, mail and project-file links only"),
         }
         cx.notify();
     }

@@ -1,8 +1,8 @@
-"""Drive the real Forge window with real mouse and keyboard input and save a screenshot (Windows, needs Pillow).
+"""Drive the real Bracer window with real mouse and keyboard input and save a screenshot (Windows, needs Pillow).
 
     python tools/uishot.py EXE FOLDER REPLAY OUT [ACTIONS]
 
-EXE       the Forge build to run (target/debug/forge.exe)
+EXE       the Bracer build to run (target/debug/bracer.exe)
 FOLDER    the folder or file to open
 REPLAY    keys fed to the editor through FORGE_REPLAY ("ctrl+n text:hello enter"), or "" for none
 OUT       where to save the screenshot
@@ -18,9 +18,9 @@ ACTIONS   space separated, run after the window settled:
 Environment: TSHOT_WAIT seconds before the actions (default 9), TSHOT_AFTER=1 to shoot the window where it ends up,
 TSHOT_W / TSHOT_H to resize first, TSHOT_KEEP=1 to leave the app running, TSHOT_CFG for the config folder.
 
-Safety: nothing is sent, and no screenshot is taken, unless the Forge window has the foreground. Coordinates are
+Safety: nothing is sent, and no screenshot is taken, unless the Bracer window has the foreground. Coordinates are
 relative to the window's top-left corner. Clicks go to whatever is at that screen position, so it refuses to go on if
-Forge loses the foreground."""
+Bracer loses the foreground."""
 import ctypes, os, subprocess, sys, time
 from ctypes import wintypes
 from PIL import ImageGrab
@@ -69,7 +69,7 @@ for _ in range(8):
         ok = True; break
     time.sleep(1.5)
 if not ok:
-    p.kill(); print('Forge could not be brought to the front: not sending any input'); sys.exit(2)
+    p.kill(); print('Bracer could not be brought to the front: not sending any input'); sys.exit(2)
 if os.environ.get('TSHOT_W'):
     u.MoveWindow(hwnd, 100, 100, int(os.environ['TSHOT_W']), int(os.environ.get('TSHOT_H', '700')), True); time.sleep(1.5)
 time.sleep(0.4)
@@ -97,7 +97,7 @@ KEYS = {"ctrl": 0x11, "shift": 0x10, "alt": 0x12}
 for a in actions:
     if not a.startswith('wait:') and u.GetForegroundWindow() != hwnd:
         buf = ctypes.create_unicode_buffer(200); u.GetWindowTextW(u.GetForegroundWindow(), buf, 200)
-        p.kill(); print('Forge lost the foreground to', repr(buf.value), ': stopping before', a); sys.exit(3)
+        p.kill(); print('Bracer lost the foreground to', repr(buf.value), ': stopping before', a); sys.exit(3)
     if a.startswith("wait:"):
         time.sleep(float(a[5:])); continue
     if a.startswith("type:"):
@@ -139,7 +139,7 @@ time.sleep(0.5)
 r2 = wintypes.RECT(); u.GetWindowRect(hwnd, ctypes.byref(r2))
 print('rect', (rect.left, rect.top, rect.right, rect.bottom), '->', (r2.left, r2.top, r2.right, r2.bottom), 'zoomed', bool(u.IsZoomed(hwnd)), 'alive', p.poll() is None)
 if u.GetForegroundWindow() != hwnd and not front():
-    p.kill(); print('Forge is not in front: no screenshot taken'); sys.exit(4)
+    p.kill(); print('Bracer is not in front: no screenshot taken'); sys.exit(4)
 box = (r2.left, r2.top, r2.right, r2.bottom) if os.environ.get("TSHOT_AFTER") else (rect.left, rect.top, rect.right, rect.bottom)
 ImageGrab.grab(bbox=box).save(out)
 if not os.environ.get("TSHOT_KEEP"):

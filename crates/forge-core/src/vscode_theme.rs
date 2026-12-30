@@ -1,7 +1,7 @@
-//! Loading VS Code color themes (the JSON files extensions contribute) as Forge [`Theme`]s.
+//! Loading VS Code color themes (the JSON files extensions contribute) as Bracer [`Theme`]s.
 //!
 //! A VS Code theme has `colors` (workbench colors such as `editor.background`) and
-//! `tokenColors` (TextMate scope rules). Forge's UI uses a smaller set of colors and a
+//! `tokenColors` (TextMate scope rules). Bracer's UI uses a smaller set of colors and a
 //! fixed set of token classes, so the loader maps one onto the other: each token class asks
 //! for a few TextMate scopes in order of preference and takes the color of the most specific
 //! rule that matches. Anything a theme leaves out keeps the built-in theme's color, chosen

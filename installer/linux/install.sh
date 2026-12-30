@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs Forge for the current user, no root needed: the program into ~/.local/bin, the icon and the launcher entry
+# Installs Bracer for the current user, no root needed: the program into ~/.local/bin, the icon and the launcher entry
 # into ~/.local/share, and ~/.local/bin is added to the PATH of your shell if it is not there yet.
 # Run it from the unpacked folder:  ./install.sh   (remove with:  ./install.sh --uninstall)
 set -eu
@@ -8,31 +8,31 @@ here=$(cd "$(dirname "$0")" && pwd)
 bin="${HOME}/.local/bin"
 apps="${HOME}/.local/share/applications"
 icons="${HOME}/.local/share/icons/hicolor/scalable/apps"
-fish_conf="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/forge.fish"
+fish_conf="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/bracer.fish"
 # Every startup file a shell may read: each one that exists gets the PATH line.
 rcfiles="$HOME/.bashrc $HOME/.bash_profile $HOME/.zshrc $HOME/.zprofile $HOME/.profile"
-begin="# >>> forge >>>"
-end="# <<< forge <<<"
+begin="# >>> bracer >>>"
+end="# <<< bracer <<<"
 
 if [ "${1:-}" = "--uninstall" ]; then
-  rm -f "$bin/forge" "$apps/forge.desktop" "$icons/forge.svg" "$fish_conf"
+  rm -f "$bin/bracer" "$apps/bracer.desktop" "$icons/bracer.svg" "$fish_conf"
   for rc in $rcfiles; do
     [ -f "$rc" ] && grep -qF "$begin" "$rc" && sed -i "/^$begin\$/,/^$end\$/d" "$rc"
   done
-  echo "Forge removed. Your settings in ~/.config/forge (or \$XDG_CONFIG_HOME/forge) were left alone."
+  echo "Bracer removed. Your settings in ~/.config/forge (or \$XDG_CONFIG_HOME/forge) were left alone."
   exit 0
 fi
 
 mkdir -p "$bin" "$apps" "$icons"
-install -m 755 "$here/forge" "$bin/forge"
-install -m 644 "$here/bracer-logo.svg" "$icons/forge.svg"
-install -m 644 "$here/bracer.desktop" "$apps/forge.desktop"
+install -m 755 "$here/bracer" "$bin/bracer"
+install -m 644 "$here/bracer-logo.svg" "$icons/bracer.svg"
+install -m 644 "$here/bracer.desktop" "$apps/bracer.desktop"
 # Point the launcher at the installed copy, so it works even if ~/.local/bin is not on the PATH.
-sed -i "s|^Exec=forge|Exec=$bin/forge|" "$apps/forge.desktop"
+sed -i "s|^Exec=bracer|Exec=$bin/bracer|" "$apps/bracer.desktop"
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t -f "${HOME}/.local/share/icons/hicolor" >/dev/null 2>&1 || true
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$apps" >/dev/null 2>&1 || true
 
-echo "Forge installed to $bin/forge."
+echo "Bracer installed to $bin/bracer."
 case ":$PATH:" in
   *":$bin:"*) ;;
   *)
@@ -58,7 +58,7 @@ case ":$PATH:" in
       added="$added $fish_conf"
     fi
     [ -n "$added" ] && echo "Added $bin to your PATH in:$added"
-    echo "Open a new terminal (or run: export PATH=\"$bin:\$PATH\") to start Forge as 'forge'."
+    echo "Open a new terminal (or run: export PATH=\"$bin:\$PATH\") to start Bracer as 'bracer'."
     ;;
 esac
-echo "Forge needs a Vulkan-capable graphics driver (most desktops have one: check with 'vulkaninfo --summary')."
+echo "Bracer needs a Vulkan-capable graphics driver (most desktops have one: check with 'vulkaninfo --summary')."

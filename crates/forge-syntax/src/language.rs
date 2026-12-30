@@ -1,6 +1,6 @@
 use std::path::Path;
 
-/// Every language Forge recognises. Most have a tree-sitter grammar; a few (`.env`,
+/// Every language Bracer recognises. Most have a tree-sitter grammar; a few (`.env`,
 /// INI, Dockerfile, Makefile, ignore files) are highlighted by small line-based rules.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Language {

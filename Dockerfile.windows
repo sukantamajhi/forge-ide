@@ -1,7 +1,7 @@
 # escape=`
-# Builds the Windows installer (dist\Forge-Setup-<version>.exe) inside a Windows container.
+# Builds the Windows installer (dist\Bracer-Setup-<version>.exe) inside a Windows container.
 #
-# This needs a Windows machine running Docker in WINDOWS containers mode: a Linux container cannot build Forge for
+# This needs a Windows machine running Docker in WINDOWS containers mode: a Linux container cannot build Bracer for
 # Windows (GPUI compiles its shaders with the Windows SDK, and Inno Setup is a Windows program). In Docker Desktop:
 # right-click the whale in the tray, "Switch to Windows containers...". Check with:  docker info --format "{{.OSType}}"
 # (it must print "windows"). Under Linux containers the build fails with  runc run failed ... "powershell" not found.

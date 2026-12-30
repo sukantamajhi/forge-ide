@@ -1,4 +1,4 @@
-//! Drives the real CodeLLDB adapter (downloaded into Forge's server folder): build a small Rust
+//! Drives the real CodeLLDB adapter (downloaded into Bracer's server folder): build a small Rust
 //! program, launch it, stop at a breakpoint, read the stack and the variables, continue.
 //! Skipped when CodeLLDB or cargo is not available.
 
@@ -72,7 +72,7 @@ fn real_codelldb_stops_at_a_breakpoint_in_a_rust_program() {
     let mut events = Vec::new();
     let rx = client.request("initialize", json!({ "clientID": "forge", "adapterID": "lldb", "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path", "supportsVariableType": true, "supportsRunInTerminalRequest": false })).unwrap();
     wait_response(&client, &mut events, &rx).unwrap();
-    let launch = client.request("launch", json!({ "type": "lldb", "request": "launch", "name": "Forge", "program": program, "cwd": dir, "args": [], "stopOnEntry": false, "sourceLanguages": ["rust"], "terminal": "console" })).unwrap();
+    let launch = client.request("launch", json!({ "type": "lldb", "request": "launch", "name": "Bracer", "program": program, "cwd": dir, "args": [], "stopOnEntry": false, "sourceLanguages": ["rust"], "terminal": "console" })).unwrap();
     wait_event(&client, &mut events, "initialized");
     let rx = client.request("setBreakpoints", json!({ "source": { "path": source }, "breakpoints": [{ "line": 2 }] })).unwrap();
     let body = wait_response(&client, &mut events, &rx).unwrap();

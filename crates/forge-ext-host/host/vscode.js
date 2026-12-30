@@ -1,13 +1,13 @@
 'use strict';
-// Forge's implementation of the `vscode` extension API, written from the public API
-// documentation. It runs inside Forge's Node extension host and talks to the editor through
+// Bracer's implementation of the `vscode` extension API, written from the public API
+// documentation. It runs inside Bracer's Node extension host and talks to the editor through
 // `host.send` (notifications) and `host.request` (calls that return a promise).
 //
 // What is real: commands, status bar items, output channels, messages, diagnostics, documents
 // and their change events, configuration, workspace edits and the data classes (Uri, Range,
-// Position, ...). What is not: anything that needs a UI Forge does not have yet (webviews,
+// Position, ...). What is not: anything that needs a UI Bracer does not have yet (webviews,
 // tree views, terminals, notebooks) and language feature providers (completion, hover, ...
-// are accepted and ignored). Unsupported members throw "not supported by Forge yet" when
+// are accepted and ignored). Unsupported members throw "not supported by Bracer yet" when
 // called instead of returning undefined.
 
 const fs = require('fs');
@@ -708,7 +708,7 @@ module.exports = function createApi(host) {
     return (message, ...rest) => {
       const items = rest.filter((r) => typeof r === 'string' || (r && typeof r === 'object' && 'title' in r));
       host.send('window.message', { kind, text: String(message), items: items.map((i) => (typeof i === 'string' ? i : i.title)) });
-      // Forge shows messages in its status bar and has no buttons, so nothing is ever chosen.
+      // Bracer shows messages in its status bar and has no buttons, so nothing is ever chosen.
       return Promise.resolve(undefined);
     };
   }
@@ -861,7 +861,7 @@ module.exports = function createApi(host) {
     async executeCommand(id, ...args) {
       const local = commandHandlers.get(id);
       if (local) return local(...args);
-      // Not ours: let Forge run it (a built-in command, or another extension's).
+      // Not ours: let Bracer run it (a built-in command, or another extension's).
       return host.request('commands.execute', { id, args: JSON.parse(JSON.stringify(args, (k, v) => (v instanceof Uri ? v.toString() : v))) });
     },
     async getCommands() { return [...commandHandlers.keys()]; },
@@ -891,7 +891,7 @@ module.exports = function createApi(host) {
   // ---------- the API object ----------
 
   const noopDisposable = () => new Disposable(() => {});
-  // Whatever Forge does not implement yet becomes an inert stand-in instead of an error, so an extension
+  // Whatever Bracer does not implement yet becomes an inert stand-in instead of an error, so an extension
   // that touches it at startup still activates. A stub can be called, constructed, indexed, iterated and
   // disposed; every call returns another stub. Each distinct name is noted once in the log.
   const noted = new Set();
@@ -911,7 +911,7 @@ module.exports = function createApi(host) {
       apply() {
         if (!noted.has(name)) {
           noted.add(name);
-          host.log('info', `${name} is not supported by Forge yet; the call was ignored`);
+          host.log('info', `${name} is not supported by Bracer yet; the call was ignored`);
         }
         return stub(`${name}()`);
       },
@@ -926,7 +926,7 @@ module.exports = function createApi(host) {
     return () => {
       if (!warnedProviders.has(name)) {
         warnedProviders.add(name);
-        host.log('warn', `${name} is accepted but not used: Forge does not call extension language providers yet`);
+        host.log('warn', `${name} is accepted but not used: Bracer does not call extension language providers yet`);
       }
       return noopDisposable();
     };
@@ -970,7 +970,7 @@ module.exports = function createApi(host) {
     createWebviewPanel: unsupported('window.createWebviewPanel'),
     createTerminal: unsupported('window.createTerminal'),
     registerWebviewViewProvider: noopDisposable,
-    // Accepted and ignored: Forge has no URI scheme, terminal links, decorations or custom editors yet,
+    // Accepted and ignored: Bracer has no URI scheme, terminal links, decorations or custom editors yet,
     // but extensions (GitLens, ...) register these at startup and must not fail to activate.
     registerUriHandler: noopDisposable,
     registerTerminalLinkProvider: noopDisposable,
@@ -1089,12 +1089,12 @@ module.exports = function createApi(host) {
   }
   languages.registerCodeActionsProvider = provider('languages.registerCodeActionsProvider');
 
-  // Language status items (the pill beside the language in VS Code) hold their state; Forge does not draw them yet.
+  // Language status items (the pill beside the language in VS Code) hold their state; Bracer does not draw them yet.
   languages.createLanguageStatusItem = (id, selector) => ({ id, selector, name: undefined, text: '', detail: undefined, severity: enums.LanguageStatusSeverity.Information, command: undefined, busy: false, accessibilityInformation: undefined, dispose() {} });
 
   // ---- language feature providers ----
-  // Extensions register completion, hover, definition and formatting providers here. Forge asks for them with
-  // `provide.<kind>`; the answers are converted to the shapes of the language server protocol so Forge handles them
+  // Extensions register completion, hover, definition and formatting providers here. Bracer asks for them with
+  // `provide.<kind>`; the answers are converted to the shapes of the language server protocol so Bracer handles them
   // like a server's. A provider that is slow (over PROVIDER_TIMEOUT_MS) or throws is skipped, so it cannot hold up typing.
   const PROVIDER_TIMEOUT_MS = 2000;
   const providerRegistry = { completion: [], hover: [], definition: [], formatting: [], rangeFormatting: [], codeActions: [] };
@@ -1239,7 +1239,7 @@ module.exports = function createApi(host) {
   };
 
   const env = {
-    appName: 'Forge',
+    appName: 'Bracer',
     appRoot: path.dirname(process.execPath),
     appHost: 'desktop',
     language: 'en',
@@ -1278,7 +1278,7 @@ module.exports = function createApi(host) {
     ThemeColor, ThemeIcon, Hover, CompletionItem, CompletionList, CodeAction, CodeLens, DocumentSymbol,
     SymbolInformation, FoldingRange, TreeItem, RelativePattern, FileSystemError,
     ...enums,
-    // Namespaces Forge has no equivalent for: present so `vscode.debug` is an object, but unusable.
+    // Namespaces Bracer has no equivalent for: present so `vscode.debug` is an object, but unusable.
     debug: {},
     tasks: {},
     scm: {},

@@ -1,7 +1,7 @@
 //! Languages contributed by extensions: how to recognise their files and their
 //! `language-configuration.json` (comment tokens and bracket pairs).
 //!
-//! Languages Forge bundles (Rust, TypeScript, ...) are not described here; this is for the
+//! Languages Bracer bundles (Rust, TypeScript, ...) are not described here; this is for the
 //! rest, which have no tree-sitter grammar and are colored by a TextMate grammar if the
 //! extension ships one.
 

@@ -1,6 +1,6 @@
 //! A small Open VSX client: search, look up an extension, download a `.vsix`.
 //!
-//! Open VSX (open-vsx.org) is the registry Forge uses. Microsoft's Marketplace terms limit
+//! Open VSX (open-vsx.org) is the registry Bracer uses. Microsoft's Marketplace terms limit
 //! it to Microsoft's own products. HTTP goes through `curl`, which Windows 10+ ships, the
 //! same tool the language-server installer uses. Everything the server returns is data:
 //! download URLs are only followed if they stay on open-vsx.org over https.

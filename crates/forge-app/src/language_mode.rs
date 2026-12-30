@@ -13,7 +13,7 @@ impl Workspace {
             .unwrap_or_default()
     }
 
-    /// Auto Detect, then every language Forge knows, then Plain Text; the current one is marked.
+    /// Auto Detect, then every language Bracer knows, then Plain Text; the current one is marked.
     pub fn language_items(&self, query: &str) -> Vec<Item> {
         let Some(doc) = self.active_doc() else { return Vec::new() };
         let current = self.language_label();

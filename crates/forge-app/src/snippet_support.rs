@@ -63,7 +63,7 @@ pub struct SnippetSession {
 
 /// Snippets from installed extensions, and from the user's `snippets` folder
 /// (`<language id>.json` for one language, `*.code-snippets` for all).
-/// The snippets Forge ships (`assets/snippets`): the language ids each file applies to (none means every language).
+/// The snippets Bracer ships (`assets/snippets`): the language ids each file applies to (none means every language).
 const BUILTIN: &[(&[&str], &str, &str)] = &[
     (&[], "all languages", include_str!("../../../assets/snippets/global.json")),
     (&["rust"], "Rust", include_str!("../../../assets/snippets/rust.json")),
@@ -432,7 +432,7 @@ mod tests {
             assert!(!expanded.stops.is_empty());
             assert!(!entry.snippet.prefixes.iter().any(|p| p.contains(' ')), "{}: a prefix has a space", entry.snippet.name);
         }
-        // Every language Forge knows has its own snippets, and "log" and "fn" are where people expect them.
+        // Every language Bracer knows has its own snippets, and "log" and "fn" are where people expect them.
         for id in ["rust", "python", "javascript", "typescript", "html", "css", "go", "c", "cpp", "java", "csharp", "php", "ruby", "lua", "sql", "shellscript", "markdown", "yaml", "toml", "json", "dockerfile", "makefile"] {
             assert!(all.iter().any(|e| e.languages.iter().any(|l| l == id)), "no snippets for {id}");
         }

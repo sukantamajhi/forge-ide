@@ -192,7 +192,7 @@ impl DebugSession {
             Target::Node => "pwa-node",
             Target::Rust => "lldb",
         };
-        json!({ "clientID": "forge", "clientName": "Forge", "adapterID": adapter, "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path", "supportsVariableType": true, "supportsRunInTerminalRequest": self.target == Target::Rust, "supportsStartDebuggingRequest": true })
+        json!({ "clientID": "forge", "clientName": "Bracer", "adapterID": adapter, "linesStartAt1": true, "columnsStartAt1": true, "pathFormat": "path", "supportsVariableType": true, "supportsRunInTerminalRequest": self.target == Target::Rust, "supportsStartDebuggingRequest": true })
     }
 
     /// The `launch` request's arguments for the main connection.
@@ -208,9 +208,9 @@ impl DebugSession {
 
     fn default_launch_arguments(&self) -> Value {
         match self.target {
-            Target::Python => json!({ "type": "python", "request": "launch", "name": "Forge", "program": self.program, "cwd": self.cwd, "python": self.interpreter, "console": "internalConsole", "justMyCode": true, "stopOnEntry": false }),
-            Target::Rust => json!({ "type": "lldb", "request": "launch", "name": "Forge", "program": self.program, "cwd": self.cwd, "args": [], "stopOnEntry": false, "sourceLanguages": ["rust"], "terminal": "integrated" }),
-            Target::Node => json!({ "type": "pwa-node", "request": "launch", "name": "Forge", "program": self.program, "cwd": self.cwd, "console": "internalConsole", "runtimeExecutable": self.interpreter, "skipFiles": ["<node_internals>/**"] }),
+            Target::Python => json!({ "type": "python", "request": "launch", "name": "Bracer", "program": self.program, "cwd": self.cwd, "python": self.interpreter, "console": "internalConsole", "justMyCode": true, "stopOnEntry": false }),
+            Target::Rust => json!({ "type": "lldb", "request": "launch", "name": "Bracer", "program": self.program, "cwd": self.cwd, "args": [], "stopOnEntry": false, "sourceLanguages": ["rust"], "terminal": "integrated" }),
+            Target::Node => json!({ "type": "pwa-node", "request": "launch", "name": "Bracer", "program": self.program, "cwd": self.cwd, "console": "internalConsole", "runtimeExecutable": self.interpreter, "skipFiles": ["<node_internals>/**"] }),
         }
     }
 
@@ -411,7 +411,7 @@ impl Workspace {
         forge_core::launch::parse(&text).map_err(|e| format!("launch.json: {e}"))
     }
 
-    /// The picker's rows: every configuration, those Forge cannot run with the reason.
+    /// The picker's rows: every configuration, those Bracer cannot run with the reason.
     pub(crate) fn launch_items(&self, note: &mut Option<String>, query: &str) -> Vec<crate::workspace::Item> {
         let list = match self.load_launch() {
             Ok(l) if l.is_empty() => {
@@ -447,7 +447,7 @@ impl Workspace {
             return self.set_status(format!("No configuration named '{name}' in launch.json"));
         };
         if let Some(reason) = config.unsupported() {
-            return self.set_status(format!("'{name}' cannot run in Forge: {reason}"));
+            return self.set_status(format!("'{name}' cannot run in Bracer: {reason}"));
         }
         self.selected_launch = Some(name.to_owned());
         if self.debug.is_some() {
@@ -462,7 +462,7 @@ impl Workspace {
             self.write_doc(ix);
         }
         self.pending_launch = Some(config.overrides(&tcx));
-        let mut note = config.pre_launch_task.as_ref().map(|t| format!("preLaunchTask '{t}' was not run: Forge does not run it yet"));
+        let mut note = config.pre_launch_task.as_ref().map(|t| format!("preLaunchTask '{t}' was not run: Bracer does not run it yet"));
         match config.kind {
             Some(Kind::Python) => self.start_python(program),
             Some(Kind::Node) => self.start_node(program),
@@ -800,7 +800,7 @@ impl Workspace {
                         let _ = session.clients[ci].respond(seq, &command, result);
                     }
                     DapMessage::Request { seq, command, .. } => {
-                        let _ = session.clients[ci].respond(seq, &command, Err(format!("Forge does not support {command}")));
+                        let _ = session.clients[ci].respond(seq, &command, Err(format!("Bracer does not support {command}")));
                     }
                     DapMessage::Closed => {
                         if ci == 0 {

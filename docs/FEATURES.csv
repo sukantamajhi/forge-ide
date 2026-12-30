@@ -49,7 +49,7 @@ F-047,Workbench,Drag and drop of tabs,Done,Medium,Yes,"Tabs can be dragged to re
 F-048,Workbench,Multi-root workspaces,Partial,Medium,Code,Add Folder to Workspace exists (command_impl.rs); Remove Folder and .code-workspace files unverified,,2026-12-30
 F-049,Workbench,Image viewer,Done,,App,PNG JPEG GIF BMP WebP ICO,,2026-10-30
 F-050,Workbench,Hex view for binary files,Done,,App,Read-only; first 256 KiB,,2026-10-30
-F-051,Workbench,Explorer menu: Share / Open Changes / Open on Remote / Timeline / Add to Chat,Not started,Low,,Need remote links and chat features that Forge does not have,,2026-10-30
+F-051,Workbench,Explorer menu: Share / Open Changes / Open on Remote / Timeline / Add to Chat,Not started,Low,,Need remote links and chat features that Bracer does not have,,2026-10-30
 F-052,Workbench,Exit with unsaved changes warning,Partial,Low,Not verified,Asks once; second Exit discards,,2026-10-30
 F-053,Terminal,Integrated terminal with several tabs,Done,,App,,,2026-10-30
 F-054,Terminal,5000 lines of scrollback,Done,,App,,,2026-10-30
@@ -93,7 +93,7 @@ F-091,Text and files,Files that are not UTF-8,Not started,Low,,Such files open a
 F-092,Text and files,Files over 64 MiB,Not started,Low,,,,2026-10-30
 F-093,Highlighting,29 languages,Done,,App,Skipped above 4 MiB,,2026-10-30
 F-094,Highlighting,Embedded code (script / style in HTML; fenced Markdown),Partial,Low,App,Not above 512 KiB; not in template strings or style attributes,,2026-10-30
-F-095,Packaging,Windows installer,Partial,High,App,"dist\Forge-Setup-0.1.0.exe is old (built before 0.2.0, the Claude chat and the Linux work); rebuild it on Windows with make installer, or in a Windows container (see the docker compose row)",,2026-11-02
+F-095,Packaging,Windows installer,Partial,High,App,"dist\Bracer-Setup-0.1.0.exe is old (built before 0.2.0, the Claude chat and the Linux work); rebuild it on Windows with make installer, or in a Windows container (see the docker compose row)",,2026-11-02
 F-096,Packaging,Commit the work to git,Done,,,Committed and pushed to the fix/xattr-libc-enoattr branch; no pull request yet,,2026-11-02
 F-097,Workbench,Drag and drop files and folders in the Explorer (move; Ctrl copies; asks first),Done,,App,"Setting explorer.confirmDragAndDrop; drop on a folder, a file (next to it) or the empty area (project folder)",,2026-10-30
 F-098,Workbench,Drop files from Windows Explorer into the Explorer (copy),Done,Medium,Yes,Dropping files from Windows Explorer into the Explorer copies them,,2026-10-31
@@ -133,7 +133,7 @@ F-131,Editing,Highlight query compiled once per language,Done,,Tests,17 ms saved
 F-132,Workbench,"Faster startup: git found on a thread, gpg lookup deferred, background tabs parsed when shown",Done,,App,About 200 ms less before the first frame,,2026-10-30
 F-133,Workbench,Profiling aid (FORGE_PROFILE=1),Done,,App,"Frames per second, time per step, startup phases",,2026-10-30
 F-134,Editing,Incremental or deferred syntax reparse for very large files,Not started,Low,,4 ms per keystroke at 0.8 MB comes from tree-sitter walking the top-level nodes,,2026-10-30
-F-135,Workbench,Faster start of GPUI itself (about 670 ms),Not started,Low,,Outside Forge's own code,,2026-10-30
+F-135,Workbench,Faster start of GPUI itself (about 670 ms),Not started,Low,,Outside Bracer's own code,,2026-10-30
 F-136,Terminal,Select text in the terminal and copy it,Done,High,Yes,"Drag, double-click word, triple-click line; Ctrl+C / Ctrl+Shift+C / right-click copy; checked in the running app",,2026-10-31
 F-137,Terminal,Clickable links in terminal output,Done,High,Yes,"URLs open in the browser, existing file paths (with :line:col) open in the editor; underline and hand cursor on hover. URL opening not clicked in testing",,2026-10-31
 F-138,Terminal,Auto-scroll while dragging a selection past the edge; selecting scrollback,Not started,Low,,Selection is cleared when the view scrolls,,2026-10-31
@@ -178,8 +178,8 @@ F-180,Claude,Claude chat on Windows: run and check,Done,Medium,App,"Checked on W
 F-181,Workbench,"Linux: fonts fall back to installed families (JetBrains Mono, DejaVu Sans Mono, Inter, Noto Sans...)",Done,,App,"Consolas, Segoe UI and Segoe MDL2 Assets do not exist on Linux; the editor measured one font and drew another, which broke alignment and spacing. The Windows fonts are still tried first.",,2026-11-02
 F-182,Workbench,"Linux: icons are drawn (the Codicons font had no 'm' glyph, so GPUI's Linux text system dropped it)",Done,,App,An empty 'm' glyph was added to assets/fonts/codicon.ttf (see assets/fonts/FORGE-CHANGES.md). Fonts from product icon themes may still be dropped on Linux.,,2026-11-02
 F-183,Workbench,"Linux: window buttons (minimize, maximize, close) and dragging the window by the title bar",Done,,Not verified,Drawn with Codicons and looked at on Linux; the clicks were not tried.,,2026-11-02
-F-184,Workbench,Linux: dock and taskbar icon (window app id 'forge' matches forge.desktop),Done,,Not verified,Needs a desktop shell to see.,,2026-11-02
-F-185,Workbench,"forge . opens the folder and gives the terminal back, like code .",Done,,Not verified,"Linux and macOS: starts a detached copy. --wait, -w or --foreground stays attached. It does not reuse a window that is already open.",,2026-11-02
+F-184,Workbench,Linux: dock and taskbar icon (window app id 'bracer' matches bracer.desktop),Done,,Not verified,Needs a desktop shell to see.,,2026-11-02
+F-185,Workbench,"bracer . opens the folder and gives the terminal back, like code .",Done,,Not verified,"Linux and macOS: starts a detached copy. --wait, -w or --foreground stays attached. It does not reuse a window that is already open.",,2026-11-02
 F-186,Navigation,"Open Recent: Enter opens the folder here, Ctrl+Enter (or Ctrl+click) in a new window",Done,,App,The list shows a hint line.,,2026-11-02
 F-187,Editing,"Fold arrows on the header line, and folds that stop before the next block (Python, Lua, Go, YAML, TOML, Markdown, C#, C, C++, Java, JavaScript)",Done,,Tests,Tests per language in crates/forge-syntax/tests/folds.rs.,,2026-11-02
 F-188,Editing,"Function bodies fold in C, C++, PHP and shell",Done,,Tests,,,2026-11-02
@@ -187,7 +187,7 @@ F-189,Editing,"Folding for Ruby, SQL, Dockerfile, and shell if / for / case",Not
 F-190,Extensions,Extension manifest paths: drive letters and backslashes refused on every system,Done,,Tests,Was a failing test on Linux.,,2026-11-02
 F-191,Packaging,Linux install script: curl -fsSL <site>/install.sh | sh (site/install.sh),Done,,Tests,"Detects the distribution (Debian, Fedora, Arch, openSUSE, Void), downloads the release from GitHub, checks the .sha256, installs for the user, and names missing system libraries with the install command (--install-deps runs it). Run in a sandbox home against a local archive; the GitHub download and the checksum check were not run.",,2026-11-02
 F-192,Packaging,"installer/linux/install.sh adds ~/.local/bin to the PATH (bash, zsh, profile, fish) and removes it on --uninstall",Done,,Tests,Run in a sandbox home.,,2026-11-02
-F-193,Packaging,"Linux packages: forge-<version>-linux-x86_64.tar.gz and forge_<version>_amd64.deb, with .sha256 (make package-linux, make package-deb)",Done,,Tests,The .deb installed and removed with dpkg. Its libc6 dependency is read from the binary: a build on Ubuntu 24.04 needs glibc 2.39.,,2026-11-02
+F-193,Packaging,"Linux packages: bracer-<version>-linux-x86_64.tar.gz and bracer_<version>_amd64.deb, with .sha256 (make package-linux, make package-deb)",Done,,Tests,The .deb installed and removed with dpkg. Its libc6 dependency is read from the binary: a build on Ubuntu 24.04 needs glibc 2.39.,,2026-11-02
 F-194,Packaging,docker compose: build the Linux packages in Ubuntu 22.04 (glibc 2.35) and run the site,Partial,Medium,Not verified,Written and the compose file validates; never built (no Docker daemon in the build environment).,,2026-11-02
 F-195,Packaging,Windows installer built in a Windows container (docker compose --profile windows),Partial,Medium,Not verified,Needs Docker in Windows containers mode; under Linux containers it fails with runc ... powershell not found. Not run; the Visual Studio Build Tools step is the likeliest to need changes.,,2026-11-02
 F-196,Packaging,Landing page: the Linux install command in its own row under the three columns,Done,,App,Looked at at 1440 px and 420 px wide.,,2026-11-02

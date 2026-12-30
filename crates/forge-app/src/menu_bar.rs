@@ -89,7 +89,7 @@ fn title_left(ix: usize) -> f32 {
     4.0 + LOGO_SLOT + (0..ix).map(title_width).sum::<f32>()
 }
 
-/// The Forge mark (lines of code on a dark tile), `size` pixels square. It matches `assets/build_icons.py`.
+/// The Bracer mark (lines of code on a dark tile), `size` pixels square. It matches `assets/build_icons.py`.
 pub fn logo_mark(size: f32) -> gpui::Div {
     let k = size / 256.0;
     let bar = |x: f32, y: f32, w: f32, h: f32, color: u32| div().absolute().left(px(x * k)).top(px(y * k)).w(px(w * k)).h(px(h * k)).rounded_full().bg(rgb(color));
@@ -258,7 +258,7 @@ impl Workspace {
                 c("Language Servers...", LanguageServers),
                 c("Install Extension from Open VSX...", ExtensionsInstall),
                 sep(),
-                c("About Forge", ShowAbout),
+                c("About Bracer", ShowAbout),
             ],
         }
     }

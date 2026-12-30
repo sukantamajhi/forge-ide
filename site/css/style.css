@@ -1,4 +1,4 @@
-/* Forge landing page. Sleek dark developer aesthetic with glowing ember accents. */
+/* Bracer landing page. Sleek dark developer aesthetic with glowing ember accents. */
 /* Fluid responsive layout using rem units (1rem = 16px reference) and crisp hairline borders. */
 
 @font-face {
@@ -68,7 +68,7 @@
     --dim: #7f8a9e;
     --faint: #4e5768;
 
-    /* Accent: Forge ember logo marks, caret, glows */
+    /* Accent: Bracer ember logo marks, caret, glows */
     --accent: #f25f22;
     --accent-bright: #ff753b;
     --accent-dark: #d2460e;
@@ -1381,7 +1381,7 @@ kbd {
     color: var(--dim);
 }
 
-/* ---------- Get Forge Section ---------- */
+/* ---------- Get Bracer Section ---------- */
 .get {
     padding: 0 0 clamp(4rem, 7vw, 7rem);
 }

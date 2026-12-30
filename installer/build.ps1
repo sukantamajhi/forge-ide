@@ -1,4 +1,4 @@
-# Builds the release exe and the installer: dist\Forge-Setup-<version>.exe
+# Builds the release exe and the installer: dist\Bracer-Setup-<version>.exe
 # Needs Inno Setup 6 (winget install JRSoftware.InnoSetup).
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent
@@ -16,4 +16,4 @@ if (-not $iscc) { throw "Inno Setup 6 not found. Run: winget install JRSoftware.
 
 & $iscc "$PSScriptRoot\bracer.iss"
 if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
-Get-ChildItem "$root\dist\Forge-Setup-*.exe" | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}
+Get-ChildItem "$root\dist\Bracer-Setup-*.exe" | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}

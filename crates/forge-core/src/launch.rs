@@ -32,7 +32,7 @@ impl Config {
     /// Why this configuration cannot be started, if it cannot.
     pub fn unsupported(&self) -> Option<String> {
         if self.kind.is_none() {
-            return Some("its debugger type is not one Forge has (python, node, lldb)".to_owned());
+            return Some("its debugger type is not one Bracer has (python, node, lldb)".to_owned());
         }
         if self.request != "launch" {
             return Some(format!("only \"launch\" is supported, not \"{}\"", self.request));
@@ -40,7 +40,7 @@ impl Config {
         None
     }
 
-    /// The `launch` request arguments this configuration adds to (and overrides in) Forge's defaults, variables expanded.
+    /// The `launch` request arguments this configuration adds to (and overrides in) Bracer's defaults, variables expanded.
     pub fn overrides(&self, cx: &Context) -> Value {
         let mut m = Map::new();
         if !self.args.is_empty() {

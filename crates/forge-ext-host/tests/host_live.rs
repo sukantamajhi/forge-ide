@@ -1,4 +1,4 @@
-//! Runs a real extension under real Node through Forge's extension host. Skipped when Node
+//! Runs a real extension under real Node through Bracer's extension host. Skipped when Node
 //! is not installed.
 
 use std::path::{Path, PathBuf};
@@ -123,7 +123,7 @@ fn a_real_extension_runs_lints_and_answers_commands() {
         matches!(m, Incoming::Notification { method, params } if method == "diagnostics.set" && params["entries"][0]["diagnostics"][0]["message"] == "Unfinished work: done")
     });
 
-    // An extension asking the editor to edit a document is a request Forge must answer.
+    // An extension asking the editor to edit a document is a request Bracer must answer.
     host.notify("config.changed", json!({ "settings": {} }));
     let rx = host.request("executeCommand", json!({ "command": "todoLint.fix", "args": [] }));
     let request = wait_for(&mut host, &mut seen, "an edit request", |m| matches!(m, Incoming::Request { method, .. } if method == "workspace.applyEdit"));
@@ -248,7 +248,7 @@ fn extension_language_providers_answer_in_language_server_shapes() {
     assert_eq!(list[1]["command"], "provider-ext.run");
     assert_eq!(list[2]["command"], "provider-ext.bare");
 
-    // A file the providers' selector does not match is not handled: Forge falls back to its language server.
+    // A file the providers' selector does not match is not handled: Bracer falls back to its language server.
     let rx = host.request("provide.hover", json!({ "path": work.join("b.rs").to_string_lossy(), "line": 0, "character": 0 }));
     let other = answer(&mut host, &mut seen, "provide.hover on rust", &rx).unwrap();
     assert_eq!(other["handled"], false);

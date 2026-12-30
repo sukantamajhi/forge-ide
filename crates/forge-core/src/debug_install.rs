@@ -1,4 +1,4 @@
-//! Installing debug adapters into Forge's own folder: js-debug (JavaScript and Node) and CodeLLDB
+//! Installing debug adapters into Bracer's own folder: js-debug (JavaScript and Node) and CodeLLDB
 //! (Rust and C/C++).
 //!
 //! Only runs when the user asks. It reads the latest release of each project from GitHub, refuses a

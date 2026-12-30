@@ -1,13 +1,13 @@
-# Forge: common tasks. Run `make` or `make help` to list them.
+# Bracer: common tasks. Run `make` or `make help` to list them.
 # On Windows use GNU make from Git Bash or WinGet (winget install ezwinports.make). On Linux, plain `make`.
 #
 # Building for both systems:
 #   make release-windows   Windows build (run it on Windows)
 #   make release-linux     Linux build (run it on Linux; on Windows it goes through WSL2)
 #   make release-all       both, from a Windows machine with WSL2, or one at a time on each system
-#   make package-linux     dist/forge-<version>-linux-x86_64.tar.gz (for site/install.sh)
-#   make package-deb       dist/forge_<version>_amd64.deb
-#   make package-all       dist/Forge-Setup-<version>.exe and dist/forge-<version>-linux-x86_64.tar.gz
+#   make package-linux     dist/bracer-<version>-linux-x86_64.tar.gz (for site/install.sh)
+#   make package-deb       dist/bracer_<version>_amd64.deb
+#   make package-all       dist/Bracer-Setup-<version>.exe and dist/bracer-<version>-linux-x86_64.tar.gz
 
 CARGO  ?= cargo
 APP    := forge-app
@@ -27,7 +27,7 @@ endif
 
 # Linux builds made from Windows (through WSL2) go in their own folder so they never mix with the Windows ones.
 LINUX_TARGET_DIR ?= target-linux
-LINUX_NAME  := forge-$(VERSION)-linux-x86_64
+LINUX_NAME  := bracer-$(VERSION)-linux-x86_64
 LINUX_STAGE := dist/$(LINUX_NAME)
 # The Windows-style path of this folder, which `wsl --cd` wants.
 WIN_DIR := $(shell pwd -W 2>/dev/null || pwd)
@@ -45,7 +45,7 @@ help: ## List the available tasks
 	@echo ""
 	@echo "  Running on: $(HOST).  Version: $(VERSION)."
 
-run: ## Run Forge on a folder or file (PATH_ARG=...)
+run: ## Run Bracer on a folder or file (PATH_ARG=...)
 	$(CARGO) run -p $(APP) -- $(PATH_ARG)
 
 build: ## Build everything (dev profile)
@@ -54,7 +54,7 @@ build: ## Build everything (dev profile)
 release: ## Optimised build for this system (LTO, slow first time)
 	$(CARGO) build --release -p $(APP)
 
-release-windows: ## Optimised Windows build: target/release/forge.exe (run on Windows)
+release-windows: ## Optimised Windows build: target/release/bracer.exe (run on Windows)
 ifeq ($(HOST),windows)
 	$(CARGO) build --release -p $(APP)
 else
@@ -98,7 +98,7 @@ lint: ## Clippy, warnings as errors
 
 installer: package-windows ## Same as package-windows
 
-package-windows: ## Build dist/Forge-Setup-<version>.exe (Windows, needs Inno Setup 6)
+package-windows: ## Build dist/Bracer-Setup-<version>.exe (Windows, needs Inno Setup 6)
 ifeq ($(HOST),windows)
 	powershell -NoProfile -ExecutionPolicy Bypass -File installer/build.ps1
 else
@@ -106,21 +106,21 @@ else
 endif
 
 # The Linux package is a folder with the program, a desktop entry, the icon and an install script, as a .tar.gz.
-package-linux: release-linux ## Build dist/forge-<version>-linux-x86_64.tar.gz (needs a Linux build)
+package-linux: release-linux ## Build dist/bracer-<version>-linux-x86_64.tar.gz (needs a Linux build)
 	rm -rf "$(LINUX_STAGE)" && mkdir -p "$(LINUX_STAGE)" dist
 ifeq ($(HOST),windows)
-	cp "$(LINUX_TARGET_DIR)/release/forge" "$(LINUX_STAGE)/forge"
+	cp "$(LINUX_TARGET_DIR)/release/bracer" "$(LINUX_STAGE)/bracer"
 else
-	cp "target/release/forge" "$(LINUX_STAGE)/forge"
+	cp "target/release/bracer" "$(LINUX_STAGE)/bracer"
 endif
 	cp installer/linux/bracer.desktop installer/linux/install.sh assets/bracer-logo.svg README.md "$(LINUX_STAGE)/"
-	chmod +x "$(LINUX_STAGE)/forge" "$(LINUX_STAGE)/install.sh"
+	chmod +x "$(LINUX_STAGE)/bracer" "$(LINUX_STAGE)/install.sh"
 	tar -C dist -czf "dist/$(LINUX_NAME).tar.gz" "$(LINUX_NAME)"
 	cd dist && sha256sum "$(LINUX_NAME).tar.gz" > "$(LINUX_NAME).tar.gz.sha256"
 	rm -rf "$(LINUX_STAGE)"
 	@echo "Built dist/$(LINUX_NAME).tar.gz (and .sha256: upload both to the release; site/install.sh checks it)"
 
-package-deb: release-linux ## Build dist/forge_<version>_amd64.deb for Debian/Ubuntu (needs a Linux build and dpkg-deb)
+package-deb: release-linux ## Build dist/bracer_<version>_amd64.deb for Debian/Ubuntu (needs a Linux build and dpkg-deb)
 	sh installer/linux/build-deb.sh "$(VERSION)" target/release/forge dist
 	cd dist && sha256sum forge_$(VERSION)_*.deb > forge_$(VERSION).deb.sha256
 

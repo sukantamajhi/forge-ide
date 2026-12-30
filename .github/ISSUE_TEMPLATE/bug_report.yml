@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Forge does not work the way it should
+description: Something in Bracer does not work the way it should
 title: "[Bug]: "
 labels: ["bug", "needs-triage"]
 body:
@@ -20,7 +20,7 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      description: Numbered steps, starting from opening Forge. A small file or folder that shows it helps a lot (attach it, or paste its contents).
+      description: Numbered steps, starting from opening Bracer. A small file or folder that shows it helps a lot (attach it, or paste its contents).
       placeholder: |
         1. Open the folder ...
         2. Open the file ...
@@ -50,7 +50,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Forge version
+      label: Bracer version
       description: The installer's version or the release tag. If you built it yourself, give the commit (`git rev-parse --short HEAD`).
       placeholder: "0.1.0"
     validations:
@@ -67,7 +67,7 @@ body:
     id: hardware
     attributes:
       label: Graphics card and display
-      description: Forge draws on the GPU. Useful for drawing problems, slowness and a window that stays blank.
+      description: Bracer draws on the GPU. Useful for drawing problems, slowness and a window that stays blank.
       placeholder: "Intel UHD 620, one 1920x1080 display at 125% scaling"
   - type: input
     id: language-server
@@ -86,7 +86,7 @@ body:
     attributes:
       label: Output or screenshot
       description: |
-        Drag a screenshot in here. For crashes or odd behaviour, start Forge from a terminal (`forge.exe path\to\folder`) and paste what it prints.
+        Drag a screenshot in here. For crashes or odd behaviour, start Bracer from a terminal (`bracer.exe path\to\folder`) and paste what it prints.
         For slowness, set `FORGE_PROFILE=1` before starting it and paste a few of the `[prof]` lines.
       render: shell
   - type: checkboxes

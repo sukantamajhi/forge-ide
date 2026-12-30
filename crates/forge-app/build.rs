@@ -1,4 +1,4 @@
-//! Embeds the Forge icon in the Windows executable (file icon, taskbar, window).
+//! Embeds the Bracer icon in the Windows executable (file icon, taskbar, window).
 
 fn main() {
     println!("cargo:rerun-if-changed=bracer.rc");

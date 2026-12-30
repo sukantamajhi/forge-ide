@@ -2,7 +2,7 @@
 
 Status: **phases 1 and 2 are built** (see each for what is and is not covered); phase 3 is a plan. Open VSX and Node were assumed acceptable: the questions at the end were not answered, so
 confirm them before phase 2.
-The goal is to let a Forge user install and run VS Code extensions. "All of them" is
+The goal is to let a Bracer user install and run VS Code extensions. "All of them" is
 not reachable: the extension API is thousands of members, and parts of it (webviews,
 notebooks, the debugger UI, remote development) assume VS Code's own workbench. The plan
 therefore grows compatibility in layers, each one useful and testable on its own, and
@@ -13,7 +13,7 @@ measures progress against real extensions instead of against the API surface.
 Most of an extension is **declarative** (JSON and data files, no code runs). Only the
 `main` entry point needs a Node process.
 
-| Contribution | Needs Node? | Forge today |
+| Contribution | Needs Node? | Bracer today |
 | --- | --- | --- |
 | Color themes (`contributes.themes`: `colors` + `tokenColors`) | no | built-in themes only |
 | Language definitions and `language-configuration.json` (comments, brackets, auto-closing, indentation) | no | hard-coded per language |
@@ -26,10 +26,10 @@ Most of an extension is **declarative** (JSON and data files, no code runs). Onl
 ## Where extensions come from
 
 - **Open VSX** (open-vsx.org) is the supported registry. Microsoft's Marketplace terms
-  restrict its use to Microsoft's own products, so Forge must not use it.
+  restrict its use to Microsoft's own products, so Bracer must not use it.
 - **`.vsix` files** installed from disk (a `.vsix` is a zip with an `extension/` folder).
 - Installed under `%APPDATA%\Forge\extensions\<publisher>.<name>-<version>`, next to the
-  language servers Forge already installs into its own folder.
+  language servers Bracer already installs into its own folder.
 
 ## Phases
 
@@ -54,10 +54,10 @@ definitions, grammars, snippets and language configuration.
    "Extensions: Install from Open VSX..." commands (a search-and-pick overlay, like the
    Language Servers one).
 2. Theme loader: VS Code theme JSON (`colors`, `tokenColors`, `include`) mapped onto
-   Forge's `Theme` and `HighlightClass` set. Needs a scope-to-class mapping table; unknown
+   Bracer's `Theme` and `HighlightClass` set. Needs a scope-to-class mapping table; unknown
    scopes fall back to the nearest known parent scope.
 3. `language-configuration.json` drives comment toggling, bracket pairs, auto-closing
-   and indentation for languages Forge does not know.
+   and indentation for languages Bracer does not know.
 4. TextMate grammars through the `syntect` crate (pure-Rust regex backend), used for
    languages without a tree-sitter grammar. Tree-sitter stays the default where both
    exist. This is what makes arbitrary language extensions colorable.
@@ -69,7 +69,7 @@ Risks: the theme scope mapping is lossy; TextMate matching is slower than tree-s
 multi-cursor-style linked editing.
 
 Done when: a popular theme (e.g. a One Dark or Dracula port from Open VSX), a grammar-only
-extension for a language Forge lacks, and a snippet pack install and visibly work.
+extension for a language Bracer lacks, and a snippet pack install and visibly work.
 
 ### Phase 2: a Node extension host — built; two third-party extensions run (Dracula, Prettier)
 
@@ -91,10 +91,10 @@ The plan as written:
 Deliverable: extensions whose job is to start a language server (most language
 extensions) work.
 
-- A **Forge-owned `vscode` module written in JavaScript**, shipped with Forge and run by the
-  user's Node (Forge already requires Node for npm-installed servers). It is an
+- A **Bracer-owned `vscode` module written in JavaScript**, shipped with Bracer and run by the
+  user's Node (Bracer already requires Node for npm-installed servers). It is an
   independent implementation of the documented API, not VS Code's code.
-- The host process talks to Forge over JSON-RPC on stdio, the same transport as LSP, so
+- The host process talks to Bracer over JSON-RPC on stdio, the same transport as LSP, so
   `forge-lsp`'s framing is reused. One host process for all extensions, started lazily on
   the first activation event.
 - Activation: `onLanguage:*`, `workspaceContains:*`, `onCommand:*`, `*`,
@@ -106,7 +106,7 @@ extensions) work.
   `Range`/`Position`/`Selection`/`TextEdit`/`WorkspaceEdit`.
 - `vscode-languageclient` support: it is the library most extensions use to run a server.
   It needs `workspace`, `languages.register*Provider`, `window.createOutputChannel` and
-  file-watcher APIs. Forge can either satisfy that API or, for servers that need no
+  file-watcher APIs. Bracer can either satisfy that API or, for servers that need no
   extension-side logic, read the server command from the extension and launch it through
   the existing LSP manager.
 - Security: extensions are arbitrary code. First activation of an extension asks for
@@ -117,12 +117,12 @@ Risks: the API surface is large and behaviours are subtle (event ordering, `Text
 versioning, URI schemes). Mitigation is below: target real extensions, not the spec.
 
 Done when: a chosen set of real language extensions starts its server, shows diagnostics and
-completions in Forge, and survives a server crash.
+completions in Bracer, and survives a server crash.
 
 ### Phase 3: provider-based language features
 
 Extensions can register completion, hover, definition and similar providers in JavaScript
-instead of using a server. Forge asks the host over IPC and awaits the reply without
+instead of using a server. Bracer asks the host over IPC and awaits the reply without
 blocking the UI thread (the same request/poll pattern as `LspManager`). Needs cancellation
 and a latency budget so a slow extension cannot make typing feel slow: results arrive
 asynchronously, and a late completion list is dropped.
@@ -132,7 +132,7 @@ asynchronously, and a late completion list is dropped.
 Webviews (an embedded browser per extension), notebooks, the debug adapter UI, remote
 development (SSH, WSL, containers), live share, custom editors, the Chat/AI APIs, and tree
 views beyond a basic list. Each would be its own large project; extensions that depend on
-them will install but only partly work, and Forge will say which contributions it ignored.
+them will install but only partly work, and Bracer will say which contributions it ignored.
 
 ## Measuring compatibility
 
@@ -143,8 +143,8 @@ each extension and a scripted check that is run in CI where Node is available:
 - Phase 2: a minimal extension written for the tests (command + diagnostics + status bar),
   then two or three real language-client extensions chosen by the user.
 - A **compatibility report** command lists, for an installed extension, which contributions
-  and API calls Forge supports and which it ignored. Unimplemented API members throw a clear
-  "not supported by Forge" error instead of returning `undefined`.
+  and API calls Bracer supports and which it ignored. Unimplemented API members throw a clear
+  "not supported by Bracer" error instead of returning `undefined`.
 
 ## Decisions needed from you
 
@@ -153,7 +153,7 @@ each extension and a scripted check that is run in CI where Node is available:
 2. Which extensions matter most to you? They become the compatibility corpus and decide the
    Phase 2 API order.
 3. Is requiring Node.js on the machine acceptable for Phase 2? (The alternative, embedding a
-   JavaScript runtime in Forge, costs binary size and startup time and works against the
+   JavaScript runtime in Bracer, costs binary size and startup time and works against the
    speed goal.)
 
 ## Suggested order and size

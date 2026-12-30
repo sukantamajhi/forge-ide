@@ -1,4 +1,4 @@
-//! The real Dracula extension from Open VSX, loaded by Forge's own theme loader. Skipped when Open VSX is unreachable.
+//! The real Dracula extension from Open VSX, loaded by Bracer's own theme loader. Skipped when Open VSX is unreachable.
 
 use forge_core::vscode_theme::load_theme_file;
 use forge_ext_host::{openvsx, vsix::install_vsix};

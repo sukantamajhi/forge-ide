@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest something Forge should do, or do better
+description: Suggest something Bracer should do, or do better
 title: "[Feature]: "
 labels: ["enhancement", "needs-triage"]
 body:
@@ -18,7 +18,7 @@ body:
   - type: textarea
     id: proposal
     attributes:
-      label: What would you like Forge to do?
+      label: What would you like Bracer to do?
       description: How it should look and behave. Shortcuts, menu entries and settings if you have them in mind.
     validations:
       required: true
@@ -26,7 +26,7 @@ body:
     id: vscode
     attributes:
       label: How does VS Code (or another editor) do it?
-      description: Forge follows VS Code's behaviour and names where it can. A command name, a setting name or a screenshot is enough.
+      description: Bracer follows VS Code's behaviour and names where it can. A command name, a setting name or a screenshot is enough.
   - type: textarea
     id: alternatives
     attributes:

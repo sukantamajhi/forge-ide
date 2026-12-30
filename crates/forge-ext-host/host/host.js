@@ -1,6 +1,6 @@
 'use strict';
-// Forge's extension host: a Node process that loads VS Code extensions and runs them against
-// Forge's own `vscode` module (see vscode.js). It speaks one JSON object per line on
+// Bracer's extension host: a Node process that loads VS Code extensions and runs them against
+// Bracer's own `vscode` module (see vscode.js). It speaks one JSON object per line on
 // stdin/stdout; see crates/forge-ext-host/src/host.rs for the protocol.
 
 const fs = require('fs');
@@ -63,7 +63,7 @@ const hostApi = {
 };
 const vscode = require('./vscode.js')(hostApi);
 
-// `require('vscode')` inside an extension gives it Forge's module.
+// `require('vscode')` inside an extension gives it Bracer's module.
 const originalLoad = Module._load;
 Module._load = function load(request_, parent, isMain) {
   if (request_ === 'vscode') return vscode;
@@ -71,7 +71,7 @@ Module._load = function load(request_, parent, isMain) {
 };
 
 // Extensions written as ES modules say `import * as vscode from 'vscode'`, which `Module._load` never sees.
-// Node's synchronous module hooks (22.15+) can answer that import with a module that re-exports Forge's object.
+// Node's synchronous module hooks (22.15+) can answer that import with a module that re-exports Bracer's object.
 globalThis.__forgeVscode = vscode;
 const ESM_VSCODE_URL = 'forge-vscode:vscode';
 const esmHooksAvailable = typeof Module.registerHooks === 'function';
@@ -79,7 +79,7 @@ if (esmHooksAvailable) {
   const identifier = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
   const reserved = new Set(['default', 'await', 'yield', 'let', 'static', 'enum', 'implements', 'package', 'protected', 'interface', 'private', 'public']);
   // A named ES import must exist when the module links, or the whole extension fails with a SyntaxError. So the module
-  // given to each importer exports every name Forge has plus every name that importer asks for (missing ones are
+  // given to each importer exports every name Bracer has plus every name that importer asks for (missing ones are
   // `undefined`, and fail where they are used, not at load).
   const importedNames = (parentUrl) => {
     const names = new Set();
@@ -94,7 +94,7 @@ if (esmHooksAvailable) {
           if (identifier.test(name)) names.add(name);
         }
       }
-    } catch (e) { /* the file cannot be read: only Forge's own names are exported */ }
+    } catch (e) { /* the file cannot be read: only Bracer's own names are exported */ }
     return names;
   };
   const esmSource = (parentUrl) => {
@@ -255,7 +255,7 @@ const input = readline.createInterface({ input: process.stdin, crlfDelay: Infini
 input.on('line', (line) => {
   if (!line.trim()) return;
   let message;
-  try { message = JSON.parse(line); } catch (error) { log('error', `bad message from Forge: ${error.message}`); return; }
+  try { message = JSON.parse(line); } catch (error) { log('error', `bad message from Bracer: ${error.message}`); return; }
   handle(message);
 });
 input.on('close', () => process.exit(0));

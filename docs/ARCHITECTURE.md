@@ -1,6 +1,6 @@
-# Forge architecture
+# Bracer architecture
 
-Forge is an original Rust code editor. It targets the same *category* of product as
+Bracer is an original Rust code editor. It targets the same *category* of product as
 VS Code (project editor with LSP and extensions) but shares no code, name, icons or
 branding with it. Performance goal: Zed-class latency, via a GPU-rendered UI (GPUI),
 a rope text buffer, and no per-keystroke JavaScript on the hot path.
@@ -21,7 +21,7 @@ was executed.
 | IPC channel names, per-feature wiring, and renderer internals are **unknown** | REA analysis was partial (6 sources analyzed; semantic graph hit its 100k unknown ceiling) | unknown |
 
 REA coverage is partial, so everything below beyond the table is design, not
-reverse-engineered fact. VS Code's own source is MIT-licensed upstream, but Forge is
+reverse-engineered fact. VS Code's own source is MIT-licensed upstream, but Bracer is
 written independently and does not copy it.
 
 ## Design
@@ -29,7 +29,7 @@ written independently and does not copy it.
 Process model (chosen to keep the UI thread free of language/extension work):
 
 ```
-forge (GPUI app, UI + rendering thread)
+bracer (GPUI app, UI + rendering thread)
  ├─ forge-text      rope buffer, multi-cursor selections, undo/redo      (in-process)
  ├─ forge-syntax    tree-sitter incremental parse, highlight spans, folds, expand-selection (in-process)
  ├─ forge-core      UI-free editor logic: commands + keymap, folds, find, fuzzy, input, search, terminal, settings, themes
@@ -49,7 +49,7 @@ Crates:
 - `forge-ext-host`: VS Code extension manifests (`package.json`: `contributes` themes, languages,
   grammars, snippets; `main`, `activationEvents`), `.vsix` install and uninstall, and an Open VSX client
   (search, lookup, download with SHA-256 check, https and open-vsx.org only). Running an extension's
-  code runs in a Node child process (`host/host.js` plus Forge's own `host/vscode.js`, compiled into the binary and
+  code runs in a Node child process (`host/host.js` plus Bracer's own `host/vscode.js`, compiled into the binary and
   written out at start) that speaks one JSON object per line over stdio. Rust side: `ExtHost` (reader and writer
   threads, request/response matching), activation rules, configuration defaults.
 - `forge-app`: GPUI window, file tree, tabs, editor view.
@@ -62,7 +62,7 @@ Crates:
 | LSP client: framing, non-blocking initialize, typed diagnostics/completion/definition, server-request replies, progress | implemented; unit-tested and tested against a real rust-analyzer (diagnostics, definition, completion, incremental `didChange`) |
 | LSP in the editor: incremental sync, diagnostics underlines, completion popup, go-to-definition (F12 / Ctrl+click) | implemented and observed in a real window with rust-analyzer. Ctrl+Space and keyboard accept (Enter/Tab) were not driven end to end |
 | Extensions, phase one (declarative): manifest + `package.nls.json`, `.vsix` install (zip-slip, size and entry limits, atomic replace), Open VSX search/lookup/download, uninstall | implemented, unit-tested; a real download, checksum, install and uninstall of `dracula-theme.theme-dracula` is an automated test (skipped offline) and was driven in a real window |
-| VS Code color themes: JSONC, `include`, alpha colors, TextMate scope rules mapped to Forge's token classes | implemented (`forge-core::vscode_theme`), unit-tested; the real Dracula theme applied in a real window |
+| VS Code color themes: JSONC, `include`, alpha colors, TextMate scope rules mapped to Bracer's token classes | implemented (`forge-core::vscode_theme`), unit-tested; the real Dracula theme applied in a real window |
 | Extension languages and `language-configuration.json` (detection by name, glob, extension; comment tokens) | implemented (`forge-core::ext_lang`), unit-tested; comment toggling observed for GraphQL. Brackets, auto-closing pairs and first-line detection are read or ignored, not used |
 | TextMate grammars (`forge-syntax::textmate` on `irosashi`): lazy per-line tokenizing with saved state, scopes mapped to token classes | implemented, unit-tested (state across lines, edits equal a fresh tokenization, char columns); a real grammar-only extension (GraphQL, from Open VSX) colored a file in a real window. JSON grammars only |
 | Snippets (`forge-core::snippet`, `forge-app::snippet_support`): VS Code syntax, Tab expansion, tab stops that follow edits, mirrors, an insert command | implemented, unit-tested (syntax) and observed in a real window (expansion, typing into placeholders, Tab through stops, mirrored editing). No completion-popup entries, no choice menu |

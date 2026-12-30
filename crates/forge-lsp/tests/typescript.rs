@@ -1,5 +1,5 @@
 //! End-to-end check against the real typescript-language-server on a `.tsx` file.
-//! Skipped unless Forge's "Language Servers: Manage and Install..." has installed it.
+//! Skipped unless Bracer's "Language Servers: Manage and Install..." has installed it.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};

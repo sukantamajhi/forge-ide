@@ -30,20 +30,20 @@ pub struct Theme {
     syntax: [u32; 14],
 }
 
-pub const THEME_NAMES: &[&str] = &["Forge Dark", "Forge Light", "Forge High Contrast"];
+pub const THEME_NAMES: &[&str] = &["Bracer Dark", "Bracer Light", "Bracer High Contrast"];
 
 impl Theme {
     pub fn by_name(name: &str) -> Self {
         match name {
-            "Forge Light" => Self::light(),
-            "Forge High Contrast" => Self::high_contrast(),
+            "Bracer Light" => Self::light(),
+            "Bracer High Contrast" => Self::high_contrast(),
             _ => Self::dark(),
         }
     }
 
     pub fn dark() -> Self {
         Self {
-            name: "Forge Dark".to_owned(),
+            name: "Bracer Dark".to_owned(),
             bg: 0x14161b,
             sidebar: 0x1a1d24,
             tab_active: 0x20242c,
@@ -75,7 +75,7 @@ impl Theme {
 
     pub fn light() -> Self {
         Self {
-            name: "Forge Light".to_owned(),
+            name: "Bracer Light".to_owned(),
             bg: 0xfafafa,
             sidebar: 0xeeeff2,
             tab_active: 0xfafafa,
@@ -107,7 +107,7 @@ impl Theme {
 
     pub fn high_contrast() -> Self {
         Self {
-            name: "Forge High Contrast".to_owned(),
+            name: "Bracer High Contrast".to_owned(),
             bg: 0x000000,
             sidebar: 0x000000,
             tab_active: 0x1a1a1a,
@@ -175,7 +175,7 @@ mod tests {
         for name in THEME_NAMES {
             assert_eq!(Theme::by_name(name).name, *name);
         }
-        assert_eq!(Theme::by_name("nope").name, "Forge Dark");
+        assert_eq!(Theme::by_name("nope").name, "Bracer Dark");
     }
 
     #[test]

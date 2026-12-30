@@ -1326,7 +1326,7 @@ hint: something
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         git_ok(&dir, &["init", "-q", "-b", "main"]);
-        for (k, v) in [("user.name", "Forge Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false"), ("core.autocrlf", "false")] {
+        for (k, v) in [("user.name", "Bracer Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false"), ("core.autocrlf", "false")] {
             git_ok(&dir, &["config", k, v]);
         }
         Some(dir)
@@ -1372,7 +1372,7 @@ hint: something
         let _ = std::fs::remove_dir_all(&clone);
         let out = Command::new("git").arg("clone").arg("-q").arg(&origin).arg(&clone).output().expect("git runs");
         assert!(out.status.success(), "clone failed: {}", String::from_utf8_lossy(&out.stderr));
-        for (k, v) in [("user.name", "Forge Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false"), ("core.autocrlf", "false")] {
+        for (k, v) in [("user.name", "Bracer Test"), ("user.email", "test@example.com"), ("commit.gpgsign", "false"), ("core.autocrlf", "false")] {
             git_ok(&clone, &["config", k, v]);
         }
         // The clone is on main, which does not have feature.txt; diverge it so the pull must merge.
@@ -1493,7 +1493,7 @@ hint: something
 
         // Blame: a committed line is attributed; an edited one is not committed yet.
         let committed = blame_line(&dir, "f.txt", 1).unwrap();
-        assert_eq!((committed.author.as_str(), committed.summary.as_str(), committed.uncommitted), ("Forge Test", "init", false));
+        assert_eq!((committed.author.as_str(), committed.summary.as_str(), committed.uncommitted), ("Bracer Test", "init", false));
         assert!(blame_line(&dir, "f.txt", 2).unwrap().uncommitted);
 
         // Discard restores unstaged edits only.

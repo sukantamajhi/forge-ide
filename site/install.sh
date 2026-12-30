@@ -1,15 +1,15 @@
 #!/bin/sh
-# Forge installer for Linux. Run it straight from the web:
+# Bracer installer for Linux. Run it straight from the web:
 #
 #   curl -fsSL https://<your-site>/install.sh | sh
 #
-# It downloads the Forge release for this machine from GitHub, checks it, and installs it for the current user
+# It downloads the Bracer release for this machine from GitHub, checks it, and installs it for the current user
 # (no root needed): the program into ~/.local/bin, the icon and launcher into ~/.local/share, and ~/.local/bin
-# onto your PATH. It also looks for the system libraries Forge needs and, if any are missing, tells you the
+# onto your PATH. It also looks for the system libraries Bracer needs and, if any are missing, tells you the
 # command for your distribution's package manager (or runs it for you with FORGE_INSTALL_DEPS=1).
 #
 # Options (pass after `sh -s --` when piping):
-#   --uninstall            remove Forge (settings in ~/.config/forge are kept)
+#   --uninstall            remove Bracer (settings in ~/.config/forge are kept)
 #   --version <x.y.z>      install that version instead of the latest      (or FORGE_VERSION=x.y.z)
 #   --install-deps         install missing system libraries with sudo      (or FORGE_INSTALL_DEPS=1)
 #   --help
@@ -32,12 +32,12 @@ have() { command -v "$1" >/dev/null 2>&1; }
 
 usage() {
   cat <<'EOF_USAGE'
-Forge installer for Linux.
+Bracer installer for Linux.
   curl -fsSL https://<your-site>/install.sh | sh
   curl -fsSL https://<your-site>/install.sh | sh -s -- [options]
 
 Options:
-  --uninstall          remove Forge (settings in ~/.config/forge are kept)
+  --uninstall          remove Bracer (settings in ~/.config/forge are kept)
   --version <x.y.z>    install that version instead of the latest   (FORGE_VERSION)
   --install-deps       install missing system libraries with sudo   (FORGE_INSTALL_DEPS=1)
   -h, --help           this text
@@ -60,7 +60,7 @@ VERSION="${VERSION#v}"
 
 # ---- what machine is this -------------------------------------------------------------------------------------
 
-[ "$(uname -s)" = "Linux" ] || die "this installer is for Linux. On Windows, download Forge-Setup from https://github.com/$REPO/releases"
+[ "$(uname -s)" = "Linux" ] || die "this installer is for Linux. On Windows, download Bracer-Setup from https://github.com/$REPO/releases"
 
 case "$(uname -m)" in
   x86_64|amd64) ARCH=x86_64 ;;
@@ -68,9 +68,9 @@ case "$(uname -m)" in
   *) die "unsupported CPU architecture: $(uname -m)" ;;
 esac
 
-# Forge is built against glibc; musl systems (Alpine, Void-musl) cannot run it.
+# Bracer is built against glibc; musl systems (Alpine, Void-musl) cannot run it.
 if have ldd && ldd --version 2>&1 | grep -qi musl; then
-  die "this system uses musl libc; Forge needs glibc. Use a glibc distribution, or build Forge from source."
+  die "this system uses musl libc; Bracer needs glibc. Use a glibc distribution, or build Bracer from source."
 fi
 
 # Distribution family, from /etc/os-release (ID and ID_LIKE), used to name packages.
@@ -107,7 +107,7 @@ fi
 fetch() {
   if have curl; then curl -fsSL --retry 3 -o "$2" "$1"
   elif have wget; then wget -q -O "$2" "$1"
-  else die "need curl or wget to download Forge"
+  else die "need curl or wget to download Bracer"
   fi
 }
 
@@ -115,11 +115,11 @@ fetch() {
 final_url() {
   if have curl; then curl -fsSL -o /dev/null -w '%{url_effective}' "$1"
   elif have wget; then wget -q --spider -S --max-redirect=5 "$1" 2>&1 | sed -n 's/^ *[Ll]ocation: *//p' | tail -n 1 | tr -d '\r'
-  else die "need curl or wget to download Forge"
+  else die "need curl or wget to download Bracer"
   fi
 }
 
-TMP=$(mktemp -d "${TMPDIR:-/tmp}/forge-install.XXXXXX")
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/bracer-install.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
 # Get the release package unpacked into $TMP/pkg and print nothing. Sets PKG to its folder.
@@ -127,30 +127,30 @@ get_package() {
   tarball="${FORGE_TARBALL:-}"
   if [ -z "$tarball" ]; then
     if [ -z "$VERSION" ]; then
-      say "Looking up the latest Forge release..."
+      say "Looking up the latest Bracer release..."
       tag=$(final_url "https://github.com/$REPO/releases/latest" | sed -n 's|.*/tag/||p')
       [ -n "$tag" ] || die "could not find the latest release of $REPO (is there a published release?)"
       VERSION="${tag#v}"
     fi
-    name="forge-$VERSION-linux-$ARCH"
+    name="bracer-$VERSION-linux-$ARCH"
     url="https://github.com/$REPO/releases/download/v$VERSION/$name.tar.gz"
-    say "Downloading Forge $VERSION for Linux ($ARCH)..."
-    fetch "$url" "$TMP/forge.tar.gz" || die "could not download $url
+    say "Downloading Bracer $VERSION for Linux ($ARCH)..."
+    fetch "$url" "$TMP/bracer.tar.gz" || die "could not download $url
 There may be no Linux build for $ARCH of version $VERSION. See https://github.com/$REPO/releases"
-    tarball="$TMP/forge.tar.gz"
+    tarball="$TMP/bracer.tar.gz"
     verify_checksum "$url" "$tarball"
   fi
   mkdir -p "$TMP/pkg"
   tar -xzf "$tarball" -C "$TMP/pkg" || die "the download is not a valid archive"
   # The archive holds one folder; take the one that has install.sh in it.
   PKG=$(dirname "$(find "$TMP/pkg" -name install.sh -type f | head -n 1)")
-  [ -f "$PKG/forge" ] && [ -f "$PKG/install.sh" ] || die "the archive does not look like a Forge package"
+  [ -f "$PKG/bracer" ] && [ -f "$PKG/install.sh" ] || die "the archive does not look like a Bracer package"
 }
 
 # Compare against the .sha256 file published beside the archive. Skipped, with a note, when there is none.
 verify_checksum() {
-  if fetch "$1.sha256" "$TMP/forge.sha256" 2>/dev/null; then
-    want=$(awk '{print $1; exit}' "$TMP/forge.sha256")
+  if fetch "$1.sha256" "$TMP/bracer.sha256" 2>/dev/null; then
+    want=$(awk '{print $1; exit}' "$TMP/bracer.sha256")
     if have sha256sum; then got=$(sha256sum "$2" | awk '{print $1}')
     elif have shasum; then got=$(shasum -a 256 "$2" | awk '{print $1}')
     else warn "no sha256sum here, so the download was not verified"; return 0
@@ -215,7 +215,7 @@ check_libraries() {
   missing=""
   # What the program is linked against, as the dynamic linker sees it.
   if have ldd; then
-    missing=$(ldd "$PKG/forge" 2>/dev/null | sed -n 's/^[[:space:]]*\(lib[^ ]*\) => not found.*/\1/p')
+    missing=$(ldd "$PKG/bracer" 2>/dev/null | sed -n 's/^[[:space:]]*\(lib[^ ]*\) => not found.*/\1/p')
   fi
   # Loaded at run time rather than linked, so ldd cannot see them.
   for lib in libvulkan.so.1; do
@@ -231,7 +231,7 @@ check_libraries() {
   done
   pkgs=$(printf '%s\n' $pkgs | sort -u | tr '\n' ' ' | sed 's/ $//')
 
-  warn "Forge needs system libraries that are not installed on $DISTRO:"
+  warn "Bracer needs system libraries that are not installed on $DISTRO:"
   for lib in $missing; do say "  - $lib" >&2; done
   if [ -n "$pkgs" ] && cmd=$(install_command $pkgs); then
     if [ -n "$INSTALL_DEPS" ]; then
@@ -263,4 +263,4 @@ check_libraries
 # The package's own installer puts the files in place and adds ~/.local/bin to the PATH.
 sh "$PKG/install.sh"
 say ""
-say "Done. Start Forge from your applications menu, or run 'forge .' in a project folder."
+say "Done. Start Bracer from your applications menu, or run 'bracer .' in a project folder."

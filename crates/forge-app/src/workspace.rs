@@ -605,7 +605,7 @@ pub(crate) enum ItemAction {
     GitRebaseFrom(usize),
     GitCherryPickCommit(usize),
     GitRevertCommit(usize),
-    /// Open this folder (a submodule or worktree) in a new Forge window.
+    /// Open this folder (a submodule or worktree) in a new Bracer window.
     OpenFolder(std::path::PathBuf),
     /// Open this folder in this window (Open Recent).
     OpenRecent(std::path::PathBuf),
@@ -687,7 +687,7 @@ pub(crate) struct ExtDetail {
     pub publisher: String,
     pub version: String,
     pub description: String,
-    /// What Forge can use from it, for an installed extension.
+    /// What Bracer can use from it, for an installed extension.
     pub summary: Option<String>,
     /// Present when it came from Open VSX, so it can be installed from the page.
     pub listing: Option<forge_ext_host::openvsx::Listing>,
@@ -826,7 +826,7 @@ pub(crate) struct Workspace {
 
     pub settings: Settings,
     pub theme: Theme,
-    /// The extension icon theme drawing file icons; `None` means Forge's own letter badges.
+    /// The extension icon theme drawing file icons; `None` means Bracer's own letter badges.
     pub icon_theme: Option<forge_core::icon_theme::IconTheme>,
     /// The product icon theme must be (re)loaded before the next frame: fonts need the app context.
     pub product_dirty: bool,
@@ -1699,7 +1699,7 @@ impl Workspace {
         self.open_untitled(n, cx);
     }
 
-    /// The untitled tab called `name` (`Untitled-3`) again, as it was when Forge closed; a new number if taken.
+    /// The untitled tab called `name` (`Untitled-3`) again, as it was when Bracer closed; a new number if taken.
     pub fn new_untitled_named(&mut self, name: &str, cx: &mut Context<Self>) {
         let wanted = name.strip_prefix("Untitled-").and_then(|n| n.parse::<usize>().ok());
         match wanted.filter(|n| !self.docs.iter().any(|d| d.untitled && d.title.as_deref() == Some(format!("Untitled-{n}").as_str()))) {
@@ -2149,7 +2149,7 @@ impl Workspace {
     pub fn lsp_unavailable_reason(&self) -> String {
         let Some(doc) = self.active_doc() else { return "no file is open".to_owned() };
         match doc.language {
-            None => "Forge does not recognise this file type".to_owned(),
+            None => "Bracer does not recognise this file type".to_owned(),
             Some(language) => self.lsp.unavailable_reason(language),
         }
     }

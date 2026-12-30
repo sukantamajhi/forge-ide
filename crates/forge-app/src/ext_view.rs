@@ -526,7 +526,7 @@ impl Workspace {
                             .child(div().text_color(rgb(t.dim)).child(format!("{}  ·  {}", d.publisher, d.id)))
                             .child(div().child(d.description.clone()))
                             .child(div().flex().flex_row().flex_wrap().gap_x_4().text_xs().text_color(rgb(t.dim)).children(facts))
-                            .children(d.summary.as_ref().map(|s| div().text_xs().text_color(rgb(t.dim)).child(format!("Forge uses: {s}"))))
+                            .children(d.summary.as_ref().map(|s| div().text_xs().text_color(rgb(t.dim)).child(format!("Bracer uses: {s}"))))
                             .children((!d.info.categories.is_empty()).then(|| {
                                 div().flex().flex_row().flex_wrap().gap_1().pt_1().children(d.info.categories.iter().map(|c| div().px_2().py(rems(0.125)).rounded_full().bg(rgb(t.tab_active)).text_xs().child(c.clone())))
                             }))

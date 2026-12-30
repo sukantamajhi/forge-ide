@@ -305,7 +305,7 @@ pub fn card_key(actions: &[CardAction], key: &str) -> Option<usize> {
     }
 }
 
-/// The events in one line of the program's output (none for lines Forge has no use for).
+/// The events in one line of the program's output (none for lines Bracer has no use for).
 pub fn parse_line(line: &str) -> Vec<Event> {
     let Ok(v) = serde_json::from_str::<Value>(line.trim()) else { return Vec::new() };
     let str_of = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();

@@ -1,6 +1,6 @@
-# Forge in containers.
+# Bracer in containers.
 #
-#   docker compose run --rm package-linux              build dist/forge-<version>-linux-x86_64.tar.gz and dist/forge_<version>_amd64.deb
+#   docker compose run --rm package-linux              build dist/bracer-<version>-linux-x86_64.tar.gz and dist/bracer_<version>_amd64.deb
 #   docker compose up site                             the landing page at http://localhost:8080
 #   docker compose --profile windows run --rm package-windows
 #                                                      the Windows installer (Windows host with Windows containers only)

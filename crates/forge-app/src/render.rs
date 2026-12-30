@@ -586,7 +586,7 @@ impl Workspace {
             .items_center()
             .justify_center()
             .child(mark)
-            .child(div().mt_4().text_3xl().text_color(rgb(t.text)).child("Forge"))
+            .child(div().mt_4().text_3xl().text_color(rgb(t.text)).child("Bracer"))
             .child(div().mt_1().text_sm().text_color(rgb(t.dim)).child("A fast, GPU-rendered code editor"))
             .child(list)
     }

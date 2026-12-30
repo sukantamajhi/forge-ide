@@ -1,4 +1,4 @@
-//! What to bring back when Forge is opened again: for each folder, the files that were open in the
+//! What to bring back when Bracer is opened again: for each folder, the files that were open in the
 //! first editor group (in tab order), which one was active, and where the caret was in each; and the
 //! last folder opened. Kept in `session.json` beside `settings.json`. A missing or damaged file just
 //! means starting empty.

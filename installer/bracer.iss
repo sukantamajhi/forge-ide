@@ -1,22 +1,22 @@
-; Forge installer (Inno Setup 6). Build with installer\build.ps1.
-; Installs for the current user only (no admin prompt) to %LOCALAPPDATA%\Programs\Forge.
+; Bracer installer (Inno Setup 6). Build with installer\build.ps1.
+; Installs for the current user only (no admin prompt) to %LOCALAPPDATA%\Programs\Bracer.
 
-#define AppName "Forge"
+#define AppName "Bracer"
 #define AppVersion "0.2.0"
-#define AppExe "forge.exe"
+#define AppExe "bracer.exe"
 
 [Setup]
 AppId={{6E1B7C52-3F0A-4D1E-9C55-4F0B7A2E8D31}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Forge
+AppPublisher=Bracer
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
-OutputBaseFilename=Forge-Setup-{#AppVersion}
+OutputBaseFilename=Bracer-Setup-{#AppVersion}
 SetupIconFile=..\assets\bracer.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
@@ -35,12 +35,12 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
-Name: "contextfiles"; Description: "Add ""Open with Forge"" action to the file context menu"; GroupDescription: "Other:"
-Name: "contextfolders"; Description: "Add ""Open with Forge"" action to the folder context menu"; GroupDescription: "Other:"
-Name: "addtopath"; Description: "Add to PATH (so you can run ""forge ."" from a terminal)"; GroupDescription: "Other:"
+Name: "contextfiles"; Description: "Add ""Open with Bracer"" action to the file context menu"; GroupDescription: "Other:"
+Name: "contextfolders"; Description: "Add ""Open with Bracer"" action to the folder context menu"; GroupDescription: "Other:"
+Name: "addtopath"; Description: "Add to PATH (so you can run ""bracer ."" from a terminal)"; GroupDescription: "Other:"
 
 [Files]
-Source: "..\target\release\forge.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\target\release\bracer.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\assets\bracer.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
@@ -48,18 +48,18 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
-; Right-click a file: Open with Forge
-Root: HKA; Subkey: "Software\Classes\*\shell\OpenWithForge"; ValueType: string; ValueName: ""; ValueData: "Open with Forge"; Flags: uninsdeletekey; Tasks: contextfiles
-Root: HKA; Subkey: "Software\Classes\*\shell\OpenWithForge"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"""; Tasks: contextfiles
-Root: HKA; Subkey: "Software\Classes\*\shell\OpenWithForge\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: contextfiles
-; Right-click a folder: Open with Forge
-Root: HKA; Subkey: "Software\Classes\Directory\shell\OpenWithForge"; ValueType: string; ValueName: ""; ValueData: "Open with Forge"; Flags: uninsdeletekey; Tasks: contextfolders
-Root: HKA; Subkey: "Software\Classes\Directory\shell\OpenWithForge"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"""; Tasks: contextfolders
-Root: HKA; Subkey: "Software\Classes\Directory\shell\OpenWithForge\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: contextfolders
+; Right-click a file: Open with Bracer
+Root: HKA; Subkey: "Software\Classes\*\shell\OpenWithBracer"; ValueType: string; ValueName: ""; ValueData: "Open with Bracer"; Flags: uninsdeletekey; Tasks: contextfiles
+Root: HKA; Subkey: "Software\Classes\*\shell\OpenWithBracer"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"""; Tasks: contextfiles
+Root: HKA; Subkey: "Software\Classes\*\shell\OpenWithBracer\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: contextfiles
+; Right-click a folder: Open with Bracer
+Root: HKA; Subkey: "Software\Classes\Directory\shell\OpenWithBracer"; ValueType: string; ValueName: ""; ValueData: "Open with Bracer"; Flags: uninsdeletekey; Tasks: contextfolders
+Root: HKA; Subkey: "Software\Classes\Directory\shell\OpenWithBracer"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"""; Tasks: contextfolders
+Root: HKA; Subkey: "Software\Classes\Directory\shell\OpenWithBracer\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: contextfolders
 ; Right-click the empty space inside a folder window
-Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OpenWithForge"; ValueType: string; ValueName: ""; ValueData: "Open with Forge"; Flags: uninsdeletekey; Tasks: contextfolders
-Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OpenWithForge"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"""; Tasks: contextfolders
-Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OpenWithForge\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%V"""; Tasks: contextfolders
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OpenWithBracer"; ValueType: string; ValueName: ""; ValueData: "Open with Bracer"; Flags: uninsdeletekey; Tasks: contextfolders
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OpenWithBracer"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExe}"""; Tasks: contextfolders
+Root: HKA; Subkey: "Software\Classes\Directory\Background\shell\OpenWithBracer\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%V"""; Tasks: contextfolders
 ; Listed in the "Open with" dialog for any file
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\{#AppExe}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""

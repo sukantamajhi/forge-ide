@@ -1,4 +1,4 @@
-// A small extension for testing Forge's extension host: it flags a marker word, keeps a
+// A small extension for testing Bracer's extension host: it flags a marker word, keeps a
 // status bar count, and offers commands. It uses only the public `vscode` API.
 const vscode = require('vscode');
 

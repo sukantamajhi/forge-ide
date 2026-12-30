@@ -204,7 +204,7 @@ commands! {
     RefreshExplorer, "workbench.files.action.refreshFilesExplorer", "Refresh Explorer", [];
     NewWindow, "workbench.action.newWindow", "New Window", ["ctrl+shift+n"];
     Quit, "workbench.action.quit", "Exit", ["alt+f4"];
-    ShowAbout, "workbench.action.showAbout", "About Forge", [];
+    ShowAbout, "workbench.action.showAbout", "About Bracer", [];
 
     Fold, "editor.fold", "Fold", ["ctrl+shift+["];
     Unfold, "editor.unfold", "Unfold", ["ctrl+shift+]"];

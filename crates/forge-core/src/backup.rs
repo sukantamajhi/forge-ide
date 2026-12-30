@@ -1,5 +1,5 @@
 //! Hot exit: what is in files that have unsaved changes (and in untitled files), kept beside `session.json` so
-//! that closing Forge, or a crash, loses nothing. One file per folder, rewritten as the edits change, removed
+//! that closing Bracer, or a crash, loses nothing. One file per folder, rewritten as the edits change, removed
 //! when nothing is unsaved.
 
 use std::path::{Path, PathBuf};

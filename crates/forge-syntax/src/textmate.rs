@@ -1,9 +1,9 @@
 //! TextMate grammars, the format VS Code extensions ship, as a second highlighting backend.
 //!
-//! Tree-sitter remains the default for the languages Forge bundles. A grammar contributed by
+//! Tree-sitter remains the default for the languages Bracer bundles. A grammar contributed by
 //! an extension is tokenized line by line with `irosashi` (a port of vscode-textmate), and
 //! each token's scope stack (`source.ts meta.block keyword.control`) is mapped onto
-//! Forge's [`HighlightClass`] so it takes its colors from the active theme like everything else.
+//! Bracer's [`HighlightClass`] so it takes its colors from the active theme like everything else.
 //!
 //! The state at the end of every line is kept, so an edit re-tokenizes only from the changed line,
 //! and lines are tokenized lazily, only as far as the viewport needs.

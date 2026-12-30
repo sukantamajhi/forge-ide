@@ -328,7 +328,7 @@ impl Workspace {
                     cx.quit();
                 }
             }
-            ShowAbout => self.set_status(format!("Forge {}: a GPU-rendered code editor built on GPUI", env!("CARGO_PKG_VERSION"))),
+            ShowAbout => self.set_status(format!("Bracer {}: a GPU-rendered code editor built on GPUI", env!("CARGO_PKG_VERSION"))),
             ReopenClosedTab => self.reopen_closed_tab(cx),
             NavigateBack => self.navigate(false, cx),
             NavigateForward => self.navigate(true, cx),

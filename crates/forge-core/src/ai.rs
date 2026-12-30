@@ -1,6 +1,6 @@
 //! AI-assisted commit messages: turn a staged diff into a one-line subject with an OpenAI-style
 //! Chat Completions API. Two providers speak it: OpenAI itself, and Google's Gemini through its
-//! OpenAI-compatible endpoint. HTTP goes through `curl`, like the rest of Forge. A key comes from
+//! OpenAI-compatible endpoint. HTTP goes through `curl`, like the rest of Bracer. A key comes from
 //! the provider's environment variable or the encrypted saved key, and is handed to curl on stdin,
 //! so it never appears on a command line.
 //!

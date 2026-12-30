@@ -1,4 +1,4 @@
-//! Drives the real js-debug adapter (downloaded into Forge's server folder): launch a Node script,
+//! Drives the real js-debug adapter (downloaded into Bracer's server folder): launch a Node script,
 //! follow the child session js-debug asks for, stop at a breakpoint, read variables, continue.
 //! Skipped when Node or the adapter is not installed.
 
@@ -79,7 +79,7 @@ fn real_js_debug_stops_at_a_breakpoint_in_a_node_script() {
     let rx = parent.request("initialize", init.clone()).unwrap();
     wait_response(&parent, &mut parent_heard, &rx).unwrap();
     let _launch = parent
-        .request("launch", json!({ "type": "pwa-node", "request": "launch", "name": "Forge", "program": program, "cwd": dir, "console": "internalConsole", "runtimeExecutable": node, "skipFiles": ["<node_internals>/**"] }))
+        .request("launch", json!({ "type": "pwa-node", "request": "launch", "name": "Bracer", "program": program, "cwd": dir, "console": "internalConsole", "runtimeExecutable": node, "skipFiles": ["<node_internals>/**"] }))
         .unwrap();
     wait_event(&parent, &mut parent_heard, "initialized");
     let rx = parent.request("configurationDone", json!({})).unwrap();

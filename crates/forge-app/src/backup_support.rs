@@ -54,7 +54,7 @@ impl Workspace {
         }
     }
 
-    /// Bring back what was unsaved when Forge last closed in this folder.
+    /// Bring back what was unsaved when Bracer last closed in this folder.
     pub fn restore_backups(&mut self, cx: &mut Context<Self>) {
         let backups = backup::load(self.root());
         let mut restored = 0;

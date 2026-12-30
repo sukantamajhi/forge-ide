@@ -16,7 +16,7 @@ Developers who live in an editor all day and are willing to try an early-stage o
 
 ## Product Purpose
 
-Forge is an original, GPU-rendered code editor written in Rust on GPUI, aiming for Zed-class responsiveness with VS Code-style editing. Success for the landing page: a visitor understands what Forge is and what it already does, and takes one of three actions: download the Windows installer, star or read the repo, or join an early-access list.
+Bracer is an original, GPU-rendered code editor written in Rust on GPUI, aiming for Zed-class responsiveness with VS Code-style editing. Success for the landing page: a visitor understands what Bracer is and what it already does, and takes one of three actions: download the Windows installer, star or read the repo, or join an early-access list.
 
 ## Positioning
 
@@ -24,7 +24,7 @@ A native Rust/GPUI editor that still installs VS Code extensions from Open VSX a
 
 ## Operating Context
 
-Windows 10/11. Per-user installer (no admin), Start menu entry, optional "Open with Forge" and PATH. Settings in `%APPDATA%\Forge`. Unsigned installer (SmartScreen may warn).
+Windows 10/11. Per-user installer (no admin), Start menu entry, optional "Open with Bracer" and PATH. Settings in `%APPDATA%\Forge`. Unsigned installer (SmartScreen may warn).
 
 ## Capabilities and Constraints
 
@@ -32,11 +32,11 @@ Documented in README.md: multi-cursor and VS Code-style editing, find/replace an
 
 ## Brand Commitments
 
-Name: Forge. Logo: `assets/bracer-logo.svg` (lines of code with an orange line and a text caret on a dark tile); icon `assets/bracer.ico`. Repository: https://github.com/sukantamajhi/forge-ide. Claims limited to what README.md states.
+Name: Bracer. Logo: `assets/bracer-logo.svg` (syntax-coloured lines of code with a text caret on a dark tile); icon `assets/bracer.ico`. Repository: https://github.com/sukantamajhi/forge-ide. Claims limited to what README.md states.
 
 ## Evidence on Hand
 
-Installer `dist/Forge-Setup-0.1.0.exe`. A real screenshot of the extensions page (user-supplied, in conversation only; not in the repo). No testimonials, customers, benchmarks, pricing or release-hosting URL exist: do not fabricate. No waitlist backend exists; the form needs an endpoint from the owner.
+Installer `dist/Bracer-Setup-0.1.0.exe`. A real screenshot of the extensions page (user-supplied, in conversation only; not in the repo). No testimonials, customers, benchmarks, pricing or release-hosting URL exist: do not fabricate. No waitlist backend exists; the form needs an endpoint from the owner.
 
 ## Product Principles
 

@@ -31,7 +31,7 @@ pub struct Manifest {
     /// Entry point of the Node extension host code, relative to the extension root.
     #[serde(default)]
     pub main: Option<String>,
-    /// Entry point for a web extension host, which Forge does not support.
+    /// Entry point for a web extension host, which Bracer does not support.
     #[serde(default)]
     pub browser: Option<String>,
     #[serde(default)]
@@ -193,7 +193,7 @@ impl Extension {
         self.manifest.activation_events.iter().any(|e| e == "*" || e == "onStartupFinished")
     }
 
-    /// What Forge can use from this extension today, for the "installed" listing.
+    /// What Bracer can use from this extension today, for the "installed" listing.
     pub fn supported_summary(&self) -> String {
         let c = &self.manifest.contributes;
         let mut parts = Vec::new();
@@ -212,7 +212,7 @@ impl Extension {
             parts.push("code not run (no extension host yet)".to_owned());
         }
         if parts.is_empty() {
-            "nothing Forge supports yet".to_owned()
+            "nothing Bracer supports yet".to_owned()
         } else {
             parts.join(", ")
         }

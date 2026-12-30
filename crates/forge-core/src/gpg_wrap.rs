@@ -1,7 +1,7 @@
 //! Signing commits with GPG when the key has a passphrase. Git runs `gpg` to sign, and gpg asks
 //! for the passphrase through a "pinentry" program, which needs a terminal or a window the editor
-//! may not have: without one, signing fails with "No pinentry". Forge stands in for gpg: git is
-//! told `gpg.program` is Forge's own executable (see [`crate::askpass`]), which runs the real gpg
+//! may not have: without one, signing fails with "No pinentry". Bracer stands in for gpg: git is
+//! told `gpg.program` is Bracer's own executable (see [`crate::askpass`]), which runs the real gpg
 //! with no prompt allowed (it works when gpg-agent has the passphrase cached), and only if gpg
 //! says it needs one, asks in the editor and runs gpg again handing it the answer.
 
@@ -106,7 +106,7 @@ fn keep_std_handles_to_ourselves() {
 #[cfg(not(windows))]
 fn keep_std_handles_to_ourselves() {}
 
-/// If this process was started by git as its `gpg.program` (Forge sets `FORGE_GPG_REAL`), do the
+/// If this process was started by git as its `gpg.program` (Bracer sets `FORGE_GPG_REAL`), do the
 /// signing and return the exit code. `None` for a normal start.
 pub fn run_as_gpg(args: &[String]) -> Option<i32> {
     use std::io::Read;
@@ -174,7 +174,7 @@ mod tests {
         for candidate in [msys.as_str(), native.as_str()] {
             let generated = Command::new("gpg")
                 .env("GNUPGHOME", candidate)
-                .args(["--batch", "--pinentry-mode", "loopback", "--passphrase", "forge-secret", "--quick-generate-key", "Forge Test <forge@example.com>", "default", "default", "never"])
+                .args(["--batch", "--pinentry-mode", "loopback", "--passphrase", "forge-secret", "--quick-generate-key", "Bracer Test <forge@example.com>", "default", "default", "never"])
                 .output();
             match generated {
                 Ok(o) if o.status.success() => {

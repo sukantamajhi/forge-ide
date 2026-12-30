@@ -1,6 +1,6 @@
 //! Asking for credentials. Git, and ssh under it, run a helper program when they need a
-//! username, password, passphrase or yes/no answer. Forge is that helper: git is started with
-//! `GIT_ASKPASS` and `SSH_ASKPASS` pointing at Forge's own executable, which asks the running
+//! username, password, passphrase or yes/no answer. Bracer is that helper: git is started with
+//! `GIT_ASKPASS` and `SSH_ASKPASS` pointing at Bracer's own executable, which asks the running
 //! editor over a local socket (so the question shows up in the editor window), prints the
 //! answer for git, and exits. The same approach VS Code's git extension takes.
 //!
@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use sha2::{Digest, Sha256};
 
-/// Set in the helper's environment; its presence is what makes `forge.exe <prompt>` the helper.
+/// Set in the helper's environment; its presence is what makes `bracer.exe <prompt>` the helper.
 const TOKEN_VAR: &str = "FORGE_ASKPASS_TOKEN";
 const PORT_VAR: &str = "FORGE_ASKPASS_PORT";
 
@@ -121,7 +121,7 @@ fn configured_gpg_program() -> String {
         .unwrap_or_else(|| "gpg".to_owned())
 }
 
-/// What to pass git as `gpg.program` so that signing asks through the editor (Forge's own executable).
+/// What to pass git as `gpg.program` so that signing asks through the editor (Bracer's own executable).
 pub fn gpg_program() -> Option<String> {
     CONFIG.read().ok()?.as_ref().map(|c| c.exe.to_string_lossy().into_owned())
 }
@@ -143,7 +143,7 @@ pub fn env_vars() -> Vec<(&'static str, String)> {
     ]
 }
 
-/// If this process was started by git as the askpass helper (`forge.exe "Password for ...:"`),
+/// If this process was started by git as the askpass helper (`bracer.exe "Password for ...:"`),
 /// ask the editor, print the answer and return the exit code. `None` for a normal start.
 pub fn run_as_helper(args: &[String]) -> Option<i32> {
     // The signing wrapper has the same environment; it is not an askpass call.
@@ -195,7 +195,7 @@ mod tests {
     /// The editor side and the helper side talk to each other over the socket.
     #[test]
     fn a_question_reaches_the_editor_and_the_answer_comes_back() {
-        let requests = start(Path::new("forge.exe")).expect("listening");
+        let requests = start(Path::new("bracer.exe")).expect("listening");
         let vars = env_vars();
         let get = |k: &str| vars.iter().find(|(name, _)| *name == k).map(|(_, v)| v.clone()).unwrap();
         let (port, token) = (get(PORT_VAR), get(TOKEN_VAR));

@@ -17,7 +17,7 @@ pub fn replacement(icon: char) -> Option<(String, char)> {
     ACTIVE.read().ok()?.as_ref()?.get(&icon).cloned()
 }
 
-/// The icon ids a theme may use for each Codicon Forge draws, most specific first.
+/// The icon ids a theme may use for each Codicon Bracer draws, most specific first.
 fn ids(icon: char) -> &'static [&'static str] {
     use crate::codicons as c;
     match icon {

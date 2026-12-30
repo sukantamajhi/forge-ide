@@ -4,39 +4,39 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Forge: a native code editor written in Rust</title>
+    <title>Bracer: a native code editor written in Rust</title>
     <meta name="description"
-        content="Forge is a GPU-rendered code editor written in Rust. VS Code habits, Open VSX extensions, built-in Git and debugging. Free and open source (MIT), for Windows.">
+        content="Bracer is a GPU-rendered code editor written in Rust. VS Code habits, Open VSX extensions, built-in Git and debugging. Free and open source (MIT), for Windows.">
     <meta name="robots" content="index, follow, max-image-preview:large">
     <link rel="canonical" href="__SITE_URL__/">
     <meta name="theme-color" content="#0b0e14">
 
-    <meta property="og:site_name" content="Forge">
+    <meta property="og:site_name" content="Bracer">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_US">
     <meta property="og:url" content="__SITE_URL__/">
-    <meta property="og:title" content="Forge: a native code editor written in Rust">
+    <meta property="og:title" content="Bracer: a native code editor written in Rust">
     <meta property="og:description"
         content="GPU-rendered, written in Rust on GPUI. Installs VS Code extensions from Open VSX. Free and open source.">
     <meta property="og:image" content="__SITE_URL__/assets/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt"
-        content="Forge, a native code editor, showing an extension's page open in an editor tab.">
+        content="Bracer, a native code editor, showing an extension's page open in an editor tab.">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Forge: a native code editor written in Rust">
+    <meta name="twitter:title" content="Bracer: a native code editor written in Rust">
     <meta name="twitter:description"
         content="GPU-rendered, written in Rust on GPUI. Installs VS Code extensions from Open VSX. Free and open source.">
     <meta name="twitter:image" content="__SITE_URL__/assets/og-image.png">
     <meta name="twitter:image:alt"
-        content="Forge, a native code editor, showing an extension's page open in an editor tab.">
+        content="Bracer, a native code editor, showing an extension's page open in an editor tab.">
 
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@type": "SoftwareApplication",
-      "name": "Forge",
-      "description": "Forge is a GPU-rendered code editor written in Rust. VS Code habits, Open VSX extensions, built-in Git and debugging. Free and open source (MIT), for Windows.",
+      "name": "Bracer",
+      "description": "Bracer is a GPU-rendered code editor written in Rust. VS Code habits, Open VSX extensions, built-in Git and debugging. Free and open source (MIT), for Windows.",
       "url": "__SITE_URL__/",
       "image": "__SITE_URL__/assets/og-image.png",
       "screenshot": "__SITE_URL__/assets/bracer-extensions.webp",
@@ -76,17 +76,17 @@
 
     <header class="nav">
         <div class="nav-in">
-            <a class="brand" href="#top" aria-label="Forge, home"><img src="assets/bracer-logo.svg" alt="" width="30"
-                    height="30"><span>Forge</span></a>
+            <a class="brand" href="#top" aria-label="Bracer, home"><img src="assets/bracer-logo.svg" alt="" width="30"
+                    height="30"><span>Bracer</span></a>
             <nav id="nav-menu" class="nav-menu" aria-label="Main">
                 <a href="#features">Features</a>
                 <a href="#extensions">Extensions</a>
                 <a href="#status">Status</a>
                 <a href="https://github.com/sukantamajhi/forge-ide" rel="noopener" target="_blank">GitHub</a>
-                <a class="btn btn-ink btn-sm nav-mobile-cta" href="#get">Get Forge</a>
+                <a class="btn btn-ink btn-sm nav-mobile-cta" href="#get">Get Bracer</a>
             </nav>
             <div class="nav-actions">
-                <a class="btn btn-ink btn-sm nav-desktop-cta" href="#get">Get Forge</a>
+                <a class="btn btn-ink btn-sm nav-desktop-cta" href="#get">Get Bracer</a>
                 <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation menu"
                     aria-expanded="false" aria-controls="nav-menu">
                     <span class="nav-toggle-bar"></span>
@@ -103,11 +103,11 @@
                 <div class="hero-head">
                     <h1>A native code editor, written in&nbsp;Rust.</h1>
                     <div class="hero-side">
-                        <p>Forge draws every pixel on the GPU with GPUI, edits the way VS Code taught you to, and
+                        <p>Bracer draws every pixel on the GPU with GPUI, edits the way VS Code taught you to, and
                             installs your extensions from Open VSX. Free and open source. Windows for now.</p>
                         <div class="cta">
                             <a class="btn btn-ink"
-                                href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.1.0/Forge-Setup-0.1.0.exe"
+                                href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.1.0/Bracer-Setup-0.1.0.exe"
                                 rel="noopener">
                                 <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                                     <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14" fill="none"
@@ -133,16 +133,16 @@
                     <div class="stage-bar">
                         <p>This is the editor. Try its three built-in themes.</p>
                         <div class="seg" role="group" aria-label="Editor theme">
-                            <button type="button" data-theme="dark" aria-pressed="true">Forge Dark</button>
-                            <button type="button" data-theme="light" aria-pressed="false">Forge Light</button>
+                            <button type="button" data-theme="dark" aria-pressed="true">Bracer Dark</button>
+                            <button type="button" data-theme="light" aria-pressed="false">Bracer Light</button>
                             <button type="button" data-theme="hc" aria-pressed="false">High Contrast</button>
                         </div>
                     </div>
 
                     <div class="win" data-theme="dark" role="img"
-                        aria-label="Illustration of the Forge window: a file explorer, three tabs, Rust code with a blinking caret, a minimap and a status bar.">
+                        aria-label="Illustration of the Bracer window: a file explorer, three tabs, Rust code with a blinking caret, a minimap and a status bar.">
                         <div class="win-bar"><span class="win-title"><img src="assets/bracer-logo.svg" alt="" width="14"
-                                    height="14"> Forge</span><span class="win-ctl"><i></i><i></i><i></i></span></div>
+                                    height="14"> Bracer</span><span class="win-ctl"><i></i><i></i><i></i></span></div>
                         <div class="win-main">
                             <aside class="win-side">
                                 <div class="side-tabs">
@@ -234,7 +234,7 @@
                                 warnings</span><span class="sp"></span><span>Ln 14, Col 25</span><span>Spaces:
                                 4</span><span>UTF-8</span><span>LF</span><span>Rust</span></div>
                     </div>
-                    <p class="note">An illustration drawn in HTML. The code is a real file from Forge itself.</p>
+                    <p class="note">An illustration drawn in HTML. The code is a real file from Bracer itself.</p>
                 </div>
             </div>
         </section>
@@ -268,7 +268,7 @@
                             <ul id="pal-list" aria-label="Commands"></ul>
                             <p class="palette-empty" id="pal-empty" hidden>No matching command</p>
                         </div>
-                        <p class="note">Type to filter. These are real Forge commands.</p>
+                        <p class="note">Type to filter. These are real Bracer commands.</p>
                     </div>
                 </div>
 
@@ -319,7 +319,7 @@
                 <div class="more">
                     <div>
                         <h3>Language servers</h3>
-                        <p>Diagnostics, completion, hover, definition, references, rename, quick fix and format. Forge
+                        <p>Diagnostics, completion, hover, definition, references, rename, quick fix and format. Bracer
                             installs the servers it can into its own folder.</p>
                     </div>
                     <div>
@@ -340,11 +340,11 @@
                     <div>
                         <h3>Markdown preview</h3>
                         <p>A live preview beside the editor that scrolls with it. Links open in your browser or in
-                            Forge.</p>
+                            Bracer.</p>
                     </div>
                     <div>
                         <h3>Themes and settings</h3>
-                        <p>Forge Dark, Forge Light and Forge High Contrast, a Settings page that edits
+                        <p>Bracer Dark, Bracer Light and Bracer High Contrast, a Settings page that edits
                             <code>settings.json</code> in place, and a session that reopens where you left off.
                         </p>
                     </div>
@@ -358,18 +358,18 @@
             <div class="wrap">
                 <div class="ext-head">
                     <h2 class="section-title">Your extensions come along.</h2>
-                    <p class="section-lead">Forge installs VS Code extensions from Open VSX, or from a
+                    <p class="section-lead">Bracer installs VS Code extensions from Open VSX, or from a
                         <code>.vsix</code> file. It uses what they declare (themes, icon themes, languages, grammars,
                         snippets) and, with Node.js on your <code>PATH</code>, runs their code in an extension host with
-                        Forge's own implementation of the <code>vscode</code> API.
+                        Bracer's own implementation of the <code>vscode</code> API.
                     </p>
                 </div>
                 <figure class="shot">
                     <img src="assets/bracer-extensions.webp" width="2000" height="1089"
                         sizes="(max-width: 94rem) 100vw, 94rem"
-                        alt="Forge's Extensions view searching Open VSX, with the page of Language Support for Java by Red Hat open in an editor tab."
+                        alt="Bracer's Extensions view searching Open VSX, with the page of Language Support for Java by Red Hat open in an editor tab."
                         loading="lazy">
-                    <figcaption>Forge with an Open VSX extension's page open in its own tab.</figcaption>
+                    <figcaption>Bracer with an Open VSX extension's page open in its own tab.</figcaption>
                 </figure>
                 <div class="split">
                     <div>
@@ -420,7 +420,7 @@
                     </div>
                     <div>
                         <dt>Partial reopening</dt>
-                        <dd>Forge restores open files and carets, not unsaved edits, and only the first editor group's
+                        <dd>Bracer restores open files and carets, not unsaved edits, and only the first editor group's
                             tabs.</dd>
                     </div>
                 </dl>
@@ -430,17 +430,17 @@
         <section class="get" id="get">
             <div class="wrap">
                 <div class="panel">
-                    <h2 class="section-title">Get Forge.</h2>
+                    <h2 class="section-title">Get Bracer.</h2>
                     <div class="ways">
                         <div class="way">
                             <h3>Download</h3>
                             <p>Windows 10 or 11. Installs for your user only, with no admin prompt, and offers <em>Open
-                                    with Forge</em> in the right-click menu, a desktop icon, and <code>forge</code> on
+                                    with Bracer</em> in the right-click menu, a desktop icon, and <code>bracer</code> on
                                 your <code>PATH</code>.</p>
                             <a class="btn btn-white"
-                                href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.1.0/Forge-Setup-0.1.0.exe"
+                                href="https://github.com/sukantamajhi/forge-ide/releases/download/v0.1.0/Bracer-Setup-0.1.0.exe"
                                 rel="noopener">Download for Windows</a>
-                            <p class="small">Forge-Setup-0.1.0. Uninstall from Settings, Apps.</p>
+                            <p class="small">Bracer-Setup-0.1.0. Uninstall from Settings, Apps.</p>
                         </div>
                         <div class="way">
                             <h3>Read the source</h3>
@@ -468,7 +468,7 @@
                         <div>
                             <h3>Linux</h3>
                             <p>Run this in a terminal. It picks the right files for your distribution and puts
-                                <code>forge</code> on your <code>PATH</code>.</p>
+                                <code>bracer</code> on your <code>PATH</code>.</p>
                         </div>
                         <code class="install-cmd">curl -fsSL __SITE_URL__/install.sh | sh</code>
                     </div>
@@ -480,7 +480,7 @@
     <footer class="foot">
         <div class="wrap foot-row">
             <a class="brand" href="#top"><img src="assets/bracer-logo.svg" alt="" width="26"
-                    height="26"><span>Forge</span></a>
+                    height="26"><span>Bracer</span></a>
             <p>Free and open source under the MIT license. Windows only for now. Interface icons are VS Code's Codicons,
                 &copy; Microsoft, CC BY 4.0.</p>
         </div>

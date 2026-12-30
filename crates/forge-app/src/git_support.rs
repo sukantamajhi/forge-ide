@@ -247,7 +247,7 @@ impl Workspace {
         changed
     }
 
-    /// Open `path` (a submodule or worktree) in a new Forge window: this program, started on that folder.
+    /// Open `path` (a submodule or worktree) in a new Bracer window: this program, started on that folder.
     pub fn open_in_new_window(&mut self, path: &Path) {
         if !path.is_dir() {
             self.set_status(format!("{} does not exist yet (initialise the submodule first)", path.display()));

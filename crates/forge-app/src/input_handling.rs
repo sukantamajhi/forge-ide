@@ -770,7 +770,7 @@ impl Workspace {
             OverlayKind::AiKey => {
                 let provider = self.settings.ai_provider;
                 overlay.note = Some(format!(
-                    "{} key from {}. Used only to write commit messages. Saved once, encrypted for your Windows account, so Forge does not ask again. Enter to confirm.",
+                    "{} key from {}. Used only to write commit messages. Saved once, encrypted for your Windows account, so Bracer does not ask again. Enter to confirm.",
                     provider.label(),
                     provider.key_page()
                 ));
@@ -917,7 +917,7 @@ impl Workspace {
                     .collect()
             }
             OverlayKind::LanguageServers => {
-                overlay.note = Some("Servers install into Forge's own folder; nothing global is changed. Add your own under \"languageServers\" in settings.json.".to_owned());
+                overlay.note = Some("Servers install into Bracer's own folder; nothing global is changed. Add your own under \"languageServers\" in settings.json.".to_owned());
                 self.server_items(&text)
             }
             OverlayKind::ExtSearch => {
@@ -1258,7 +1258,7 @@ impl Workspace {
                     if self.host_state.commands.contains(&command) {
                         self.run_ext_command(&command, cx);
                     } else {
-                        self.set_status(format!("The server command '{command}' cannot be run by Forge"));
+                        self.set_status(format!("The server command '{command}' cannot be run by Bracer"));
                     }
                 }
             }

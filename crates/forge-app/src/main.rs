@@ -1,4 +1,4 @@
-// Release builds are a GUI program: launching from Explorer ("Open with Forge") must not flash a console window.
+// Release builds are a GUI program: launching from Explorer ("Open with Bracer") must not flash a console window.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod command_impl;
@@ -67,7 +67,7 @@ fn detach_from_terminal(args: &[String], foreground: bool) {
     use std::os::unix::process::CommandExt;
     use std::process::{Command, Stdio};
 
-    // The marker is for this process only: terminals and windows started from Forge get to decide for themselves.
+    // The marker is for this process only: terminals and windows started from Bracer get to decide for themselves.
     let marked = std::env::var_os("FORGE_FOREGROUND").is_some();
     std::env::remove_var("FORGE_FOREGROUND");
     if foreground || marked || !(std::io::stdin().is_terminal() || std::io::stdout().is_terminal()) {
@@ -135,10 +135,10 @@ fn main() {
         let options = WindowOptions {
             // Always start maximized; the size below is what the window restores to.
             window_bounds: Some(WindowBounds::Maximized(bounds)),
-            titlebar: Some(TitlebarOptions { title: Some("Forge".into()), appears_transparent: true, ..Default::default() }),
-            // On Linux the dock and taskbar find the icon by this name: it must match forge.desktop (its file name
+            titlebar: Some(TitlebarOptions { title: Some("Bracer".into()), appears_transparent: true, ..Default::default() }),
+            // On Linux the dock and taskbar find the icon by this name: it must match bracer.desktop (its file name
             // and StartupWMClass) or the window gets a generic icon.
-            app_id: Some("forge".into()),
+            app_id: Some("bracer".into()),
             ..Default::default()
         };
         cx.open_window(options, move |window, cx| {

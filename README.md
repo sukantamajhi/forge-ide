@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/bracer-logo.svg" alt="Forge logo: lines of code with a text caret" width="128" height="128">
+  <img src="assets/bracer-logo.svg" alt="Bracer logo: syntax-coloured lines of code with a text caret" width="128" height="128">
 </p>
 
-# Forge
+# Bracer
 
 An original, GPU-rendered code editor written in Rust on [GPUI](https://crates.io/crates/gpui),
 aiming for Zed-class responsiveness and VS Code-style editing. See
@@ -10,7 +10,7 @@ aiming for Zed-class responsiveness and VS Code-style editing. See
 
 ## Build and run
 
-Forge is built and released for **Windows**. A **Linux** build is set up through the Makefile but has not been compiled or run yet (see "Linux" below); macOS is not supported yet.
+Bracer is built and released for **Windows**. A **Linux** build is set up through the Makefile but has not been compiled or run yet (see "Linux" below); macOS is not supported yet.
 
 **Windows:** needs Rust (stable) and Visual Studio Build Tools with the C++ workload.
 
@@ -28,13 +28,13 @@ cargo build --release -p forge-app            # LTO; slow first build
 eleaseorge.exe` (run on Windows) |
 | `make release-linux` | Linux build. On Linux it builds in place; on Windows it runs inside WSL2 and writes to `target-linux/` |
 | `make release-all` | both, from Windows with WSL2 |
-| `make package-windows` | `dist/Forge-Setup-<version>.exe` (needs Inno Setup 6) |
-| `make package-linux` | `dist/forge-<version>-linux-x86_64.tar.gz`: the program, a launcher entry, the icon and `install.sh` |
+| `make package-windows` | `dist/Bracer-Setup-<version>.exe` (needs Inno Setup 6) |
+| `make package-linux` | `dist/bracer-<version>-linux-x86_64.tar.gz`: the program, a launcher entry, the icon and `install.sh` |
 | `make package-all` | both packages |
 | `make linux-deps` | install the libraries the Linux build needs (Ubuntu / Debian, asks for sudo) |
 
 **Linux:** needs Rust and the system libraries from `make linux-deps` (fontconfig, Wayland, xkbcommon, X11/xcb, Vulkan loader, OpenSSL, ALSA), and a Vulkan-capable graphics driver to run. From Windows, install Rust inside your WSL distribution first, then `make linux-deps` and `make package-linux`. Unpack the archive and run `./install.sh` to install for the current user (`./install.sh --uninstall` removes it).
-Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted with a Windows-only mechanism, so it is kept for the session), "Reveal in File Explorer" still calls Windows tools, and the default fonts are Windows ones (Forge falls back to what is installed).
+Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted with a Windows-only mechanism, so it is kept for the session), "Reveal in File Explorer" still calls Windows tools, and the default fonts are Windows ones (Bracer falls back to what is installed).
 
 ## What it does
 
@@ -60,7 +60,7 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
   - **Side-by-side diffs.** Clicking a changed file opens a two-column diff (removed lines left, added lines right, changed
     lines paired). The **Inline** button, `Diff: Toggle Side by Side`, or `diffEditor.renderSideBySide` switch to the one-column view.
   - **Stage hunks or lines.** In a diff, **Stage Hunk** stages one block, or click lines to pick them and press **Stage
-    Selected**. In a staged diff the same buttons say **Unstage**. Forge builds a small patch and runs `git apply --cached`
+    Selected**. In a staged diff the same buttons say **Unstage**. Bracer builds a small patch and runs `git apply --cached`
     (reversed for unstaging), so the rest of the file is untouched. The diff updates after every change. Files with Windows
     line endings work: the patch keeps each line's `\r`. **Discard Hunk** and **Discard Selected** (working-tree diffs only)
     throw changes away after a confirmation, with `git apply --reverse`.
@@ -92,16 +92,16 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
     file in the editor and follows it as you switch tabs (`Git: Show File Timeline`); click one to see what it changed in the
     file. The graph shows the latest 400 commits and 12 lanes.
   - **Submodules and worktrees.** `Git: Submodules...` lists them with their state (up to date, not initialised, at another
-    commit than recorded, conflicts) and opens one in a new Forge window; `Git: Update Submodules` runs `git submodule update
+    commit than recorded, conflicts) and opens one in a new Bracer window; `Git: Update Submodules` runs `git submodule update
     --init --recursive`. `Git: Worktrees...` lists the repository's worktrees and opens one in a new window; `Git: Add Worktree
     for Branch...` makes one for a local branch in a folder next to this one, and `Git: Remove Worktree...` removes one (git
     refuses when it has uncommitted changes).
   - **Logins.** A pull, push or fetch that needs a username, password, passphrase or a yes/no answer (host keys) asks in the
-    editor instead of failing. Forge starts git with itself as the `GIT_ASKPASS` / `SSH_ASKPASS` helper, which asks the
+    editor instead of failing. Bracer starts git with itself as the `GIT_ASKPASS` / `SSH_ASKPASS` helper, which asks the
     running editor over a local socket (127.0.0.1 only, with a random token), the way VS Code's git extension does.
     Passwords are shown as dots, go only to git, and Escape cancels the command. Credential helpers you already use still run first.
   - **GPG signing.** With `commit.gpgsign` (or a signing key) set, commits, merges, rebases, cherry-picks and reverts that
-    need your key's passphrase ask for it in the editor. Forge tells git to use itself as `gpg.program`; it runs your real gpg
+    need your key's passphrase ask for it in the editor. Bracer tells git to use itself as `gpg.program`; it runs your real gpg
     first with prompts off (so a passphrase gpg-agent already holds works silently), and only if gpg says it needs one asks
     in the editor and runs gpg again with the answer in a short-lived file that is deleted right away. SSH signing
     (`gpg.format = ssh`) asks through the same SSH askpass as other ssh prompts. Hardware tokens that ask for a PIN on the
@@ -110,9 +110,9 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
     Operation`) stops the command and anything it started.
 - **Markdown preview** (Ctrl+K V, or `Markdown: Open Preview to the Side`): a live preview beside the editor with headings,
   emphasis, links, lists and task lists, quotes, code blocks, tables and rules. Links are clickable (web and mail links open
-  in your browser or mail app, links to project files open in Forge; `file:` and other schemes are refused), and the
+  in your browser or mail app, links to project files open in Bracer; `file:` and other schemes are refused), and the
   editor and preview scroll together. Raw HTML is not drawn.
-- **Reopening:** Forge remembers each folder's open files (tab order, the active tab, and the caret in each) in
+- **Reopening:** Bracer remembers each folder's open files (tab order, the active tab, and the caret in each) in
   `%APPDATA%\Forge\session.json` and brings them back when you open that folder again. Started with no argument, it reopens
   the last folder. Unsaved edits are not restored, and only the first editor group's tabs are.
 - **Editor buttons** at the right of the tab bar: Open Preview (Markdown files only), Split Editor, and a **...** menu with
@@ -201,7 +201,7 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
     `${VAR:default}` uses the default when the variable is empty.
   - **Transforms:** `${TM_FILENAME_BASE/(.*)/${1:/upcase}/}`, with `/g` and `/i`, the `$1` and `${1:/downcase | capitalize | pascalcase | camelcase}`
     forms and `${1:+if}` / `${1:-else}` / `${1:?if:else}`. A transform is worked out once when the snippet is inserted; it does not follow later typing.
-  - **Built in:** Forge ships about 280 snippets, kept in `assets/snippets` and built into the program: for Rust, Python,
+  - **Built in:** Bracer ships about 280 snippets, kept in `assets/snippets` and built into the program: for Rust, Python,
     JavaScript / TypeScript (with React hooks and components for `.jsx` / `.tsx`), HTML, CSS, Markdown, Go, C, C++, Java, C#, PHP, Ruby, Lua, SQL,
     shell, YAML (GitHub Actions, Compose, Kubernetes), TOML (Cargo, pyproject), JSON (`package`, `tsconfig`, `launch`), Dockerfile and Makefile, plus
     ones for every language (`todo`, `fixme`, `note`, `date`, `datetime`, `uuid`, `lorem`, `clip`, `region`...). Type `fn`, `def`, `log`, `class`, `iferr`, `rfc`,
@@ -212,17 +212,17 @@ Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted
 - **Comments (Ctrl+/ and Shift+Alt+A):** the comment syntax is that of the code under the caret, so Ctrl+/ inside a `<script>` in an HTML file uses `//` and inside `<style>` uses `/* */`. Languages that only have block comments (HTML, XML, Markdown use `<!-- -->`, CSS uses `/* */`) get, as in VS Code, ONE block comment around all the selected lines (from the first word of the first line to the end of the last), and the same key removes it again, including a run of per-line comments; JSON accepts `//` and `/* */` as in VS Code. Plain Text and diffs have no comment syntax and say so in the status bar. With several lines or several cursors selected, Ctrl+/ comments every touched line (blank ones are skipped, a selection ending at the start of a line leaves that line out) and the same key undoes it with the selection kept; Shift+Alt+A on whole lines wraps from the first word of the first line to the end of the last.
 - **Language mode and Auto Detect:** the language at the right of the status bar (`Rust`, `Plain Text`...) is a button (also Ctrl+K M, "Change Language Mode"): pick Auto Detect or any built-in language, or Plain Text, for the open file. Auto Detect goes by the file name, then by what is in the file (a `#!` line, `<?php`, `<!DOCTYPE html>`, JSON, a diff, Markdown with code fences, and the shape of Rust, Python, JavaScript/TypeScript, Go, C/C++, SQL and CSS); files with no telling name are detected when opened, and a new untitled file takes the language of what you type until you pick one. Whatever the language, the code embedded in it is highlighted in its own language (JavaScript and CSS in HTML, fenced code in Markdown), because the highlighting is rebuilt for the new language; the language server and tab size follow too.
 - **New file and Save As:** Ctrl+N opens an empty `Untitled-1` tab straight away (File > New Text File), with no name or path asked; Ctrl+S on it (or Save As, Ctrl+Shift+S on any file) opens the system's save dialog in the project folder, and the tab becomes that file with its language, highlighting and language server. `New File...` (File menu, Explorer buttons, right-click menus) still asks for a name and creates the file in the chosen folder.
-- **Outline:** an OUTLINE section at the bottom of the Explorer (click its title to fold it) lists the symbols of the open file as a tree, with a short label for each (fn, struct, class, # for Markdown headings), highlights the one the caret is in and scrolls to follow it; clicking an entry jumps there. With a language server the symbols come from it (methods, fields, ...); without one, Forge scans the text itself (Markdown headings, and Rust, Python, JavaScript/TypeScript, Go and similar declarations), and the list is rebuilt when typing pauses. The "Outline" command in the "..." menu shows it; Go to Symbol (the picker) is unchanged.
+- **Outline:** an OUTLINE section at the bottom of the Explorer (click its title to fold it) lists the symbols of the open file as a tree, with a short label for each (fn, struct, class, # for Markdown headings), highlights the one the caret is in and scrolls to follow it; clicking an entry jumps there. With a language server the symbols come from it (methods, fields, ...); without one, Bracer scans the text itself (Markdown headings, and Rust, Python, JavaScript/TypeScript, Go and similar declarations), and the list is rebuilt when typing pauses. The "Outline" command in the "..." menu shows it; Go to Symbol (the picker) is unchanged.
 - **Text boxes:** every one-line input (Find and Replace, Search, Quick Open and the other pickers, Extensions search, settings, the rebase messages) shares one look: 28 px high, rounded, roomy padding, a dimmed placeholder, a thin caret and a blue border while it has the keyboard; the match-case, whole-word and regex buttons sit inside the Find and Search boxes. The commit message box has the same corners and padding, with its AI button inside.
 - **Inlay hints and semantic highlighting:** when the language server offers them (rust-analyzer, the TypeScript server), inferred types and parameter names are shown inside the line in a dimmed chip (`let total`**`: i32`**` = ...`, `new(`**`x:`**` 1, `**`y:`**` 2)`), and code is coloured by what the server says it is (types, functions, macros, struct fields, enum members, attributes, lifetimes) on top of the syntax colours. Selecting, clicking and the caret all count the hints' width. Both refresh when typing pauses and when the server finishes loading; turn them off with `editor.inlayHints.enabled` and `editor.semanticHighlighting.enabled`. Hints are hidden with word wrap on and not asked for in files over 6000 lines.
 - **Commit graph actions:** right-click a commit in the GRAPH panel for Show Changes, Checkout (detached HEAD), Create Branch from Here, Cherry-pick, Revert and Copy Commit Hash.
 - **Source Control list:** click a change to see its diff in a replaceable (italic) tab, double-click to keep the tab; Ctrl+click adds changes to the picked ones and Shift+click picks a range. Stage, Unstage and Discard on a picked row act on all picked changes of that kind, and so does the right-click menu (Open Changes, Open File, Stage, Unstage, Discard, with the number of files in the label). Discarding several files asks once (untracked ones go to the Recycle Bin); a Discard All Changes button sits on the CHANGES header and in the Command Palette. Each row also has an Open File button that opens the file itself in a replaceable tab.
-- **Hot exit:** unsaved edits and untitled files are written to disk about once a second while you work (in Forge's config folder, one file per project) and brought back the next time the folder is opened, so closing the window, choosing Exit or a crash loses nothing and nothing asks you to discard changes. A file that changed on disk in the meantime is not overwritten: its unsaved text comes back in an untitled tab instead.
+- **Hot exit:** unsaved edits and untitled files are written to disk about once a second while you work (in Bracer's config folder, one file per project) and brought back the next time the folder is opened, so closing the window, choosing Exit or a crash loses nothing and nothing asks you to discard changes. A file that changed on disk in the meantime is not overwritten: its unsaved text comes back in an untitled tab instead.
 - **Tab drag and drop:** drag a tab to reorder it, drop it on another tab to take that tab's place, on the empty end of a tab strip to put it last, or on the other editor group to move it there (a group left with no tabs closes; pinned tabs stay at the left).
 - **Preview tabs:** a single click on a file in the Explorer opens it in a replaceable tab (its name in italics); the next single click replaces it. Typing in it, double-clicking the tab or double-clicking the file in the Explorer keeps it. Turn off with `"workbench.editor.enablePreview": false`. Files opened from Quick Open, search results and other places open as normal tabs.
-- **Starts maximized:** Forge always opens with its window maximized (the restore button brings it back to a 1200 x 800 window).
+- **Starts maximized:** Bracer always opens with its window maximized (the restore button brings it back to a 1200 x 800 window).
 - **Custom title bar (responsive):** the menus (File, Edit, Selection, View, Go, Run, Terminal, Help) sit in the title bar next to the logo; in the middle are Go Back / Go Forward and a search box showing the folder's name (click it for Go to File); at the right are toggles for the side bar and the panel, Settings, and the minimise, maximise/restore and close buttons, all in the theme's colours. The bar adapts to the window width: below about 860 px the search box goes, below 700 the layout toggles, below 520 Settings; menus that do not fit fold into a "..." menu, and in a narrow window all of them sit behind one hamburger button. Drag the empty part of the bar to move the window, double-click it to maximise; the window edges still resize. Windows only for now.
-- **Activity bar:** the Explorer, Search, Source Control and Extensions icons sit in one row at the top of the sidebar; the open view's icon has a rounded outlined box, Source Control shows its change count on the icon, and a "..." button opens Problems, Terminal, Outline, Git Graph and File Timeline. The menu bar starts with the Forge logo.
+- **Activity bar:** the Explorer, Search, Source Control and Extensions icons sit in one row at the top of the sidebar; the open view's icon has a rounded outlined box, Source Control shows its change count on the icon, and a "..." button opens Problems, Terminal, Outline, Git Graph and File Timeline. The menu bar starts with the Bracer logo.
 - **Welcome page:** with no file open, the editor area shows the logo, the name, clickable quick actions with their shortcuts (Open Folder, New File, Go to File, Show All Commands, Find in Files, Toggle Terminal) and up to five recent folders (click one to open it).
 - **Fonts and icons:** code, the terminal and diffs use a monospace font (Cascadia Mono, then Cascadia Code, then Consolas); menus,
   tabs, the side bar, the status bar, Settings and dialogs use a sans font (Segoe UI Variable Text, then Segoe UI). Pick others
@@ -251,25 +251,25 @@ highlighting covers Rust, JSON, JavaScript, Python and TOML.
 `docker-compose.yml` builds the release files in clean containers, so the result does not depend on what is installed on your machine:
 
 ```
-docker compose run --rm package-linux     # dist/forge-<version>-linux-x86_64.tar.gz and dist/forge_<version>_amd64.deb (+ .sha256)
+docker compose run --rm package-linux     # dist/bracer-<version>-linux-x86_64.tar.gz and dist/bracer_<version>_amd64.deb (+ .sha256)
 docker compose up site                    # the landing page at http://localhost:8080
-docker compose --profile windows run --rm package-windows    # dist\Forge-Setup-<version>.exe
+docker compose --profile windows run --rm package-windows    # dist\Bracer-Setup-<version>.exe
 ```
 
 (`make docker-package-linux`, `make docker-site` and `make docker-package-windows` run the same.) The Linux build uses Ubuntu 22.04, so the program runs on distributions with glibc 2.35 or newer. Compiled dependencies are cached in Docker volumes: the first build is long, later ones are quick.
 
-The Windows installer can only be built in a **Windows** container (Docker Desktop: tray icon, *Switch to Windows containers...*; `docker info --format "{{.OSType}}"` must print `windows`, otherwise the build fails with `runc run failed ... "powershell" not found`), on a Windows machine with Docker in Windows-containers mode: a Linux container cannot build Forge for Windows. On Windows you can also run `make installer` directly (needs Rust, Visual Studio Build Tools and Inno Setup 6).
+The Windows installer can only be built in a **Windows** container (Docker Desktop: tray icon, *Switch to Windows containers...*; `docker info --format "{{.OSType}}"` must print `windows`, otherwise the build fails with `runc run failed ... "powershell" not found`), on a Windows machine with Docker in Windows-containers mode: a Linux container cannot build Bracer for Windows. On Windows you can also run `make installer` directly (needs Rust, Visual Studio Build Tools and Inno Setup 6).
 
 ## Installer
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File installer\build.ps1     # writes dist\Forge-Setup-0.2.0.exe
+powershell -ExecutionPolicy Bypass -File installer\build.ps1     # writes dist\Bracer-Setup-0.2.0.exe
 ```
 
 Needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`). The setup installs for the
-current user only (no admin prompt) to `%LOCALAPPDATA%\Programs\Forge`, adds a Start menu entry, and offers optional tasks:
-**Open with Forge** in the right-click menu of files, of folders, and of the empty space in a folder window; a desktop icon;
-and adding Forge to `PATH` (so `forge .` works in a terminal). Forge also appears in Windows' "Open with" list. Uninstall it
+current user only (no admin prompt) to `%LOCALAPPDATA%\Programs\Bracer`, adds a Start menu entry, and offers optional tasks:
+**Open with Bracer** in the right-click menu of files, of folders, and of the empty space in a folder window; a desktop icon;
+and adding Bracer to `PATH` (so `bracer .` works in a terminal). Bracer also appears in Windows' "Open with" list. Uninstall it
 from Settings > Apps; that removes the files, menu entries and `PATH` entry (settings in `%APPDATA%\Forge` are kept).
 On Windows 11 the entry is under **Show more options** (Shift+F10). The setup is unsigned, so SmartScreen may warn.
 The release build is a GUI program, so no console window opens.
@@ -281,7 +281,7 @@ The release build is a GUI program, so no console window opens.
 ```jsonc
 // settings.json
 { "editor.fontSize": 14, "editor.tabSize": 4, "editor.insertSpaces": true,
-  "editor.autoClosingBrackets": "always", "workbench.colorTheme": "Forge Dark",
+  "editor.autoClosingBrackets": "always", "workbench.colorTheme": "Bracer Dark",
   "files.trimTrailingWhitespace": false, "editor.formatOnSave": false,
   "files.autoSave": "afterDelay", "files.autoSaveDelay": 1000, "explorer.confirmDragAndDrop": true,
   "[python]": { "editor.tabSize": 4 }, "[javascript][typescript]": { "editor.tabSize": 2 } }
@@ -300,13 +300,13 @@ seconds, green on success and red on failure, naming the operation that failed.
 ## AI commit messages
 
 Stage your changes, then press **Write message with AI** in the Source Control view (or run `Git: Generate Commit
-Message with AI`). Forge fills the message box with a one-line subject you can edit before committing.
+Message with AI`). Bracer fills the message box with a one-line subject you can edit before committing.
 
 - **Choose who writes them:** OpenAI or Google **Gemini**. Pick one under Settings, AI Commit Messages, Provider, or run
   `AI: Write Commit Messages with OpenAI` / `AI: Write Commit Messages with Gemini`, or set `"ai.provider"` to `"openai"`
   (the default) or `"gemini"` in `settings.json`. Gemini is called through its **OpenAI-compatible endpoint**
   (`generativelanguage.googleapis.com/v1beta/openai/chat/completions`, a Bearer key), so both providers get the same request.
-- The first time, Forge asks for the chosen provider's API key in a masked box (OpenAI: platform.openai.com/api-keys, Gemini:
+- The first time, Bracer asks for the chosen provider's API key in a masked box (OpenAI: platform.openai.com/api-keys, Gemini:
   aistudio.google.com/apikey) and saves it once, encrypted with Windows DPAPI: `%APPDATA%\Forge\openai-key.dpapi` or
   `gemini-key.dpapi` holds no plaintext and only your Windows account can decrypt it. Each provider keeps its own key. A key is never in
   `settings.json` or the registry, and is handed to `curl` on stdin so it does not appear in a
@@ -318,7 +318,7 @@ Message with AI`). Forge fills the message box with a one-line subject you can e
 - Models: `"ai.model"` is the OpenAI model (default `gpt-5-nano`, the cheapest GPT text model on OpenAI's price list, $0.05 in /
   $0.40 out per 1M tokens, checked October 2026) and `"ai.geminiModel"` is the Gemini model (default `gemini-2.5-flash`). The
   Settings page edits whichever belongs to the chosen provider. Reasoning models spend part of the output budget thinking,
-  so Forge keeps that small: OpenAI's GPT-5 models get minimal reasoning and a 2,000-token budget; Gemini gets 4,096 tokens,
+  so Bracer keeps that small: OpenAI's GPT-5 models get minimal reasoning and a 2,000-token budget; Gemini gets 4,096 tokens,
   with thinking turned off for 2.5 Flash and Flash-Lite and set to low for models that cannot turn it off (2.5 Pro, Gemini 3).
   If a model still runs out of tokens, the message says so; pick a model that thinks less.
 
@@ -356,7 +356,7 @@ C#, PHP, Ruby, Lua, SQL, plus line-based `.env` (`.env.*`, `*.env`), INI/`.edito
 `tsconfig.json`...) and then by extension.
 
 **Language servers: Command Palette > "Language Servers: Manage and Install..."** lists every server, shows
-whether it is installed, and installs the missing ones into Forge's own folder (`%APPDATA%\Forge\servers`;
+whether it is installed, and installs the missing ones into Bracer's own folder (`%APPDATA%\Forge\servers`;
 nothing global is touched). Servers are looked up there first, then on `PATH`. One TypeScript server serves
 `.js`, `.jsx`, `.ts` and `.tsx`.
 
@@ -364,7 +364,7 @@ nothing global is touched). Servers are looked up there first, then on `PATH`. O
 | --- | --- |
 | TypeScript/JavaScript (+JSX/TSX), HTML, CSS/SCSS/Less, JSON, YAML, Shell, Python (pyright), Dockerfile, PHP (intelephense) via npm; XML (LemMinX, needs Java) and Markdown (marksman) by download | rust-analyzer, gopls, clangd, jdtls, csharp-ls, ruby-lsp, lua-language-server, taplo, sqls |
 
-When you open a folder, Forge starts the servers for the languages it finds there (up to four, only languages that
+When you open a folder, Bracer starts the servers for the languages it finds there (up to four, only languages that
 are a real part of the project, and only servers that are installed), so go to definition works as soon as you open a
 file. A request made while a server is still loading waits and runs when it is ready. Turn this off with
 `"lsp.autoStart": false`. A file opened on its own is rooted at its repository, or its `pyproject.toml`,
@@ -377,21 +377,21 @@ server is reported in the status bar and the editor keeps working. Server start,
 
 ## Extensions
 
-Forge installs VS Code extensions from **Open VSX** (open-vsx.org, the registry that may be used outside
+Bracer installs VS Code extensions from **Open VSX** (open-vsx.org, the registry that may be used outside
 Microsoft's products) or from a `.vsix` file. It uses what they *declare* (themes, grammars, snippets, languages)
-and, if Node.js is on `PATH`, **runs their code** in an extension host: a separate Node process with Forge's own
+and, if Node.js is on `PATH`, **runs their code** in an extension host: a separate Node process with Bracer's own
 implementation of the `vscode` API. Running extension code is new and only a part of that API exists (see below);
-an extension that needs more installs and activates but the missing parts throw "not supported by Forge yet". The **Extensions** tab beside Source Control (Ctrl+Shift+X) searches Open VSX as you press Enter, lists what is installed, and has Install and Uninstall buttons. Extension icons come from open-vsx.org (downloaded once, in the background, into `cache/ext-icons` in the config folder; installed extensions use the icon file they shipped with), with the first letter shown until an icon is there. Clicking an extension opens its page in an editor tab (README, license, links, Install or Uninstall); close it like any tab (the x, or Ctrl+W). Commands (Ctrl+Shift+P): **Extensions: Install from Open VSX...** (search text or an exact `publisher.name`),
+an extension that needs more installs and activates but the missing parts throw "not supported by Bracer yet". The **Extensions** tab beside Source Control (Ctrl+Shift+X) searches Open VSX as you press Enter, lists what is installed, and has Install and Uninstall buttons. Extension icons come from open-vsx.org (downloaded once, in the background, into `cache/ext-icons` in the config folder; installed extensions use the icon file they shipped with), with the first letter shown until an icon is there. Clicking an extension opens its page in an editor tab (README, license, links, Install or Uninstall); close it like any tab (the x, or Ctrl+W). Commands (Ctrl+Shift+P): **Extensions: Install from Open VSX...** (search text or an exact `publisher.name`),
 **Extensions: Install from VSIX...** (a file path), **Extensions: Manage Installed...** (Enter uninstalls),
 **Preferences: Color Theme**, **Insert Snippet...**. Extensions live in `%APPDATA%\Forge\extensions`
 (`FORGE_CONFIG_DIR` moves everything, which is how the tests stay out of your real settings).
 
-| An extension's contribution | In Forge |
+| An extension's contribution | In Bracer |
 | --- | --- |
-| Product icon themes | Used: replaces Forge's interface icons (activity bar, tab bar, Git, debug buttons) with the theme's font. Pick one with **Product Icon Theme** or `workbench.productIconTheme`. Fonts must be TTF, OTF or WOFF; themes that ship only WOFF2 are refused with a message. Icons the theme does not define keep the Codicons. |
-| File icon themes | Used: image icons (SVG/PNG) for files and folders, picked with **File Icon Theme** or `workbench.iconTheme` (for example Material Icon Theme). Themes built on icon fonts, and light/high-contrast variants, are not read. Without one, Forge draws its own letter badges. |
-| Color themes | Used: workbench colors and token rules are mapped onto Forge's colors and token classes. Pick one in the theme list or set `workbench.colorTheme`. Semantic colors, font styles and descendant selectors (`a b`) are ignored. |
-| Languages | Used for languages Forge does not bundle: file detection by extension, name or glob, the status-bar name, comment toggling from `language-configuration.json`. Bracket and auto-closing pairs are read but not yet used. First-line (shebang) detection is not. |
+| Product icon themes | Used: replaces Bracer's interface icons (activity bar, tab bar, Git, debug buttons) with the theme's font. Pick one with **Product Icon Theme** or `workbench.productIconTheme`. Fonts must be TTF, OTF or WOFF; themes that ship only WOFF2 are refused with a message. Icons the theme does not define keep the Codicons. |
+| File icon themes | Used: image icons (SVG/PNG) for files and folders, picked with **File Icon Theme** or `workbench.iconTheme` (for example Material Icon Theme). Themes built on icon fonts, and light/high-contrast variants, are not read. Without one, Bracer draws its own letter badges. |
+| Color themes | Used: workbench colors and token rules are mapped onto Bracer's colors and token classes. Pick one in the theme list or set `workbench.colorTheme`. Semantic colors, font styles and descendant selectors (`a b`) are ignored. |
+| Languages | Used for languages Bracer does not bundle: file detection by extension, name or glob, the status-bar name, comment toggling from `language-configuration.json`. Bracket and auto-closing pairs are read but not yet used. First-line (shebang) detection is not. |
 | TextMate grammars | Used for those languages, through a pure-Rust port of vscode-textmate (`irosashi`): colors follow the active theme. JSON grammars only (`.tmLanguage.json`); plist and YAML grammars are skipped. Files over 1 MiB stay plain. Embedded languages and injection grammars are ignored. |
 | Snippets | Used: see "Snippets" above (popup, Tab stops, choices, variables, transforms). Your own: `snippets\<language id>.json` (or `*.code-snippets` for all) next to `settings.json`. |
 | Commands, views, status bar, anything in `main` | Not run. |
@@ -401,24 +401,24 @@ an extension that needs more installs and activates but the missing parts throw 
 Extensions start on the events they declare (`*`, `onStartupFinished`, `onLanguage:x`, `onCommand:x`) or when one of
 their contributed commands is run from the palette, and the host process is only started once something needs it.
 **Extensions: Restart Extension Host** restarts it (installing or removing an extension does too). Extension code
-runs with your permissions, as in VS Code. Extensions' `console.*` output goes to Forge's stderr.
+runs with your permissions, as in VS Code. Extensions' `console.*` output goes to Bracer's stderr.
 
-| `vscode` API | In Forge |
+| `vscode` API | In Bracer |
 | --- | --- |
-| `commands` (register, execute), contributed commands in the palette | Works. Built-in Forge commands can be run by id from an extension. |
+| `commands` (register, execute), contributed commands in the palette | Works. Built-in Bracer commands can be run by id from an extension. |
 | `window`: messages, status bar items (clickable), output channels, active editor and selection | Works. Messages show in the status bar and have no buttons; input boxes and quick picks return `undefined`; an output channel opens as a document when the extension shows it. |
 | `languages.createDiagnosticCollection` | Works: diagnostics are underlined and counted like language-server ones. |
 | `workspace`: documents and their open/change/save/close events, configuration (settings.json plus the extension's defaults), `applyEdit`, `fs`, `findFiles`, folders | Works. A change event carries one edit that turns the old text into the new. File watchers never fire. |
 | `Uri`, `Range`, `Position`, `Selection`, `TextEdit`, `WorkspaceEdit`, `Diagnostic`, `EventEmitter`, `Disposable`, `ExtensionContext` (state, storage paths) | Works. |
-| Language providers (**Language providers**): `languages.registerCompletionItemProvider`, `registerHoverProvider`, `registerDefinitionProvider`, `registerDocumentFormattingEditProvider`, `registerDocumentRangeFormattingEditProvider`, `registerCodeActionsProvider` | Works: Forge asks the matching providers first and uses the language server only if none matches the file. A provider that throws or takes over 2 seconds is skipped. Snippet completions are inserted as plain text (tab stops removed). Extension code actions are merged with the language server's in the Quick Fix list (edits apply; a command runs only if an extension registered it, without its arguments); Format Selection asks range providers first. Checked with a test extension under real Node; the editor side was not driven in a window. |
-| Other `languages.register*Provider` (code actions, references, symbols, rename, signature help, code lens, inlay hints, ...) | Accepted and ignored: Forge does not ask extensions for these yet.
+| Language providers (**Language providers**): `languages.registerCompletionItemProvider`, `registerHoverProvider`, `registerDefinitionProvider`, `registerDocumentFormattingEditProvider`, `registerDocumentRangeFormattingEditProvider`, `registerCodeActionsProvider` | Works: Bracer asks the matching providers first and uses the language server only if none matches the file. A provider that throws or takes over 2 seconds is skipped. Snippet completions are inserted as plain text (tab stops removed). Extension code actions are merged with the language server's in the Quick Fix list (edits apply; a command runs only if an extension registered it, without its arguments); Format Selection asks range providers first. Checked with a test extension under real Node; the editor side was not driven in a window. |
+| Other `languages.register*Provider` (code actions, references, symbols, rename, signature help, code lens, inlay hints, ...) | Accepted and ignored: Bracer does not ask extensions for these yet.
 | Webviews, tree views, terminals, notebooks, debugging, tasks, authentication, `chat`, `lm` | Not supported. |
 
 Checked with a purpose-built test extension under real Node (activation, diagnostics, status bar, commands, settings,
 edits, crash isolation; automated, skipped without Node) and in a real window. **Two real extensions from Open VSX have been run**
-(automated, `tests/third_party_live.rs`, needs Node and the network): Dracula (both themes load through Forge's own theme loader
+(automated, `tests/third_party_live.rs`, needs Node and the network): Dracula (both themes load through Bracer's own theme loader
 with Dracula's colors) and Prettier 12.4.0, which activates in the host and formats a JavaScript file through the formatting
-provider, and its range formatting and code action providers answer too (an ES-module extension: Forge answers
+provider, and its range formatting and code action providers answer too (an ES-module extension: Bracer answers
 `import ... from 'vscode'`, which needs Node 22.15 or newer). Neither extension was driven in a window. Every other extension is
 untested, and each is likely to need fixes.
 
@@ -495,7 +495,7 @@ Run the timings yourself: `cargo test --release -p forge-text bench -- --ignored
 
 ### Whole-project profile
 
-Measured on this machine (the `cargo build` profile, a 21,000-line / 0.8 MB Rust file in a git repository for typing, the Forge repository for startup):
+Measured on this machine (the `cargo build` profile, a 21,000-line / 0.8 MB Rust file in a git repository for typing, the Bracer repository for startup):
 
 | Work | Before | After | How |
 |---|---|---|---|
@@ -506,7 +506,7 @@ Measured on this machine (the `cargo build` profile, a 21,000-line / 0.8 MB Rust
 | Starting the window (first frame) | about 960 ms | about 760 ms | git is found on a thread (was 90 ms, two process starts); the gpg lookup waits until a git command needs it (was 58 ms); restored tabs that are not in front are parsed when first shown |
 | Choosing the fonts | listed every installed font on every frame | once, and again when the font settings change | |
 
-Where the rest goes: about 670 ms of startup is GPUI starting up (graphics device, fonts, window), which Forge cannot change; a tree-sitter reparse after a keystroke takes about 4 ms in a 0.8 MB file (8 ms in the dev profile) because the parser walks the file's 9,000 top-level nodes. Idle CPU is about 1.5 to 2% (no frames are built while nothing happens; the 50 ms background tick costs about 12 microseconds); an adaptive tick was tried and removed because it did not lower it.
+Where the rest goes: about 670 ms of startup is GPUI starting up (graphics device, fonts, window), which Bracer cannot change; a tree-sitter reparse after a keystroke takes about 4 ms in a 0.8 MB file (8 ms in the dev profile) because the parser walks the file's 9,000 top-level nodes. Idle CPU is about 1.5 to 2% (no frames are built while nothing happens; the 50 ms background tick costs about 12 microseconds); an adaptive tick was tried and removed because it did not lower it.
 
 ## Testing aid
 

@@ -134,7 +134,7 @@ impl LspClient {
         self.notify("initialized", json!({}))
     }
 
-    /// Blocking `initialize` + `initialized`, advertising the capabilities Forge uses.
+    /// Blocking `initialize` + `initialized`, advertising the capabilities Bracer uses.
     pub fn initialize(&mut self, root_uri: Option<&str>) -> Result<Value> {
         let rx = self.begin_initialize(root_uri)?;
         let result = rx

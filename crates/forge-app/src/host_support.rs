@@ -253,7 +253,7 @@ impl Workspace {
         }
     }
 
-    /// Run a command: an extension's (starting it if needed) or one of Forge's own.
+    /// Run a command: an extension's (starting it if needed) or one of Bracer's own.
     pub fn run_ext_command(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.host_state.commands.contains(id) {
             self.send_command(id, Vec::new());
@@ -553,7 +553,7 @@ impl Workspace {
             }
             // Settings are not written back from extensions, and URLs are not opened on their say-so.
             "config.update" => Ok(Value::Null),
-            "env.openExternal" => Err("Forge does not open links for extensions".to_owned()),
+            "env.openExternal" => Err("Bracer does not open links for extensions".to_owned()),
             other => Err(format!("unsupported request {other}")),
         }
     }
