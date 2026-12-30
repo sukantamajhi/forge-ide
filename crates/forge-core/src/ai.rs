@@ -85,6 +85,7 @@ impl Provider {
         }
     }
 
+    #[cfg(any(test, not(target_os = "linux")))]
     fn key_file(self) -> &'static str {
         match self {
             // The name OpenAI keys have always been saved under, so an existing key keeps working.
@@ -120,27 +121,62 @@ pub fn is_valid_key(key: &str) -> bool {
 
 // ---- the saved key ----
 //
-// Entered once, then kept encrypted with Windows DPAPI (per usert account): the file holds no
+// Entered once, then kept encrypted. On Windows with DPAPI (per user account): the file holds no
 // plaintext, and is useless on another account or machine. DPAPI is reached through PowerShell's
 // SecureString cmdlets, so no extra dependency is needed. The key travels over stdin and the
-// file path over an environment variable, never on a command line. Other platforms keep the key
-// for the session only.
+// file path over an environment variable, never on a command line. On Linux the desktop's keyring
+// (GNOME Keyring, KWallet) keeps it, through the Secret Service. Other platforms keep the key for
+// the session only.
 
+/// Where a saved key is kept, to finish "Saved once, ..." and "API key saved, ...".
+pub const KEY_STORE: &str = if cfg!(windows) {
+    "encrypted for your Windows account"
+} else if cfg!(target_os = "linux") {
+    "encrypted in your login keyring"
+} else {
+    "for this session only"
+};
+
+#[cfg(not(target_os = "linux"))]
 fn key_path(provider: Provider) -> std::path::PathBuf {
     crate::settings::config_dir().join(provider.key_file())
 }
 
 /// The key saved by an earlier session, if there is one and it can be decrypted.
+#[cfg(target_os = "linux")]
+pub fn load_saved_key(provider: Provider) -> Option<String> {
+    keyring::load(provider.id()).filter(|k| is_valid_key(k))
+}
+
+/// The key saved by an earlier session, if there is one and it can be decrypted.
+#[cfg(not(target_os = "linux"))]
 pub fn load_saved_key(provider: Provider) -> Option<String> {
     load_key_from(&key_path(provider))
 }
 
-/// Encrypt and save `key` for this Windows account.
+/// Encrypt and save `key` for this user account.
+#[cfg(target_os = "linux")]
+pub fn save_key(provider: Provider, key: &str) -> Result<(), String> {
+    if !is_valid_key(key) {
+        return Err("the API key does not look valid".to_owned());
+    }
+    keyring::save(provider.id(), provider.label(), key)
+}
+
+/// Encrypt and save `key` for this user account.
+#[cfg(not(target_os = "linux"))]
 pub fn save_key(provider: Provider, key: &str) -> Result<(), String> {
     save_key_to(&key_path(provider), key)
 }
 
 /// Delete the saved key. Succeeds when there was none.
+#[cfg(target_os = "linux")]
+pub fn forget_saved_key(provider: Provider) -> Result<(), String> {
+    keyring::forget(provider.id())
+}
+
+/// Delete the saved key. Succeeds when there was none.
+#[cfg(not(target_os = "linux"))]
 pub fn forget_saved_key(provider: Provider) -> Result<(), String> {
     match std::fs::remove_file(key_path(provider)) {
         Ok(()) => Ok(()),
@@ -149,9 +185,46 @@ pub fn forget_saved_key(provider: Provider) -> Result<(), String> {
     }
 }
 
-/// Whether a key is saved (without decrypting it).
-pub fn has_saved_key(provider: Provider) -> bool {
-    key_path(provider).is_file()
+/// The Linux keyring. The desktop may ask for the keyring's password, in a window of its own, when it is
+/// still locked (after an automatic login, for instance), and every call waits for that.
+#[cfg(target_os = "linux")]
+mod keyring {
+    use futures_lite::future::block_on;
+
+    fn attributes(provider: &str) -> std::collections::HashMap<&'static str, &str> {
+        [("application", "bracer"), ("ai-provider", provider)].into()
+    }
+
+    async fn open() -> oo7::Result<oo7::Keyring> {
+        let keyring = oo7::Keyring::new().await?;
+        keyring.unlock().await?;
+        Ok(keyring)
+    }
+
+    pub fn load(provider: &str) -> Option<String> {
+        block_on(async {
+            let items = open().await?.search_items(&attributes(provider)).await?;
+            match items.first() {
+                Some(item) => item.secret().await.map(Some),
+                None => Ok(None),
+            }
+        })
+        .ok()
+        .flatten()
+        .and_then(|secret| String::from_utf8(secret.as_bytes().to_vec()).ok())
+    }
+
+    pub fn save(provider: &str, label: &str, key: &str) -> Result<(), String> {
+        block_on(async {
+            open().await?.create_item(&format!("Bracer: {label} API key"), &attributes(provider), key, true).await
+        })
+        .map_err(|e| format!("the keyring did not save it: {e}"))
+    }
+
+    pub fn forget(provider: &str) -> Result<(), String> {
+        block_on(async { open().await?.delete(&attributes(provider)).await })
+            .map_err(|e| format!("could not delete the saved key: {e}"))
+    }
 }
 
 #[cfg(windows)]
@@ -222,12 +295,12 @@ fn load_key_from(path: &std::path::Path) -> Option<String> {
         .filter(|k| is_valid_key(k))
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn save_key_to(_: &std::path::Path, _: &str) -> Result<(), String> {
-    Err("saving the key is only supported on Windows; it is kept for this session".to_owned())
+    Err("saving the key is only supported on Windows and Linux".to_owned())
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 fn load_key_from(_: &std::path::Path) -> Option<String> {
     None
 }
@@ -646,6 +719,23 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         assert_eq!(load_key_from(&path), None);
         assert!(save_key_to(&path, "bad key\"").is_err());
+    }
+
+    /// Needs a session bus with an unlocked keyring, so it only runs when asked for:
+    /// `cargo test -p forge-core keyring -- --ignored`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore]
+    fn a_saved_key_round_trips_through_the_keyring() {
+        let provider = "test-provider";
+        super::keyring::forget(provider).unwrap();
+        assert_eq!(super::keyring::load(provider), None);
+        super::keyring::save(provider, "Test", "sk-test-0123456789_abcdef").unwrap();
+        super::keyring::save(provider, "Test", "sk-test-second_key").unwrap();
+        assert_eq!(super::keyring::load(provider).as_deref(), Some("sk-test-second_key"), "saving again replaces");
+        super::keyring::forget(provider).unwrap();
+        assert_eq!(super::keyring::load(provider), None);
+        super::keyring::forget(provider).unwrap();
     }
 
     #[test]

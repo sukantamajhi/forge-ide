@@ -773,9 +773,10 @@ impl Workspace {
             OverlayKind::AiKey => {
                 let provider = self.settings.ai_provider;
                 overlay.note = Some(format!(
-                    "{} key from {}. Used only to write commit messages. Saved once, encrypted for your Windows account, so Bracer does not ask again. Enter to confirm.",
+                    "{} key from {}. Used only to write commit messages. Saved once, {}, so Bracer does not ask again. Enter to confirm.",
                     provider.label(),
-                    provider.key_page()
+                    provider.key_page(),
+                    forge_core::ai::KEY_STORE
                 ));
                 Vec::new()
             }
@@ -802,7 +803,7 @@ impl Workspace {
                 vec![answer("Save", CloseAnswer::Save), answer("Don't Save", CloseAnswer::Discard), answer("Cancel", CloseAnswer::Cancel)]
             }
             OverlayKind::ConfirmDelete(path) => {
-                overlay.note = Some(format!("Press Enter to move '{}' to the Recycle Bin, Escape to cancel", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()));
+                overlay.note = Some(format!("Press Enter to move '{}' to the {}, Escape to cancel", path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), fileops::TRASH));
                 Vec::new()
             }
             OverlayKind::ConfirmReplace { matches, files } => {
@@ -815,7 +816,7 @@ impl Workspace {
             }
             OverlayKind::ConfirmDiscard { rel, untracked } => {
                 overlay.note = Some(if *untracked {
-                    format!("Press Enter to move the untracked file '{rel}' to the Recycle Bin, Escape to cancel")
+                    format!("Press Enter to move the untracked file '{rel}' to the {}, Escape to cancel", fileops::TRASH)
                 } else {
                     format!("Press Enter to discard ALL unstaged changes in '{rel}'. This cannot be undone. Escape to cancel")
                 });
@@ -824,7 +825,7 @@ impl Workspace {
             OverlayKind::ConfirmDiscardMany { files } => {
                 let untracked = files.iter().filter(|(_, u)| *u).count();
                 overlay.note = Some(if untracked > 0 {
-                    format!("Press Enter to discard the changes in {} files ({untracked} untracked, which go to the Recycle Bin). This cannot be undone. Escape to cancel", files.len())
+                    format!("Press Enter to discard the changes in {} files ({untracked} untracked, which go to the {}). This cannot be undone. Escape to cancel", files.len(), fileops::TRASH)
                 } else {
                     format!("Press Enter to discard ALL unstaged changes in {} files. This cannot be undone. Escape to cancel", files.len())
                 });
@@ -1196,7 +1197,7 @@ impl Workspace {
                         self.git_generate_message();
                     } else {
                         self.set_status(match &saved {
-                            Ok(()) => format!("{} API key saved, encrypted for your Windows account. Stage changes, then write a message with AI.", provider.label()),
+                            Ok(()) => format!("{} API key saved, {}. Stage changes, then write a message with AI.", provider.label(), forge_core::ai::KEY_STORE),
                             Err(error) => format!("The key is kept for this session only: {error}"),
                         });
                     }
@@ -1954,7 +1955,7 @@ impl Workspace {
                 self.explorer_selected = self.explorer_selected.map(|i| i.min(self.tree.entries.len().saturating_sub(1)));
                 self.file_index = None;
         self.git_request_refresh();
-                self.set_status(format!("Moved {} to the Recycle Bin", self.display_path(&path)));
+                self.set_status(format!("Moved {} to the {}", self.display_path(&path), fileops::TRASH));
             }
             Err(message) => self.fail(message),
         }

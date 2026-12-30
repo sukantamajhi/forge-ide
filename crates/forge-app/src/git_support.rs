@@ -676,7 +676,7 @@ impl Workspace {
         if tracked.is_empty() {
             self.git_request_refresh();
             self.tree.refresh();
-            self.set_status(format!("Moved {trashed} untracked file{} to the Recycle Bin", if trashed == 1 { "" } else { "s" }));
+            self.set_status(format!("Moved {trashed} untracked file{} to the {}", if trashed == 1 { "" } else { "s" }, fileops::TRASH));
         } else {
             if trashed > 0 {
                 self.tree.refresh();
@@ -714,7 +714,7 @@ impl Workspace {
                 Ok(()) => {
                     self.git_request_refresh();
                     self.tree.refresh();
-                    self.set_status(format!("Moved {rel} to the Recycle Bin"));
+                    self.set_status(format!("Moved {rel} to the {}", fileops::TRASH));
                 }
                 Err(e) => self.fail(e),
             }

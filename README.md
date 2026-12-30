@@ -37,7 +37,7 @@ cargo build --release -p forge-app            # LTO; slow first build
 | `make linux-deps` | install the libraries the Linux build needs (Ubuntu / Debian, asks for sudo) |
 
 **Linux:** needs Rust and the system libraries from `make linux-deps` (fontconfig, Wayland, xkbcommon, X11/xcb, Vulkan loader, OpenSSL, ALSA), and a Vulkan-capable graphics driver to run. From Windows, install Rust inside your WSL distribution first, then `make linux-deps` and `make package-linux`. Unpack the archive and run `./install.sh` to install for the current user (`./install.sh --uninstall` removes it).
-Not done for Linux: the OpenAI / Gemini key cannot be saved yet (it is encrypted with a Windows-only mechanism, so it is kept for the session), "Reveal in File Explorer" still calls Windows tools, and the default fonts are Windows ones (Bracer falls back to what is installed).
+On Linux the OpenAI / Gemini key is kept in the desktop's keyring (GNOME Keyring or KWallet), and "Show in Files" selects the file in the file manager through the desktop portal. The default fonts are Windows ones; Bracer falls back to what is installed.
 
 ## What it does
 

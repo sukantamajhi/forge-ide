@@ -135,9 +135,12 @@ pub fn rename(path: &Path, new_name: &str) -> Result<PathBuf, String> {
     Ok(target)
 }
 
+/// What this system calls the place deleted files go to.
+pub const TRASH: &str = if cfg!(windows) { "Recycle Bin" } else { "Trash" };
+
 /// Move to the Recycle Bin / Trash. Fails rather than deleting permanently.
 pub fn move_to_trash(path: &Path) -> Result<(), String> {
-    trash::delete(path).map_err(|e| format!("Could not move to the Recycle Bin: {e}"))
+    trash::delete(path).map_err(|e| format!("Could not move to the {TRASH}: {e}"))
 }
 
 #[cfg(test)]

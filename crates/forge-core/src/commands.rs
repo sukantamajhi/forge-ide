@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::settings::strip_json_comments;
 
 macro_rules! commands {
-    ($($variant:ident, $id:literal, $title:literal, [$($key:literal),*];)*) => {
+    ($($variant:ident, $id:literal, $title:expr, [$($key:literal),*];)*) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum Command { $($variant),* }
 
@@ -109,7 +109,7 @@ commands! {
     UnpinTab, "workbench.action.unpinEditor", "Unpin Editor", [];
     CopyFilePath, "workbench.action.files.copyPathOfActiveFile", "Copy Path of Active File", ["shift+alt+c"];
     CopyRelativeFilePath, "workbench.action.files.copyRelativePathOfActiveFile", "Copy Relative Path of Active File", ["ctrl+k ctrl+shift+c"];
-    RevealActiveFile, "workbench.action.files.revealActiveFileInWindows", "Reveal Active File in File Explorer", ["shift+alt+r"];
+    RevealActiveFile, "workbench.action.files.revealActiveFileInWindows", if cfg!(target_os = "linux") { "Show Active File in Files" } else { "Reveal Active File in File Explorer" }, ["shift+alt+r"];
     ShowActiveFileInExplorer, "workbench.files.action.showActiveFileInExplorer", "Reveal Active File in Explorer View", ["ctrl+k r"];
     NextTab, "workbench.action.nextEditor", "Open Next Editor", ["ctrl+pagedown", "ctrl+tab"];
     PreviousTab, "workbench.action.previousEditor", "Open Previous Editor", ["ctrl+pageup", "ctrl+shift+tab"];

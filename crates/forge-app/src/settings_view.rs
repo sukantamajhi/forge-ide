@@ -334,7 +334,7 @@ impl Workspace {
                 this.forget_ai_key();
                 cx.notify();
             })));
-        add(e, &format!("{provider} API Key"), "", &format!("Saved once, encrypted for your Windows account. Get one at {}.", s.ai_provider.key_page()), Placed::Beside(keys.into_any_element()));
+        add(e, &format!("{provider} API Key"), "", &format!("Saved once, {}. Get one at {}.", forge_core::ai::KEY_STORE, s.ai_provider.key_page()), Placed::Beside(keys.into_any_element()));
         rows
     }
 

@@ -390,7 +390,7 @@ impl Workspace {
         let entries = vec![
             self.menu_item("Copy Path", MenuAction::CopyPath { relative: false }, None, on_disk),
             self.menu_item("Copy Relative Path", MenuAction::CopyPath { relative: true }, None, on_disk),
-            self.menu_item("Reveal in File Explorer", MenuAction::RevealEntry, None, on_disk),
+            self.menu_item(REVEAL_IN_OS, MenuAction::RevealEntry, None, on_disk),
             MenuEntry::Separator,
             self.command_item("Close", Command::CloseTab, true),
             self.menu_item("Close Others", MenuAction::CloseOthers, None, self.groups[g].views.len() > 1),
@@ -442,7 +442,7 @@ impl Workspace {
             MenuEntry::Separator,
             self.menu_item("Split Right", tab(TabOp::SplitRight), self.keymap.shortcut_label(Command::SplitEditor), true),
             MenuEntry::Separator,
-            self.menu_item("Reveal in File Explorer", tab(TabOp::RevealInOs), self.keymap.shortcut_label(Command::RevealActiveFile), on_disk),
+            self.menu_item(REVEAL_IN_OS, tab(TabOp::RevealInOs), self.keymap.shortcut_label(Command::RevealActiveFile), on_disk),
             self.menu_item("Reveal in Explorer View", tab(TabOp::RevealInExplorer), self.keymap.shortcut_label(Command::ShowActiveFileInExplorer), on_disk && doc.path.starts_with(self.root())),
         ];
         let target = on_disk.then(|| (doc.path.clone(), false));
@@ -523,7 +523,7 @@ impl Workspace {
                 self.groups[g].active = vi;
                 self.run_command(Command::SplitEditor, false, cx);
             }
-            TabOp::RevealInOs => match reveal_in_file_manager(&path) {
+            TabOp::RevealInOs => match reveal_in_file_manager(&path, cx) {
                 Ok(()) => self.set_status(format!("Revealed {}", self.display_path(&path))),
                 Err(err) => self.fail(format!("Cannot reveal {}: {err}", path.display())),
             },
@@ -579,7 +579,7 @@ impl Workspace {
         let entries = vec![
             self.menu_item("New File...", MenuAction::NewFile, None, true),
             self.menu_item("New Folder...", MenuAction::NewFolder, None, true),
-            self.menu_item("Reveal in File Explorer", MenuAction::RevealEntry, None, true),
+            self.menu_item(REVEAL_IN_OS, MenuAction::RevealEntry, None, true),
             self.menu_item("Open in Integrated Terminal", MenuAction::OpenInTerminal, None, true),
             MenuEntry::Separator,
             self.menu_item("Find in Folder...", MenuAction::FindInFolder, None, true),
@@ -612,7 +612,7 @@ impl Workspace {
             MenuEntry::Separator,
             self.menu_item("New File...", MenuAction::NewFile, None, true),
             self.menu_item("New Folder...", MenuAction::NewFolder, None, true),
-            self.menu_item("Reveal in File Explorer", MenuAction::RevealEntry, None, true),
+            self.menu_item(REVEAL_IN_OS, MenuAction::RevealEntry, None, true),
         ]);
         if !is_dir {
             entries.push(self.menu_item("Open in Integrated Terminal", MenuAction::OpenInTerminal, None, true));
@@ -897,7 +897,7 @@ impl Workspace {
             MenuAction::ClaudeShowThinking => self.claude_toggle_thinking(),
             MenuAction::RevealEntry => {
                 if let Some((path, _)) = target {
-                    match reveal_in_file_manager(&path) {
+                    match reveal_in_file_manager(&path, cx) {
                         Ok(()) => self.set_status(format!("Revealed {}", self.display_path(&path))),
                         Err(err) => self.fail(format!("Cannot reveal {}: {err}", path.display())),
                     }
@@ -980,14 +980,27 @@ impl Workspace {
     }
 }
 
-fn reveal_in_file_manager(path: &Path) -> std::io::Result<()> {
+const REVEAL_IN_OS: &str = if cfg!(target_os = "linux") { "Show in Files" } else { "Reveal in File Explorer" };
+
+/// Shows `path`, selected, in the system's file manager.
+fn reveal_in_file_manager(path: &Path, cx: &gpui::App) -> std::io::Result<()> {
     #[cfg(windows)]
     {
+        let _ = cx;
         let native = path.to_string_lossy().replace('/', "\\");
         std::process::Command::new("explorer.exe").arg(format!("/select,{native}")).spawn().map(|_| ())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     {
+        // Through the desktop portal, which selects the file; without one it opens the folder. It works in the
+        // background, so a missing file is the only failure that can be told here.
+        std::fs::symlink_metadata(path)?;
+        cx.reveal_path(path);
+        Ok(())
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let _ = cx;
         let dir = if path.is_dir() { path } else { path.parent().unwrap_or(path) };
         std::process::Command::new("xdg-open").arg(dir).spawn().map(|_| ())
     }

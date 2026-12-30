@@ -110,11 +110,11 @@ fn main() {
     // `code .`. `--wait` / `-w` / `--foreground` keeps it attached (for git's editor, for instance).
     let foreground = args.iter().skip(1).any(|a| matches!(a.as_str(), "--wait" | "-w" | "--foreground"));
     detach_from_terminal(&args, foreground);
-    let target = args
-        .iter()
-        .skip(1)
-        .find(|a| !a.starts_with('-'))
-        .map(PathBuf::from)
+    let mut named = args.iter().skip(1).filter(|a| !a.starts_with('-')).map(PathBuf::from);
+    let first = named.next();
+    // More files after the first, as a file manager passes them, open as tabs in the same window.
+    let more_files: Vec<PathBuf> = named.map(|p| std::path::absolute(&p).unwrap_or(p)).filter(|p| p.is_file()).collect();
+    let target = first
         // With no argument, reopen the folder that was open last time (like VS Code), if it still exists.
         .or_else(|| forge_core::session::SessionStore::load().last_folder.filter(|p| p.is_dir()))
         .or_else(|| std::env::current_dir().ok())
@@ -147,7 +147,16 @@ fn main() {
         };
         cx.open_window(options, move |window, cx| {
             prof::mark("window opened");
-            let workspace = cx.new(|cx| Workspace::new(root.clone(), initial_file.as_deref(), cx));
+            let workspace = cx.new(|cx| {
+                let mut workspace = Workspace::new(root.clone(), initial_file.as_deref(), cx);
+                if !more_files.is_empty() {
+                    // The file named first ends up in front.
+                    for file in more_files.iter().chain(&initial_file) {
+                        workspace.open_file(file, None, cx);
+                    }
+                }
+                workspace
+            });
             prof::mark("workspace built");
             window.focus(&workspace.focus_handle(cx));
             // The button that had the keyboard is gone: back to the text.
