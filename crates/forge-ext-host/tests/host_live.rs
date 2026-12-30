@@ -171,3 +171,66 @@ fn a_crashing_extension_reports_an_error_and_the_host_survives() {
     host.shutdown();
     let _ = std::fs::remove_dir_all(&work);
 }
+
+#[test]
+fn extension_language_providers_answer_in_language_server_shapes() {
+    let Some(node) = find_node() else {
+        eprintln!("skipped: node is not installed");
+        return;
+    };
+    let work = std::env::temp_dir().join(format!("forge-host-providers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&work);
+    std::fs::create_dir_all(&work).unwrap();
+    let script = install_host_files(&work.join("host")).unwrap();
+    let extension = load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures").join("provider-ext")).unwrap();
+
+    let mut host = ExtHost::start(&node, &script, &work).unwrap();
+    let mut seen = Vec::new();
+    wait_for(&mut host, &mut seen, "the ready message", |m| is_note(m, "ready"));
+    let rx = host.request("init", json!({ "extensions": [extension.host_description()], "settings": {}, "folders": [work.to_string_lossy()], "languages": ["plaintext"], "storageDir": work.join("storage").to_string_lossy() }));
+    answer(&mut host, &mut seen, "init", &rx).expect("init");
+    let rx = host.request("activate", json!({ "id": "forge-tests.provider-ext" }));
+    answer(&mut host, &mut seen, "activate", &rx).expect("activate");
+    let changed = wait_for(&mut host, &mut seen, "providers.changed", |m| matches!(m, Incoming::Notification { method, params } if method == "providers.changed" && params["kinds"].as_array().is_some_and(|k| k.len() == 4)));
+    let Incoming::Notification { params, .. } = changed else { unreachable!() };
+    let mut kinds: Vec<String> = params["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_owned()).collect();
+    kinds.sort();
+    assert_eq!(kinds, vec!["completion", "definition", "formatting", "hover"]);
+
+    let file = work.join("a.txt").to_string_lossy().into_owned();
+    host.notify("doc.open", json!({ "path": file, "languageId": "plaintext", "version": 1, "text": "abcdef\nsecond line\n" }));
+    host.notify("doc.open", json!({ "path": work.join("b.rs").to_string_lossy(), "languageId": "rust", "version": 1, "text": "fn main() {}\n" }));
+
+    let ask = |host: &mut ExtHost, seen: &mut Vec<Incoming>, method: &str, extra: Value| {
+        let mut params = json!({ "path": file, "line": 1, "character": 2 });
+        params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        let rx = host.request(method, params);
+        answer(host, seen, method, &rx).expect(method)
+    };
+
+    let completion = ask(&mut host, &mut seen, "provide.completion", json!({}));
+    assert_eq!(completion["handled"], true);
+    let items = completion["result"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2, "{completion}");
+    assert_eq!(items[0]["label"], "hello_world");
+    assert_eq!(items[0]["kind"], 3, "Function is 2 in VS Code and 3 in LSP");
+    assert_eq!(items[0]["insertText"], "hello(name, )", "snippet tab stops become plain text");
+    assert_eq!(items[0]["detail"], "from the extension");
+
+    let hover = ask(&mut host, &mut seen, "provide.hover", json!({}));
+    assert_eq!(hover["handled"], true);
+    assert_eq!(hover["result"]["contents"]["value"], "**line** 1\n\nsecond", "the throwing provider is skipped: {hover}");
+
+    let definition = ask(&mut host, &mut seen, "provide.definition", json!({}));
+    assert_eq!(definition["result"][0]["range"]["start"], json!({ "line": 0, "character": 1 }));
+    assert!(definition["result"][0]["uri"].as_str().unwrap().starts_with("file://"));
+
+    let formatting = ask(&mut host, &mut seen, "provide.formatting", json!({ "tabSize": 2 }));
+    assert_eq!(formatting["result"], json!([{ "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 3 } }, "newText": "XX" }]));
+
+    // A file the providers' selector does not match is not handled: Forge falls back to its language server.
+    let rx = host.request("provide.hover", json!({ "path": work.join("b.rs").to_string_lossy(), "line": 0, "character": 0 }));
+    let other = answer(&mut host, &mut seen, "provide.hover on rust", &rx).unwrap();
+    assert_eq!(other["handled"], false);
+    let _ = std::fs::remove_dir_all(&work);
+}

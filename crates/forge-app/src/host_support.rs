@@ -16,6 +16,7 @@ use forge_syntax::Language;
 use gpui::Context;
 use serde_json::{json, Value};
 
+use crate::lsp::RequestTag;
 use crate::workspace::{Doc, Item, ItemAction, Workspace};
 
 /// Changes are sent to the host at most this often per tick.
@@ -39,6 +40,16 @@ enum Pending {
     Init,
     Activate(String),
     Command(String),
+    /// A `provide.<kind>` request: the LSP-shaped answer is handled as `tag`; when no provider took the file, `fallback` runs.
+    Provide { tag: RequestTag, fallback: Fallback },
+}
+
+/// What to do when no extension provider handled a request: ask the language server instead.
+pub(crate) enum Fallback {
+    At(String, RequestTag),
+    Completion,
+    Hover(u64, usize, usize),
+    Format(bool),
 }
 
 struct SentDoc {
@@ -58,6 +69,8 @@ pub struct HostState {
     after_activation: HashMap<String, Vec<String>>,
     /// Commands extension code has registered.
     pub commands: HashSet<String>,
+    /// The kinds of language feature extensions have providers for (`completion`, `hover`, `definition`, `formatting`).
+    pub providers: HashSet<String>,
     pub status: BTreeMap<String, ExtStatus>,
     pub output: BTreeMap<String, String>,
     /// Diagnostics per collection and file, as extensions last published them.
@@ -323,7 +336,7 @@ impl Workspace {
             match rx.try_recv() {
                 Ok(result) => {
                     changed = true;
-                    self.on_host_answer(kind, result);
+                    self.on_host_answer(kind, result, cx);
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => still.push((rx, kind)),
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
@@ -337,8 +350,19 @@ impl Workspace {
         changed
     }
 
-    fn on_host_answer(&mut self, kind: Pending, result: Result<Value, String>) {
+    fn on_host_answer(&mut self, kind: Pending, result: Result<Value, String>, cx: &mut Context<Self>) {
         match (kind, result) {
+            (Pending::Provide { tag, fallback }, Ok(answer)) => {
+                if answer.get("handled").and_then(Value::as_bool) == Some(true) {
+                    self.handle_response(tag, answer.get("result").cloned().unwrap_or(Value::Null), cx);
+                } else {
+                    self.run_fallback(fallback);
+                }
+            }
+            (Pending::Provide { fallback, .. }, Err(error)) => {
+                eprintln!("[ext] a language provider request failed: {error}");
+                self.run_fallback(fallback);
+            }
             (Pending::Init, Ok(_)) => self.host_state.ready = true,
             (Pending::Init, Err(error)) => {
                 self.set_status(format!("The extension host could not start: {error}"));
@@ -406,6 +430,9 @@ impl Workspace {
                 let body = self.host_state.output.get(&name).cloned().unwrap_or_default();
                 self.open_virtual(&format!("output:{name}"), &format!("Output: {name}"), &body, false, cx);
             }
+            "providers.changed" => {
+                self.host_state.providers = params.get("kinds").and_then(Value::as_array).map(|k| k.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+            }
             "commands.registered" => {
                 self.host_state.commands.insert(text("id"));
             }
@@ -414,6 +441,42 @@ impl Workspace {
             }
             "extension.error" => self.set_status(format!("Extension {} failed: {}", text("id"), text("message"))),
             _ => {}
+        }
+    }
+
+    /// Whether an extension has registered a provider of this kind (and the host is up).
+    pub(crate) fn ext_has(&self, kind: &str) -> bool {
+        self.host.is_some() && self.host_state.ready && self.host_state.providers.contains(kind)
+    }
+
+    /// Send `provide.<kind>` to the host. The documents are brought up to date first (requests and document changes
+    /// travel the same ordered channel). False if there is no host to ask.
+    pub(crate) fn send_provide(&mut self, kind: &str, params: Value, tag: RequestTag, fallback: Fallback) -> bool {
+        self.host_state.last_sync = None;
+        self.sync_host_docs();
+        let Some(host) = self.host.as_mut() else { return false };
+        let rx = host.request(&format!("provide.{kind}"), params);
+        self.host_state.pending.push((rx, Pending::Provide { tag, fallback }));
+        true
+    }
+
+    /// Ask the extension providers of `kind` about the caret's position. False if none could be asked.
+    pub(crate) fn ext_provide_at(&mut self, kind: &str, tag: RequestTag, fallback: Fallback) -> bool {
+        if !self.ext_has(kind) {
+            return false;
+        }
+        let Some((doc, view)) = self.active_doc().zip(self.active_view()) else { return false };
+        let (line, character) = doc.buffer.utf16_point(view.selections.primary().head);
+        let params = json!({ "path": doc.path.to_string_lossy(), "line": line, "character": character });
+        self.send_provide(kind, params, tag, fallback)
+    }
+
+    pub(crate) fn run_fallback(&mut self, fallback: Fallback) {
+        match fallback {
+            Fallback::At(method, tag) => self.request_at_lsp(&method, tag),
+            Fallback::Completion => self.request_completion_lsp(),
+            Fallback::Hover(id, line, col) => self.request_hover_lsp(id, line, col),
+            Fallback::Format(then_save) => self.format_document_lsp(then_save),
         }
     }
 

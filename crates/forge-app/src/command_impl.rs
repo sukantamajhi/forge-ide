@@ -658,7 +658,7 @@ impl Workspace {
             _ => false,
         };
         let open = self.completion.is_some();
-        if (just_typed_access || (identifier && (open || after_access)) || (open && backspace)) && self.lsp_target().is_some() {
+        if (just_typed_access || (identifier && (open || after_access)) || (open && backspace)) && (self.lsp_target().is_some() || self.ext_has("completion")) {
             self.request_completion();
         } else if (identifier || (open && backspace)) && !after_access && start < caret {
             // No server to ask (or nothing for it to add): offer the snippets whose prefix matches the word.
@@ -878,6 +878,19 @@ impl Workspace {
     }
 
     pub fn format_document(&mut self, then_save: bool) {
+        if self.ext_has("formatting") {
+            if let Some(doc) = self.active_doc() {
+                let lang_id = doc.language.map(|l| l.vscode_id());
+                let params = serde_json::json!({ "path": doc.path.to_string_lossy(), "tabSize": self.settings.tab_size_for(lang_id), "insertSpaces": self.settings.insert_spaces_for(lang_id) });
+                if self.send_provide("formatting", params, RequestTag::Format { then_save }, crate::host_support::Fallback::Format(then_save)) {
+                    return;
+                }
+            }
+        }
+        self.format_document_lsp(then_save);
+    }
+
+    pub(crate) fn format_document_lsp(&mut self, then_save: bool) {
         let Some(view) = self.active_view() else { return };
         let doc = &self.docs[view.doc];
         let (Some(language), true) = (doc.language, doc.lsp_open) else {

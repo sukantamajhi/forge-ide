@@ -1069,6 +1069,111 @@ module.exports = function createApi(host) {
   }
   languages.registerCodeActionsProvider = provider('languages.registerCodeActionsProvider');
 
+  // ---- language feature providers ----
+  // Extensions register completion, hover, definition and formatting providers here. Forge asks for them with
+  // `provide.<kind>`; the answers are converted to the shapes of the language server protocol so Forge handles them
+  // like a server's. A provider that is slow (over PROVIDER_TIMEOUT_MS) or throws is skipped, so it cannot hold up typing.
+  const PROVIDER_TIMEOUT_MS = 2000;
+  const providerRegistry = { completion: [], hover: [], definition: [], formatting: [] };
+  function announceProviders() {
+    host.send('providers.changed', { kinds: Object.keys(providerRegistry).filter((k) => providerRegistry[k].length > 0) });
+  }
+  function registerProvider(kind, selector, impl, extra) {
+    const entry = { selector, impl, extra };
+    providerRegistry[kind].push(entry);
+    announceProviders();
+    return new Disposable(() => {
+      const at = providerRegistry[kind].indexOf(entry);
+      if (at >= 0) providerRegistry[kind].splice(at, 1);
+      announceProviders();
+    });
+  }
+  languages.registerCompletionItemProvider = (selector, impl, ...triggers) => registerProvider('completion', selector, impl, triggers);
+  languages.registerHoverProvider = (selector, impl) => registerProvider('hover', selector, impl);
+  languages.registerDefinitionProvider = (selector, impl) => registerProvider('definition', selector, impl);
+  languages.registerDocumentFormattingEditProvider = (selector, impl) => registerProvider('formatting', selector, impl);
+
+  function withTimeout(promise, ms) {
+    let timer;
+    return Promise.race([Promise.resolve(promise), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out after ${ms} ms`)), ms); })]).finally(() => clearTimeout(timer));
+  }
+  function matchingProviders(kind, document) {
+    return providerRegistry[kind].map((entry) => ({ entry, score: languages.match(entry.selector, document) })).filter((m) => m.score > 0).sort((a, b) => b.score - a.score).map((m) => m.entry);
+  }
+  // Ask every matching provider; resolve to their non-empty results (a failing one is logged and skipped).
+  async function askProviders(kind, p, call) {
+    const document = documents.get(pathKey(p.path));
+    if (!document) return { handled: false, results: [] };
+    const matching = matchingProviders(kind, document);
+    if (!matching.length) return { handled: false, results: [] };
+    const token = new CancellationTokenSource().token;
+    const results = [];
+    for (const entry of matching) {
+      try {
+        const result = await withTimeout(call(entry, document, token), PROVIDER_TIMEOUT_MS);
+        if (result !== undefined && result !== null) results.push(result);
+      } catch (error) {
+        host.log('warn', `a ${kind} provider failed: ${error && error.message || error}`);
+      }
+    }
+    return { handled: true, results };
+  }
+  const wireRange = (r) => ({ start: { line: r.start.line, character: r.start.character }, end: { line: r.end.line, character: r.end.character } });
+  const markdownOf = (c) => (typeof c === 'string' ? c : c && typeof c.value === 'string' ? (c.language ? '```' + c.language + '\n' + c.value + '\n```' : c.value) : '');
+  // Plain text of a snippet: `${1:name}` becomes `name`, `$1` and `$0` vanish (the completion popup inserts text, not snippets).
+  const plainSnippet = (text) => String(text).replace(/\$\{\d+:([^}]*)\}/g, '$1').replace(/\$\{\d+\|([^,}|]*)[^}]*\}/g, '$1').replace(/\$\d+/g, '');
+
+  handlers['provide.completion'] = async (p) => {
+    const { handled, results } = await askProviders('completion', p, (entry, document, token) => {
+      const trigger = p.triggerCharacter;
+      return entry.impl.provideCompletionItems(document, new Position(p.line, p.character), token, { triggerKind: trigger ? 1 : 0, triggerCharacter: trigger });
+    });
+    const items = [];
+    for (const result of results) {
+      for (const item of Array.isArray(result) ? result : (result.items || [])) {
+        const label = typeof item.label === 'string' ? item.label : item.label && item.label.label;
+        if (!label) continue;
+        const insert = item.insertText;
+        const text = insert === undefined ? undefined : plainSnippet(typeof insert === 'string' ? insert : insert.value);
+        const wire = { label, kind: typeof item.kind === 'number' ? item.kind + 1 : undefined, detail: item.detail, sortText: item.sortText, insertText: text };
+        const range = item.range && (item.range.replacing || item.range.start ? item.range.replacing || item.range : undefined);
+        if (range) wire.textEdit = { range: wireRange(range), newText: text === undefined ? label : text };
+        items.push(wire);
+      }
+    }
+    return { handled, result: { items } };
+  };
+  handlers['provide.hover'] = async (p) => {
+    const { handled, results } = await askProviders('hover', p, (entry, document, token) => entry.impl.provideHover(document, new Position(p.line, p.character), token));
+    const parts = [];
+    for (const hover of results) {
+      for (const c of Array.isArray(hover.contents) ? hover.contents : [hover.contents]) {
+        const text = markdownOf(c);
+        if (text) parts.push(text);
+      }
+    }
+    return { handled, result: parts.length ? { contents: { kind: 'markdown', value: parts.join('\n\n') } } : null };
+  };
+  handlers['provide.definition'] = async (p) => {
+    const { handled, results } = await askProviders('definition', p, (entry, document, token) => entry.impl.provideDefinition(document, new Position(p.line, p.character), token));
+    const locations = [];
+    for (const result of results) {
+      for (const l of Array.isArray(result) ? result : [result]) {
+        if (l && l.targetUri) locations.push({ uri: l.targetUri.toString(), range: wireRange(l.targetSelectionRange || l.targetRange) });
+        else if (l && l.uri && l.range) locations.push({ uri: l.uri.toString(), range: wireRange(l.range) });
+      }
+    }
+    return { handled, result: locations };
+  };
+  handlers['provide.formatting'] = async (p) => {
+    const { handled, results } = await askProviders('formatting', p, (entry, document, token) => entry.impl.provideDocumentFormattingEdits(document, { tabSize: p.tabSize || 4, insertSpaces: p.insertSpaces !== false }, token));
+    const edits = [];
+    for (const result of results) {
+      for (const e of result) edits.push({ range: wireRange(e.range), newText: e.newText });
+    }
+    return { handled, result: edits };
+  };
+
   const env = {
     appName: 'Forge',
     appRoot: path.dirname(process.execPath),

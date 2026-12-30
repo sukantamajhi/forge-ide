@@ -2167,6 +2167,17 @@ impl Workspace {
     }
 
     pub fn request_completion(&mut self) {
+        if self.ext_has("completion") {
+            let id = self.next_id();
+            self.completion_request = Some(id);
+            if self.ext_provide_at("completion", RequestTag::Completion(id), crate::host_support::Fallback::Completion) {
+                return;
+            }
+        }
+        self.request_completion_lsp();
+    }
+
+    pub(crate) fn request_completion_lsp(&mut self) {
         let Some((language, uri, at)) = self.lsp_target() else {
             self.set_status("Language server is not ready");
             return;
@@ -2210,6 +2221,21 @@ impl Workspace {
     }
 
     pub fn request_at(&mut self, method: &str, tag: RequestTag) {
+        let kind = match method {
+            "textDocument/definition" => Some("definition"),
+            "textDocument/hover" => Some("hover"),
+            _ => None,
+        };
+        // An extension's provider answers first; the language server only if none handles this file.
+        if let Some(kind) = kind {
+            if self.ext_provide_at(kind, tag, crate::host_support::Fallback::At(method.to_owned(), tag)) {
+                return;
+            }
+        }
+        self.request_at_lsp(method, tag);
+    }
+
+    pub(crate) fn request_at_lsp(&mut self, method: &str, tag: RequestTag) {
         let Some((language, uri, at)) = self.lsp_target() else {
             let language = self.active_doc().and_then(|d| d.language);
             if language.is_some_and(|l| self.lsp.is_starting(l)) {
@@ -2347,7 +2373,7 @@ impl Workspace {
         }
     }
 
-    fn handle_response(&mut self, tag: RequestTag, result: serde_json::Value, cx: &mut Context<Self>) {
+    pub(crate) fn handle_response(&mut self, tag: RequestTag, result: serde_json::Value, cx: &mut Context<Self>) {
         match tag {
             RequestTag::Completion(id) if self.completion_request == Some(id) => {
                 self.show_completions(parse_completion(&result));
@@ -2577,13 +2603,27 @@ impl Workspace {
             self.hover = Some(HoverInfo { text: String::new(), line, col });
             return true;
         }
-        let Some((language, uri, _)) = self.lsp_target() else { return false };
-        let doc = self.active_doc().expect("checked above");
-        let (l, c) = doc.buffer.utf16_point(doc.buffer.point_to_offset(line, col));
+        if self.ext_has("hover") {
+            let doc = self.active_doc().expect("checked above");
+            let (l, c) = doc.buffer.utf16_point(doc.buffer.point_to_offset(line, col));
+            let params = serde_json::json!({ "path": doc.path.to_string_lossy(), "line": l, "character": c });
+            let id = self.next_id();
+            self.hover_request = Some((id, line, col));
+            if self.send_provide("hover", params, RequestTag::Hover(id), crate::host_support::Fallback::Hover(id, line, col)) {
+                return false;
+            }
+        }
         let id = self.next_id();
         self.hover_request = Some((id, line, col));
-        self.lsp.request(language, "textDocument/hover", text_document_position(&uri, Position { line: l, character: c }), RequestTag::Hover(id));
+        self.request_hover_lsp(id, line, col);
         false
+    }
+
+    pub(crate) fn request_hover_lsp(&mut self, id: u64, line: usize, col: usize) {
+        let Some((language, uri, _)) = self.lsp_target() else { return };
+        let Some(doc) = self.active_doc() else { return };
+        let (l, c) = doc.buffer.utf16_point(doc.buffer.point_to_offset(line, col));
+        self.lsp.request(language, "textDocument/hover", text_document_position(&uri, Position { line: l, character: c }), RequestTag::Hover(id));
     }
 }
 

@@ -410,7 +410,8 @@ runs with your permissions, as in VS Code. Extensions' `console.*` output goes t
 | `languages.createDiagnosticCollection` | Works: diagnostics are underlined and counted like language-server ones. |
 | `workspace`: documents and their open/change/save/close events, configuration (settings.json plus the extension's defaults), `applyEdit`, `fs`, `findFiles`, folders | Works. A change event carries one edit that turns the old text into the new. File watchers never fire. |
 | `Uri`, `Range`, `Position`, `Selection`, `TextEdit`, `WorkspaceEdit`, `Diagnostic`, `EventEmitter`, `Disposable`, `ExtensionContext` (state, storage paths) | Works. |
-| `languages.register*Provider` (completion, hover, code actions, ...) | Accepted and ignored: Forge does not ask extensions for language features yet. This includes `vscode-languageclient` features beyond diagnostics. |
+| Language providers (**Language providers**): `languages.registerCompletionItemProvider`, `registerHoverProvider`, `registerDefinitionProvider`, `registerDocumentFormattingEditProvider` | Works: Forge asks the matching providers first and uses the language server only if none matches the file. A provider that throws or takes over 2 seconds is skipped. Snippet completions are inserted as plain text (tab stops removed). Checked with a test extension under real Node; the editor side was not driven in a window. |
+| Other `languages.register*Provider` (code actions, references, symbols, rename, signature help, code lens, inlay hints, ...) | Accepted and ignored: Forge does not ask extensions for these yet.
 | Webviews, tree views, terminals, notebooks, debugging, tasks, authentication, `chat`, `lm` | Not supported. |
 
 Checked with a purpose-built test extension under real Node (activation, diagnostics, status bar, commands, settings,
@@ -460,7 +461,7 @@ run yet**: that is the next step and needs you to choose which ones.
 - **Auto save** only saves the file in front (afterDelay) or all modified files on a tab / file switch (onFocusChange); format on
   save is not run by it.
 - **Debugging:** only Python, JavaScript / Node and Rust; no conditional breakpoints or watch expressions.
-- **Extensions:** webviews, tree views, terminals, notebooks, debugging and tasks APIs, language-feature providers, and VS Code's
+- **Extensions:** webviews, tree views, terminals, notebooks, debugging and tasks APIs, language-feature providers other than completion, hover, definition and document formatting (those four work: see "Language providers" under the extension API), and VS Code's
   own extensions as language servers. No third-party extension has been run yet. Plan: `docs/EXTENSIONS_PLAN.md`.
 - **Text and files:** layout assumes a monospace font, one cell per char (tabs = 4); files must be UTF-8 (a leading BOM is kept
   out of the text and written back on save) and under 64 MiB; highlighting is skipped above 4 MiB.
