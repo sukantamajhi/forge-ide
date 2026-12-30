@@ -260,7 +260,7 @@ impl Workspace {
             .child(heading(&t, "AI Commit Messages"))
             .child(row(&t, "Provider", "Who writes commit messages. Gemini is called through its OpenAI-compatible endpoint, so both use the same request.", provider_chips.into_any_element()))
             .child(row(&t, "Model", &format!("The {} model that writes commit messages. Press Enter to save.", s.ai_provider.label()), model_input))
-            .child(row(&t, &format!("{} API Key", s.ai_provider.label()), &format!("Saved once, encrypted for your Windows account. Get one at {}.", s.ai_provider.key_page()), div().flex().flex_row().gap_2()
+            .child(row(&t, &format!("{} API Key", s.ai_provider.label()), &format!("Saved once, {}. Get one at {}.", forge_core::ai::KEY_STORE, s.ai_provider.key_page()), div().flex().flex_row().gap_2()
                 .child(button("settings-key-set", "Enter key...", cx, Box::new(|w, cx| {
                     w.settings_open = false;
                     w.run_command(Command::AiSetKey, false, cx);
