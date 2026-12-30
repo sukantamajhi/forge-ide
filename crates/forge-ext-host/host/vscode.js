@@ -342,8 +342,28 @@ module.exports = function createApi(host) {
     static NoPermissions(m) { const e = new FileSystemError(m || 'No permissions'); e.code = 'NoPermissions'; return e; }
   }
 
+  class CodeActionKind {
+    constructor(value) { this.value = value; }
+    append(part) { return new CodeActionKind(this.value ? `${this.value}.${part}` : part); }
+    intersects(other) { return this.contains(other) || other.contains(this); }
+    contains(other) { return this.value === other.value || other.value.startsWith(`${this.value}.`) || this.value === ''; }
+    static get Empty() { return new CodeActionKind(''); }
+    static get QuickFix() { return new CodeActionKind('quickfix'); }
+    static get Refactor() { return new CodeActionKind('refactor'); }
+    static get RefactorExtract() { return new CodeActionKind('refactor.extract'); }
+    static get RefactorInline() { return new CodeActionKind('refactor.inline'); }
+    static get RefactorMove() { return new CodeActionKind('refactor.move'); }
+    static get RefactorRewrite() { return new CodeActionKind('refactor.rewrite'); }
+    static get Source() { return new CodeActionKind('source'); }
+    static get SourceOrganizeImports() { return new CodeActionKind('source.organizeImports'); }
+    static get SourceFixAll() { return new CodeActionKind('source.fixAll'); }
+    static get Notebook() { return new CodeActionKind('notebook'); }
+    toString() { return this.value; }
+  }
+
   const enums = {
     StatusBarAlignment: Object.freeze({ Left: 1, Right: 2 }),
+    LanguageStatusSeverity: Object.freeze({ Information: 0, Warning: 1, Error: 2 }),
     EndOfLine: Object.freeze({ LF: 1, CRLF: 2 }),
     ViewColumn: Object.freeze({ Active: -1, Beside: -2, One: 1, Two: 2, Three: 3 }),
     ConfigurationTarget: Object.freeze({ Global: 1, Workspace: 2, WorkspaceFolder: 3 }),
@@ -356,7 +376,7 @@ module.exports = function createApi(host) {
     TreeItemCollapsibleState: Object.freeze({ None: 0, Collapsed: 1, Expanded: 2 }),
     CompletionItemKind: Object.freeze({ Text: 0, Method: 1, Function: 2, Constructor: 3, Field: 4, Variable: 5, Class: 6, Interface: 7, Module: 8, Property: 9, Unit: 10, Value: 11, Enum: 12, Keyword: 13, Snippet: 14, Color: 15, File: 16, Reference: 17, Folder: 18, EnumMember: 19, Constant: 20, Struct: 21, Event: 22, Operator: 23, TypeParameter: 24 }),
     SymbolKind: Object.freeze({ File: 0, Module: 1, Namespace: 2, Package: 3, Class: 4, Method: 5, Property: 6, Field: 7, Constructor: 8, Enum: 9, Interface: 10, Function: 11, Variable: 12, Constant: 13, String: 14, Number: 15, Boolean: 16, Array: 17, Object: 18, Key: 19, Null: 20, EnumMember: 21, Struct: 22, Event: 23, Operator: 24, TypeParameter: 25 }),
-    CodeActionKind: Object.freeze({ Empty: '', QuickFix: 'quickfix', Refactor: 'refactor', Source: 'source', SourceOrganizeImports: 'source.organizeImports', SourceFixAll: 'source.fixAll' }),
+    CodeActionKind,
     OverviewRulerLane: Object.freeze({ Left: 1, Center: 2, Right: 4, Full: 7 }),
     DecorationRangeBehavior: Object.freeze({ OpenOpen: 0, ClosedClosed: 1, OpenClosed: 2, ClosedOpen: 3 }),
     TextEditorRevealType: Object.freeze({ Default: 0, InCenter: 1, InCenterIfOutsideViewport: 2, AtTop: 3 }),
@@ -1068,6 +1088,9 @@ module.exports = function createApi(host) {
     languages[`register${name}`] = provider(`languages.register${name}`);
   }
   languages.registerCodeActionsProvider = provider('languages.registerCodeActionsProvider');
+
+  // Language status items (the pill beside the language in VS Code) hold their state; Forge does not draw them yet.
+  languages.createLanguageStatusItem = (id, selector) => ({ id, selector, name: undefined, text: '', detail: undefined, severity: enums.LanguageStatusSeverity.Information, command: undefined, busy: false, accessibilityInformation: undefined, dispose() {} });
 
   // ---- language feature providers ----
   // Extensions register completion, hover, definition and formatting providers here. Forge asks for them with

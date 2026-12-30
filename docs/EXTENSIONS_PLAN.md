@@ -71,7 +71,7 @@ multi-cursor-style linked editing.
 Done when: a popular theme (e.g. a One Dark or Dracula port from Open VSX), a grammar-only
 extension for a language Forge lacks, and a snippet pack install and visibly work.
 
-### Phase 2: a Node extension host — built, not yet proven on third-party extensions
+### Phase 2: a Node extension host — built; two third-party extensions run (Dracula, Prettier)
 
 What exists: `crates/forge-ext-host/host/` (`host.js`, `vscode.js`) run by the user's Node, one process for all
 extensions, started on first need; line-delimited JSON over stdio (not LSP framing: simpler, and nothing needs byte

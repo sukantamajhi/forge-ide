@@ -70,6 +70,62 @@ Module._load = function load(request_, parent, isMain) {
   return originalLoad.call(this, request_, parent, isMain);
 };
 
+// Extensions written as ES modules say `import * as vscode from 'vscode'`, which `Module._load` never sees.
+// Node's synchronous module hooks (22.15+) can answer that import with a module that re-exports Forge's object.
+globalThis.__forgeVscode = vscode;
+const ESM_VSCODE_URL = 'forge-vscode:vscode';
+const esmHooksAvailable = typeof Module.registerHooks === 'function';
+if (esmHooksAvailable) {
+  const identifier = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+  const reserved = new Set(['default', 'await', 'yield', 'let', 'static', 'enum', 'implements', 'package', 'protected', 'interface', 'private', 'public']);
+  // A named ES import must exist when the module links, or the whole extension fails with a SyntaxError. So the module
+  // given to each importer exports every name Forge has plus every name that importer asks for (missing ones are
+  // `undefined`, and fail where they are used, not at load).
+  const importedNames = (parentUrl) => {
+    const names = new Set();
+    try {
+      if (!parentUrl || !parentUrl.startsWith('file:')) return names;
+      const text = fs.readFileSync(new URL(parentUrl), 'utf8');
+      const re = /import\s*(?:[\w$]+\s*,\s*)?\{([^}]*)\}\s*from\s*["']vscode["']/g;
+      let m;
+      while ((m = re.exec(text))) {
+        for (const part of m[1].split(',')) {
+          const name = part.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0].trim();
+          if (identifier.test(name)) names.add(name);
+        }
+      }
+    } catch (e) { /* the file cannot be read: only Forge's own names are exported */ }
+    return names;
+  };
+  const esmSource = (parentUrl) => {
+    const names = new Set([...Object.keys(vscode).filter((k) => identifier.test(k) && !k.startsWith('__')), ...importedNames(parentUrl)]);
+    for (const r of reserved) names.delete(r);
+    return `const v = globalThis.__forgeVscode;\nexport default v;\n${[...names].map((n) => `export const ${n} = v.${n};`).join('\n')}\n`;
+  };
+  Module.registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier === 'vscode') return { url: `${ESM_VSCODE_URL}?${encodeURIComponent(context.parentURL || '')}`, shortCircuit: true };
+      return nextResolve(specifier, context);
+    },
+    load(url, context, nextLoad) {
+      if (url.startsWith(`${ESM_VSCODE_URL}?`)) return { format: 'module', source: esmSource(decodeURIComponent(url.slice(ESM_VSCODE_URL.length + 1))), shortCircuit: true };
+      return nextLoad(url, context);
+    },
+  });
+}
+
+// An extension's entry point: CommonJS through `require`, an ES module through `import()` when `require` cannot take it.
+async function loadEntry(main) {
+  try {
+    return require(main);
+  } catch (error) {
+    if (error && (error.code === 'ERR_REQUIRE_ASYNC_MODULE' || error.code === 'ERR_REQUIRE_ESM')) {
+      return await import(require('url').pathToFileURL(main).href);
+    }
+    throw error;
+  }
+}
+
 // ---- mementos (workspaceState / globalState) ----
 
 function memento(extensionId, scope) {
@@ -109,7 +165,7 @@ function activate(id) {
   active.set(description.id, entry);
   entry.activation = (async () => {
     const main = path.resolve(description.root, description.main || '');
-    entry.module = require(main);
+    entry.module = await loadEntry(main);
     entry.context = vscode.__createContext(description, (scope) => memento(description.id, scope));
     if (typeof entry.module.activate === 'function') {
       entry.exports = await entry.module.activate(entry.context);

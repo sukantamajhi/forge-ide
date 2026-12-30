@@ -85,7 +85,7 @@ F-083,Debugging,Conditional breakpoints,Not started,Medium,,,,2026-10-30
 F-084,Debugging,Watch expressions,Not started,Medium,,,,2026-10-30
 F-085,Debugging,More languages,Not started,Low,,,,2026-10-30
 F-086,Extensions,"Install from Open VSX (themes, languages, grammars, snippets)",Done,,App,,,2026-10-30
-F-087,Extensions,Partial vscode API for running extension code,Partial,Medium,Tests,No third-party extension has been run yet,,2026-10-30
+F-087,Extensions,Partial vscode API for running extension code,Partial,Medium,Tests,Dracula (themes) and Prettier 12.4.0 (ES module; activates and formats via the formatting provider) run in automated tests; ES-module extensions need Node 22.15+; nothing else has been tried; not driven in a window,,2026-12-30
 F-088,Extensions,"Webviews, tree views, terminals, notebooks, tasks APIs",Not started,Low,,See docs/EXTENSIONS_PLAN.md,,2026-10-30
 F-089,Extensions,Language-feature providers from extensions,Partial,Medium,Tests,Completion / hover / definition / document formatting providers: answered by the extension host in LSP shapes (real Node test with a fixture extension); a provider that throws or takes over 2 s is skipped; an extension answers before the language server and the server is used only when no provider matches the file; the Rust routing is not driven in a window; references / symbols / code actions / rename / signature help / code lens / inlay hints providers still not used,,2026-12-30
 F-090,Text and files,Non-monospace font layout,Not started,Low,,Layout assumes one cell per character,,2026-10-30

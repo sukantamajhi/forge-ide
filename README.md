@@ -415,8 +415,12 @@ runs with your permissions, as in VS Code. Extensions' `console.*` output goes t
 | Webviews, tree views, terminals, notebooks, debugging, tasks, authentication, `chat`, `lm` | Not supported. |
 
 Checked with a purpose-built test extension under real Node (activation, diagnostics, status bar, commands, settings,
-edits, crash isolation; automated, skipped without Node) and in a real window. **No third-party extension has been
-run yet**: that is the next step and needs you to choose which ones.
+edits, crash isolation; automated, skipped without Node) and in a real window. **Two real extensions from Open VSX have been run**
+(automated, `tests/third_party_live.rs`, needs Node and the network): Dracula (both themes load through Forge's own theme loader
+with Dracula's colors) and Prettier 12.4.0, which activates in the host and formats a JavaScript file through the formatting
+provider (an ES-module extension: Forge answers `import ... from 'vscode'`, which needs Node 22.15 or newer). Prettier's range
+formatting and code action providers are not used yet, and neither extension was driven in a window. Every other extension is
+untested, and each is likely to need fixes.
 
 
 ## Status: what is built and what is not
@@ -462,7 +466,7 @@ run yet**: that is the next step and needs you to choose which ones.
   save is not run by it.
 - **Debugging:** only Python, JavaScript / Node and Rust; no conditional breakpoints or watch expressions.
 - **Extensions:** webviews, tree views, terminals, notebooks, debugging and tasks APIs, language-feature providers other than completion, hover, definition and document formatting (those four work: see "Language providers" under the extension API), and VS Code's
-  own extensions as language servers. No third-party extension has been run yet. Plan: `docs/EXTENSIONS_PLAN.md`.
+  own extensions as language servers. Only Dracula and Prettier have been run (see above). Plan: `docs/EXTENSIONS_PLAN.md`.
 - **Text and files:** layout assumes a monospace font, one cell per char (tabs = 4); files must be UTF-8 (a leading BOM is kept
   out of the text and written back on save) and under 64 MiB; highlighting is skipped above 4 MiB.
 - **Highlighting:** embedded code is highlighted (`<script>` / `<style>` in HTML, fenced code in Markdown) but not above 512 KiB,

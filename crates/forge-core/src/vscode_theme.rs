@@ -205,7 +205,7 @@ fn build(label: &str, ui_theme: Option<&str>, parts: Parts) -> Theme {
     set(&mut theme.border, &["sideBar.border", "panel.border", "tab.border", "editorGroupHeader.tabsBorder", "editorGroup.border"], bg);
     set(&mut theme.text, &["editor.foreground", "foreground"], bg);
     set(&mut theme.dim, &["editorLineNumber.foreground", "descriptionForeground", "sideBar.foreground"], bg);
-    set(&mut theme.caret, &["editorCursor.foreground"], bg);
+    set(&mut theme.caret, &["editorCursor.foreground", "editor.foreground", "foreground"], bg);
     set(&mut theme.selection, &["editor.selectionBackground", "selection.background"], bg);
     set(&mut theme.accent, &["activityBar.activeBorder", "focusBorder", "button.background", "textLink.foreground"], bg);
     set(&mut theme.error, &["editorError.foreground", "errorForeground"], bg);
@@ -263,6 +263,15 @@ pub fn confined_path(root: &Path, relative: &str) -> Option<PathBuf> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_caret_follows_the_editor_foreground_when_the_theme_sets_no_cursor_color() {
+        let json = r##"{ "type": "dark", "colors": { "editor.background": "#282A36", "editor.foreground": "#F8F8F2" } }"##;
+        let theme = theme_from_json(json, "T", Some("vs-dark")).unwrap();
+        assert_eq!(theme.caret, 0xf8f8f2);
+        let own = r##"{ "type": "dark", "colors": { "editor.background": "#282A36", "editor.foreground": "#F8F8F2", "editorCursor.foreground": "#FF0000" } }"##;
+        assert_eq!(theme_from_json(own, "T", Some("vs-dark")).unwrap().caret, 0xff0000);
+    }
+
     use super::*;
 
     const DRACULA_LIKE: &str = r##"{
