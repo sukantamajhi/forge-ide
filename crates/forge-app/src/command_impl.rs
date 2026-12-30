@@ -862,19 +862,57 @@ impl Workspace {
     fn quick_fix(&mut self) {
         let Some(view) = self.active_view() else { return };
         let doc = &self.docs[view.doc];
-        let (Some(language), true) = (doc.language, doc.lsp_open) else {
+        let use_lsp = doc.language.is_some() && doc.lsp_open;
+        let use_ext = self.ext_has("codeActions");
+        if !use_lsp && !use_ext {
             self.set_status("Language server is not ready");
             return;
-        };
-        let Some(uri) = forge_lsp::path_to_uri(&doc.path) else { return };
+        }
         let sel = view.selections.primary();
         let (sl, sc) = doc.buffer.utf16_point(sel.start());
         let (el, ec) = doc.buffer.utf16_point(sel.end());
         let range = LspRange { start: Position { line: sl, character: sc }, end: Position { line: el, character: ec } };
         let nearby: Vec<_> = doc.diagnostics.iter().filter(|d| d.range.start.line <= el && d.range.end.line >= sl).cloned().collect();
+        let path = doc.path.clone();
+        let language = doc.language;
+        let uri = forge_lsp::path_to_uri(&path);
         self.code_actions.clear();
+        self.code_actions_pending = 0;
         self.open_overlay(OverlayKind::CodeActions, "");
-        self.lsp.request(language, "textDocument/codeAction", code_action_params(&uri, range, &nearby), RequestTag::CodeActions);
+        if use_ext {
+            let params = serde_json::json!({
+                "path": path.to_string_lossy(),
+                "start": { "line": sl, "character": sc },
+                "end": { "line": el, "character": ec },
+                "diagnostics": nearby.iter().map(forge_lsp::diagnostic_json).collect::<Vec<_>>(),
+            });
+            self.code_actions_pending += 1;
+            if !self.send_provide("codeActions", params, RequestTag::CodeActions, crate::host_support::Fallback::NoCodeActions) {
+                self.code_actions_pending -= 1;
+            }
+        }
+        if let (true, Some(language), Some(uri)) = (use_lsp, language, uri) {
+            self.code_actions_pending += 1;
+            self.lsp.request(language, "textDocument/codeAction", code_action_params(&uri, range, &nearby), RequestTag::CodeActions);
+        }
+        if self.code_actions_pending == 0 {
+            self.overlay = None;
+            self.set_status("Language server is not ready");
+        }
+    }
+
+    /// One source of code actions has answered; show the list once every source has.
+    pub(crate) fn finish_code_actions(&mut self, mut actions: Vec<forge_lsp::CodeAction>) {
+        self.code_actions_pending = self.code_actions_pending.saturating_sub(1);
+        self.code_actions.append(&mut actions);
+        if self.code_actions.is_empty() {
+            if self.code_actions_pending == 0 {
+                self.overlay = None;
+                self.set_status("No code actions available");
+            }
+        } else {
+            self.refresh_overlay();
+        }
     }
 
     pub fn format_document(&mut self, then_save: bool) {
@@ -910,16 +948,38 @@ impl Workspace {
     /// Format only the selected lines (the server may widen the range to whole statements).
     fn format_selection(&mut self) {
         let Some(view) = self.active_view() else { return };
+        let sel = view.selections.primary();
+        if sel.is_empty() {
+            self.set_status("Select the text to format first, or use Format Document");
+            return;
+        }
+        if self.ext_has("rangeFormatting") {
+            let doc = &self.docs[view.doc];
+            let id = doc.language.map(|l| l.vscode_id());
+            let (sl, sc) = doc.buffer.utf16_point(sel.start());
+            let (el, ec) = doc.buffer.utf16_point(sel.end());
+            let params = serde_json::json!({
+                "path": doc.path.to_string_lossy(),
+                "start": { "line": sl, "character": sc },
+                "end": { "line": el, "character": ec },
+                "tabSize": self.settings.tab_size_for(id),
+                "insertSpaces": self.settings.insert_spaces_for(id),
+            });
+            if self.send_provide("rangeFormatting", params, RequestTag::FormatRange, crate::host_support::Fallback::FormatRange) {
+                return;
+            }
+        }
+        self.format_selection_lsp();
+    }
+
+    pub(crate) fn format_selection_lsp(&mut self) {
+        let Some(view) = self.active_view() else { return };
         let doc = &self.docs[view.doc];
         let (Some(language), true) = (doc.language, doc.lsp_open) else {
             self.set_status("Formatting needs a running language server");
             return;
         };
         let sel = view.selections.primary();
-        if sel.is_empty() {
-            self.set_status("Select the text to format first, or use Format Document");
-            return;
-        }
         let Some(uri) = forge_lsp::path_to_uri(&doc.path) else { return };
         let (sl, sc) = doc.buffer.utf16_point(sel.start());
         let (el, ec) = doc.buffer.utf16_point(sel.end());

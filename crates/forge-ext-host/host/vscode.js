@@ -1097,7 +1097,7 @@ module.exports = function createApi(host) {
   // `provide.<kind>`; the answers are converted to the shapes of the language server protocol so Forge handles them
   // like a server's. A provider that is slow (over PROVIDER_TIMEOUT_MS) or throws is skipped, so it cannot hold up typing.
   const PROVIDER_TIMEOUT_MS = 2000;
-  const providerRegistry = { completion: [], hover: [], definition: [], formatting: [] };
+  const providerRegistry = { completion: [], hover: [], definition: [], formatting: [], rangeFormatting: [], codeActions: [] };
   function announceProviders() {
     host.send('providers.changed', { kinds: Object.keys(providerRegistry).filter((k) => providerRegistry[k].length > 0) });
   }
@@ -1115,6 +1115,8 @@ module.exports = function createApi(host) {
   languages.registerHoverProvider = (selector, impl) => registerProvider('hover', selector, impl);
   languages.registerDefinitionProvider = (selector, impl) => registerProvider('definition', selector, impl);
   languages.registerDocumentFormattingEditProvider = (selector, impl) => registerProvider('formatting', selector, impl);
+  languages.registerDocumentRangeFormattingEditProvider = (selector, impl) => registerProvider('rangeFormatting', selector, impl);
+  languages.registerCodeActionsProvider = (selector, impl, metadata) => registerProvider('codeActions', selector, impl, metadata);
 
   function withTimeout(promise, ms) {
     let timer;
@@ -1195,6 +1197,45 @@ module.exports = function createApi(host) {
       for (const e of result) edits.push({ range: wireRange(e.range), newText: e.newText });
     }
     return { handled, result: edits };
+  };
+
+  handlers['provide.rangeFormatting'] = async (p) => {
+    const range = new Range(p.start.line, p.start.character, p.end.line, p.end.character);
+    const { handled, results } = await askProviders('rangeFormatting', p, (entry, document, token) => entry.impl.provideDocumentRangeFormattingEdits(document, range, { tabSize: p.tabSize || 4, insertSpaces: p.insertSpaces !== false }, token));
+    const edits = [];
+    for (const result of results) {
+      for (const e of result) edits.push({ range: wireRange(e.range), newText: e.newText });
+    }
+    return { handled, result: edits };
+  };
+  // Code actions: answers become `CodeAction`s of the protocol (edit as `changes`, command by name).
+  handlers['provide.codeActions'] = async (p) => {
+    const range = new Range(p.start.line, p.start.character, p.end.line, p.end.character);
+    const diagnostics = (p.diagnostics || []).map((d) => {
+      const diagnostic = new Diagnostic(new Range(d.range.start.line, d.range.start.character, d.range.end.line, d.range.end.character), d.message, typeof d.severity === 'number' ? d.severity - 1 : 0);
+      diagnostic.source = d.source;
+      return diagnostic;
+    });
+    const context = { diagnostics, only: p.only ? new CodeActionKind(p.only) : undefined, triggerKind: 1 };
+    const { handled, results } = await askProviders('codeActions', p, (entry, document, token) => entry.impl.provideCodeActions(document, range, context, token));
+    const actions = [];
+    for (const result of results) {
+      for (const a of Array.isArray(result) ? result : []) {
+        if (!a || typeof a.title !== 'string') continue;
+        const wire = { title: a.title };
+        if (a.kind && typeof a.kind.value === 'string') wire.kind = a.kind.value;
+        if (a.isPreferred) wire.isPreferred = true;
+        if (a.edit && typeof a.edit.entries === 'function') {
+          const changes = {};
+          for (const [uri, edits] of a.edit.entries()) changes[uri.toString()] = edits.map((e) => ({ range: wireRange(e.range), newText: e.newText }));
+          wire.edit = { changes };
+        }
+        const command = typeof a.command === 'string' ? a.command : a.command && a.command.command;
+        if (command) wire.command = command;
+        actions.push(wire);
+      }
+    }
+    return { handled, result: actions };
   };
 
   const env = {

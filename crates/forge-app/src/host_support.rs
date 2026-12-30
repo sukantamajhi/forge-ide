@@ -50,6 +50,10 @@ pub(crate) enum Fallback {
     Completion,
     Hover(u64, usize, usize),
     Format(bool),
+    /// Range formatting through the language server (the selection is read again).
+    FormatRange,
+    /// Code actions: nothing from the extensions; count the answer as empty so the language server's can finish the list.
+    NoCodeActions,
 }
 
 struct SentDoc {
@@ -477,6 +481,8 @@ impl Workspace {
             Fallback::Completion => self.request_completion_lsp(),
             Fallback::Hover(id, line, col) => self.request_hover_lsp(id, line, col),
             Fallback::Format(then_save) => self.format_document_lsp(then_save),
+            Fallback::FormatRange => self.format_selection_lsp(),
+            Fallback::NoCodeActions => self.finish_code_actions(Vec::new()),
         }
     }
 

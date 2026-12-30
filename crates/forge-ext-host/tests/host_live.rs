@@ -191,11 +191,11 @@ fn extension_language_providers_answer_in_language_server_shapes() {
     answer(&mut host, &mut seen, "init", &rx).expect("init");
     let rx = host.request("activate", json!({ "id": "forge-tests.provider-ext" }));
     answer(&mut host, &mut seen, "activate", &rx).expect("activate");
-    let changed = wait_for(&mut host, &mut seen, "providers.changed", |m| matches!(m, Incoming::Notification { method, params } if method == "providers.changed" && params["kinds"].as_array().is_some_and(|k| k.len() == 4)));
+    let changed = wait_for(&mut host, &mut seen, "providers.changed", |m| matches!(m, Incoming::Notification { method, params } if method == "providers.changed" && params["kinds"].as_array().is_some_and(|k| k.len() == 6)));
     let Incoming::Notification { params, .. } = changed else { unreachable!() };
     let mut kinds: Vec<String> = params["kinds"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_owned()).collect();
     kinds.sort();
-    assert_eq!(kinds, vec!["completion", "definition", "formatting", "hover"]);
+    assert_eq!(kinds, vec!["codeActions", "completion", "definition", "formatting", "hover", "rangeFormatting"]);
 
     let file = work.join("a.txt").to_string_lossy().into_owned();
     host.notify("doc.open", json!({ "path": file, "languageId": "plaintext", "version": 1, "text": "abcdef\nsecond line\n" }));
@@ -227,6 +227,26 @@ fn extension_language_providers_answer_in_language_server_shapes() {
 
     let formatting = ask(&mut host, &mut seen, "provide.formatting", json!({ "tabSize": 2 }));
     assert_eq!(formatting["result"], json!([{ "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 3 } }, "newText": "XX" }]));
+
+    let range = ask(&mut host, &mut seen, "provide.rangeFormatting", json!({ "start": { "line": 0, "character": 1 }, "end": { "line": 0, "character": 3 }, "tabSize": 2 }));
+    assert_eq!(range["result"], json!([{ "range": { "start": { "line": 0, "character": 1 }, "end": { "line": 0, "character": 3 } }, "newText": "[bc|2]" }]));
+
+    let actions = ask(&mut host, &mut seen, "provide.codeActions", json!({
+        "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 2 },
+        "diagnostics": [{ "range": { "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 2 } }, "severity": 1, "message": "bad", "source": "t" }],
+    }));
+    assert_eq!(actions["handled"], true);
+    let list = actions["result"].as_array().unwrap();
+    assert_eq!(list.len(), 3, "{actions}");
+    assert_eq!(list[0]["title"], "Fix: bad");
+    assert_eq!(list[0]["kind"], "quickfix");
+    assert_eq!(list[0]["isPreferred"], true);
+    let changes = list[0]["edit"]["changes"].as_object().unwrap();
+    let edits = changes.values().next().unwrap();
+    assert_eq!(edits[0]["newText"], "FIXED");
+    assert_eq!(edits[0]["range"]["end"], json!({ "line": 0, "character": 2 }));
+    assert_eq!(list[1]["command"], "provider-ext.run");
+    assert_eq!(list[2]["command"], "provider-ext.bare");
 
     // A file the providers' selector does not match is not handled: Forge falls back to its language server.
     let rx = host.request("provide.hover", json!({ "path": work.join("b.rs").to_string_lossy(), "line": 0, "character": 0 }));

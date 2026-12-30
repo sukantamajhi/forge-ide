@@ -137,6 +137,17 @@ fn prettier_activates_and_formats_a_file_through_the_provider_api() {
     // Prettier's extension answers with a minimal edit, not the whole file: apply the edits and compare the result.
     let formatted = apply_edits(messy, edits);
     assert_eq!(formatted, "const a = { b: 1, c: [1, 2, 3] };\nfunction f(x) {\n  return x + 1;\n}\n");
+
+    // Prettier also registers range formatting and code actions; both are reachable.
+    let kinds = seen.iter().rev().find_map(|m| match m { Incoming::Notification { method, params } if method == "providers.changed" => Some(params["kinds"].clone()), _ => None }).unwrap();
+    eprintln!("prettier provider kinds: {kinds}");
+    assert!(kinds.as_array().unwrap().iter().any(|k| k == "rangeFormatting"), "{kinds}");
+    let range = ask(&mut host, &mut seen, "provide.rangeFormatting", json!({ "path": file.to_string_lossy(), "start": { "line": 1, "character": 0 }, "end": { "line": 1, "character": 5 }, "tabSize": 2, "insertSpaces": true })).expect("provide.rangeFormatting");
+    eprintln!("prettier range answer: {range}");
+    assert_eq!(range["handled"], true);
+    let actions = ask(&mut host, &mut seen, "provide.codeActions", json!({ "path": file.to_string_lossy(), "start": { "line": 0, "character": 0 }, "end": { "line": 0, "character": 1 } })).expect("provide.codeActions");
+    eprintln!("prettier code actions answer: {actions}");
+    assert!(actions["result"].is_array());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -27,6 +27,22 @@ exports.activate = (context) => {
         return [vscode.TextEdit.replace(new vscode.Range(0, 0, 0, 3), 'X'.repeat(options.tabSize))];
       },
     }),
+    vscode.languages.registerDocumentRangeFormattingEditProvider(sel, {
+      provideDocumentRangeFormattingEdits(document, range, options) {
+        return [vscode.TextEdit.replace(range, `[${document.getText(range)}|${options.tabSize}]`)];
+      },
+    }),
+    vscode.languages.registerCodeActionsProvider(sel, {
+      provideCodeActions(document, range, context) {
+        const fix = new vscode.CodeAction('Fix: ' + (context.diagnostics[0] ? context.diagnostics[0].message : 'nothing'), vscode.CodeActionKind.QuickFix);
+        fix.isPreferred = true;
+        fix.edit = new vscode.WorkspaceEdit();
+        fix.edit.replace(document.uri, range, 'FIXED');
+        const withCommand = new vscode.CodeAction('Run it', vscode.CodeActionKind.Refactor);
+        withCommand.command = { command: 'provider-ext.run', title: 'Run it' };
+        return [fix, withCommand, { title: 'bare', command: 'provider-ext.bare' }];
+      },
+    }),
     // A broken provider must not stop the others.
     vscode.languages.registerHoverProvider(sel, { provideHover() { throw new Error('boom'); } }),
   );

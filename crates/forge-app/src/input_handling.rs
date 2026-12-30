@@ -1255,7 +1255,11 @@ impl Workspace {
                 if !action.edit.is_empty() {
                     self.apply_workspace_edit(action.edit, cx);
                 } else if let Some(command) = action.command {
-                    self.set_status(format!("The server command '{command}' cannot be run by Forge"));
+                    if self.host_state.commands.contains(&command) {
+                        self.run_ext_command(&command, cx);
+                    } else {
+                        self.set_status(format!("The server command '{command}' cannot be run by Forge"));
+                    }
                 }
             }
             ItemAction::Definition(i) => {

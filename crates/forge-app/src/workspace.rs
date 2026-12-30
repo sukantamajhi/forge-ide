@@ -870,6 +870,8 @@ pub(crate) struct Workspace {
     pub mouse_moved: Instant,
     pub symbols: Vec<Symbol>,
     pub code_actions: Vec<CodeAction>,
+    /// Sources (language server, extensions) that have not yet answered the open code actions request.
+    pub code_actions_pending: u8,
     pub references: Vec<RefEntry>,
     /// What the References panel lists: `REFERENCES`, `DEFINITION`, `INCOMING CALLS`...
     pub references_title: &'static str,
@@ -1170,6 +1172,7 @@ impl Workspace {
             mouse_moved: Instant::now(),
             symbols: Vec::new(),
             code_actions: Vec::new(),
+            code_actions_pending: 0,
             references: Vec::new(),
             references_title: "REFERENCES",
             test_explorer: Default::default(),
@@ -2444,15 +2447,7 @@ impl Workspace {
                 let edits = parse_workspace_edit(&result);
                 self.apply_workspace_edit(edits, cx);
             }
-            RequestTag::CodeActions => {
-                self.code_actions = parse_code_actions(&result);
-                if self.code_actions.is_empty() {
-                    self.overlay = None;
-                    self.set_status("No code actions available");
-                } else {
-                    self.refresh_overlay();
-                }
-            }
+            RequestTag::CodeActions => self.finish_code_actions(parse_code_actions(&result)),
             RequestTag::Format { then_save } => {
                 let edits = parse_text_edits(&result);
                 if let Some((g, vi)) = self.active_ix() {

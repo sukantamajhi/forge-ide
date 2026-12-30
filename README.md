@@ -410,7 +410,7 @@ runs with your permissions, as in VS Code. Extensions' `console.*` output goes t
 | `languages.createDiagnosticCollection` | Works: diagnostics are underlined and counted like language-server ones. |
 | `workspace`: documents and their open/change/save/close events, configuration (settings.json plus the extension's defaults), `applyEdit`, `fs`, `findFiles`, folders | Works. A change event carries one edit that turns the old text into the new. File watchers never fire. |
 | `Uri`, `Range`, `Position`, `Selection`, `TextEdit`, `WorkspaceEdit`, `Diagnostic`, `EventEmitter`, `Disposable`, `ExtensionContext` (state, storage paths) | Works. |
-| Language providers (**Language providers**): `languages.registerCompletionItemProvider`, `registerHoverProvider`, `registerDefinitionProvider`, `registerDocumentFormattingEditProvider` | Works: Forge asks the matching providers first and uses the language server only if none matches the file. A provider that throws or takes over 2 seconds is skipped. Snippet completions are inserted as plain text (tab stops removed). Checked with a test extension under real Node; the editor side was not driven in a window. |
+| Language providers (**Language providers**): `languages.registerCompletionItemProvider`, `registerHoverProvider`, `registerDefinitionProvider`, `registerDocumentFormattingEditProvider`, `registerDocumentRangeFormattingEditProvider`, `registerCodeActionsProvider` | Works: Forge asks the matching providers first and uses the language server only if none matches the file. A provider that throws or takes over 2 seconds is skipped. Snippet completions are inserted as plain text (tab stops removed). Extension code actions are merged with the language server's in the Quick Fix list (edits apply; a command runs only if an extension registered it, without its arguments); Format Selection asks range providers first. Checked with a test extension under real Node; the editor side was not driven in a window. |
 | Other `languages.register*Provider` (code actions, references, symbols, rename, signature help, code lens, inlay hints, ...) | Accepted and ignored: Forge does not ask extensions for these yet.
 | Webviews, tree views, terminals, notebooks, debugging, tasks, authentication, `chat`, `lm` | Not supported. |
 
@@ -418,8 +418,8 @@ Checked with a purpose-built test extension under real Node (activation, diagnos
 edits, crash isolation; automated, skipped without Node) and in a real window. **Two real extensions from Open VSX have been run**
 (automated, `tests/third_party_live.rs`, needs Node and the network): Dracula (both themes load through Forge's own theme loader
 with Dracula's colors) and Prettier 12.4.0, which activates in the host and formats a JavaScript file through the formatting
-provider (an ES-module extension: Forge answers `import ... from 'vscode'`, which needs Node 22.15 or newer). Prettier's range
-formatting and code action providers are not used yet, and neither extension was driven in a window. Every other extension is
+provider, and its range formatting and code action providers answer too (an ES-module extension: Forge answers
+`import ... from 'vscode'`, which needs Node 22.15 or newer). Neither extension was driven in a window. Every other extension is
 untested, and each is likely to need fixes.
 
 
@@ -465,7 +465,7 @@ untested, and each is likely to need fixes.
 - **Auto save** only saves the file in front (afterDelay) or all modified files on a tab / file switch (onFocusChange); format on
   save is not run by it.
 - **Debugging:** only Python, JavaScript / Node and Rust; no conditional breakpoints or watch expressions.
-- **Extensions:** webviews, tree views, terminals, notebooks, debugging and tasks APIs, language-feature providers other than completion, hover, definition and document formatting (those four work: see "Language providers" under the extension API), and VS Code's
+- **Extensions:** webviews, tree views, terminals, notebooks, debugging and tasks APIs, language-feature providers other than completion, hover, definition, document and range formatting and code actions (those six work: see "Language providers" under the extension API), and VS Code's
   own extensions as language servers. Only Dracula and Prettier have been run (see above). Plan: `docs/EXTENSIONS_PLAN.md`.
 - **Text and files:** layout assumes a monospace font, one cell per char (tabs = 4); files must be UTF-8 (a leading BOM is kept
   out of the text and written back on save) and under 64 MiB; highlighting is skipped above 4 MiB.
