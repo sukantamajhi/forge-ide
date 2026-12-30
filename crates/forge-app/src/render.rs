@@ -805,7 +805,11 @@ impl Workspace {
         let line_h = px(ctx.line_h);
         // A wrapped row shows the whole line shifted left by its start cell; the text area clips it.
         // Inlay hints are drawn inside the line (not with word wrap): everything after one moves right by its width.
-        let hints: Vec<(usize, String)> = if view.wrap.is_none() && !doc.diff { doc.hints_on(line).to_vec() } else { Vec::new() };
+        let mut hints: Vec<(usize, String)> = if view.wrap.is_none() && !doc.diff { doc.hints_on(line).to_vec() } else { Vec::new() };
+        if let (true, Some(lens)) = (view.wrap.is_none() && !doc.diff, doc.lens.get(&line)) {
+            // A code lens goes after the end of the line, in the same look as an inlay hint.
+            hints.push((line_end - line_start, format!("    {}", lens.join(" | "))));
+        }
         let hint_cells = |before: usize| -> usize { hints.iter().filter(|(c, _)| *c < before).map(|(_, l)| l.chars().count()).sum() };
         let dw = |col: usize| display_width(&text, col) + hint_cells(col);
         let x_of = |col: usize| char_w * (dw(col) as f32 - row.start as f32) + px(TEXT_PAD) - px(ctx.scroll_x);
@@ -890,6 +894,10 @@ impl Workspace {
                 _ => t.info,
             };
             layers.push(div().absolute().bottom_0().left(x_of(from)).w(char_w * cells as f32).h(px(2.0)).bg(rgb(color)));
+        }
+        // Rulers: thin vertical lines at the columns of `editor.rulers`.
+        for &col in &self.settings.rulers {
+            layers.push(div().absolute().top_0().left(char_w * (col as f32 - row.start as f32) + px(TEXT_PAD) - px(ctx.scroll_x)).w(px(1.0)).h(line_h).bg(rgba((t.border << 8) | 0xAA)));
         }
         // Indent guides.
         let lead_cells = display_width(&text, text.chars().take_while(|c| *c == ' ' || *c == '\t').count());

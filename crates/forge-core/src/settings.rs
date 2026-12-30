@@ -103,6 +103,10 @@ pub struct Settings {
     pub word_suggestions: bool,
     /// `editor.inlayHints.enabled`: show the language server's hints (types, parameter names) inside lines.
     pub inlay_hints: bool,
+    /// `editor.codeLens`: show the language server's lenses (references, run, test) at the end of their lines.
+    pub code_lens: bool,
+    /// `editor.rulers`: columns where a thin vertical line is drawn (1-120, at most 8).
+    pub rulers: Vec<usize>,
     /// `editor.semanticHighlighting.enabled`: colour code by what the language server says it is.
     pub semantic_highlighting: bool,
     /// `workbench.editor.enablePreview`: a single click in the Explorer opens a replaceable (italic) tab.
@@ -161,6 +165,8 @@ impl Default for Settings {
             sticky_scroll: true,
             word_suggestions: true,
             inlay_hints: true,
+            code_lens: true,
+            rulers: Vec::new(),
             semantic_highlighting: true,
             enable_preview: true,
             sticky_max_lines: 5,
@@ -316,6 +322,21 @@ impl Settings {
             s.enable_preview = v;
         }
         let on_off = |v: &Value| v.as_bool().or_else(|| v.as_str().map(|s| s != "off" && s != "false"));
+        if let Some(v) = map.get("editor.codeLens").and_then(Value::as_bool) {
+            s.code_lens = v;
+        }
+        if let Some(list) = map.get("editor.rulers").and_then(Value::as_array) {
+            let mut cols: Vec<usize> = list
+                .iter()
+                .filter_map(|v| v.as_u64().or_else(|| v.get("column").and_then(Value::as_u64)))
+                .filter(|c| (1..=500).contains(c))
+                .map(|c| c as usize)
+                .collect();
+            cols.sort_unstable();
+            cols.dedup();
+            cols.truncate(8);
+            s.rulers = cols;
+        }
         if let Some(v) = map.get("editor.inlayHints.enabled").and_then(on_off) {
             s.inlay_hints = v;
         }
@@ -530,6 +551,9 @@ mod tests {
         assert_eq!(Settings::parse(r#"{ "files.autoSave": "nonsense" }"#).auto_save, AutoSave::Off);
         let f = Settings::parse(r#"{ "files.insertFinalNewline": true, "files.trimFinalNewlines": true }"#);
         assert!(f.insert_final_newline && f.trim_final_newlines);
+        let r = Settings::parse(r#"{ "editor.rulers": [100, 80, 80, 0, { "column": 120 }, "x", 9999], "editor.codeLens": false }"#);
+        assert_eq!(r.rulers, vec![80, 100, 120]);
+        assert!(!r.code_lens && Settings::default().code_lens && Settings::default().rulers.is_empty());
         assert!(!Settings::default().insert_final_newline);
         assert!(Settings::default().confirm_drag_and_drop);
         assert!(Settings::default().snippet_suggestions && Settings::default().builtin_snippets);

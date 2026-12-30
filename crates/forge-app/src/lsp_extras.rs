@@ -41,12 +41,17 @@ impl Workspace {
     pub fn refresh_lsp_extras(&mut self) -> bool {
         let want_semantic = self.settings.semantic_highlighting;
         let want_hints = self.settings.inlay_hints;
+        let want_lens = self.settings.code_lens;
         let mut changed = false;
-        if !want_semantic || !want_hints {
+        if !want_semantic || !want_hints || !want_lens {
             for doc in &mut self.docs {
                 if !want_semantic && !doc.semantic.is_empty() {
                     doc.semantic.clear();
                     doc.revision += 1;
+                    changed = true;
+                }
+                if !want_lens && !doc.lens.is_empty() {
+                    doc.lens.clear();
                     changed = true;
                 }
                 if !want_hints && !doc.hints.is_empty() {
@@ -55,7 +60,7 @@ impl Workspace {
                 }
             }
         }
-        if !want_semantic && !want_hints {
+        if !want_semantic && !want_hints && !want_lens {
             return changed;
         }
         if self.extras_retry_at.is_some_and(|at| at > Instant::now()) {
@@ -83,6 +88,9 @@ impl Workspace {
         self.extras_requested = Some(key);
         if want_semantic && self.lsp.semantic_legend(language).is_some() {
             self.lsp.request(language, "textDocument/semanticTokens/full", json!({ "textDocument": { "uri": uri } }), RequestTag::SemanticTokens);
+        }
+        if want_lens && lines <= MAX_HINT_LINES && self.lsp.supports_code_lens(language) {
+            self.lsp.request(language, "textDocument/codeLens", json!({ "textDocument": { "uri": uri } }), RequestTag::CodeLens);
         }
         if want_hints && lines <= MAX_HINT_LINES && self.lsp.supports_inlay_hints(language) {
             // The range is the whole file, ending where the text ends.
@@ -122,6 +130,40 @@ impl Workspace {
         doc.semantic_skip.clear();
         // The colours of the lines on screen were cached for this revision.
         doc.span_cache.replace((u64::MAX, 0, Vec::new()));
+    }
+
+    pub fn apply_code_lens(&mut self, result: Value) {
+        let Some(ix) = self.extras_target() else { return };
+        let lenses = forge_lsp::parse_code_lenses(&result);
+        let total = self.docs[ix].buffer.len_lines();
+        let mut by_line: std::collections::HashMap<usize, Vec<String>> = std::collections::HashMap::new();
+        self.lens_lines.clear();
+        let language = self.docs[ix].language;
+        for lens in lenses.into_iter().filter(|l| l.line < total) {
+            match lens.title {
+                Some(t) => by_line.entry(lens.line).or_default().push(t),
+                // Servers like rust-analyzer send the titles only when asked: up to 40 are resolved, a few at a time.
+                None if self.lens_lines.len() < 40 => {
+                    let i = self.lens_lines.len();
+                    self.lens_lines.push((lens.line, lens.raw.clone()));
+                    if let Some(language) = language {
+                        self.lsp.request(language, "codeLens/resolve", lens.raw, RequestTag::CodeLensResolve(i as u32));
+                    }
+                }
+                None => {}
+            }
+        }
+        self.docs[ix].lens = by_line;
+    }
+
+    pub fn apply_code_lens_resolved(&mut self, index: usize, result: &Value) {
+        let Some(ix) = self.extras_target() else { return };
+        let Some(title) = forge_lsp::lens_title(result) else { return };
+        let Some((line, _)) = self.lens_lines.get(index) else { return };
+        let line = *line;
+        if line < self.docs[ix].buffer.len_lines() {
+            self.docs[ix].lens.entry(line).or_default().push(title);
+        }
     }
 
     pub fn apply_inlay_hints(&mut self, result: Value) {

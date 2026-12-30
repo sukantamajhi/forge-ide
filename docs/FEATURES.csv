@@ -60,7 +60,7 @@ F-058,Language servers,Diagnostics,Done,,App,,,2026-10-30
 F-059,Language servers,Servers installed automatically,Partial,Low,App,Several servers (rust-analyzer gopls clangd jdtls csharp-ls ruby-lsp lua-language-server taplo sqls) must be installed by the user,,2026-10-30
 F-060,Language servers,Inlay hints,Done,,Code,editor.inlayHints.enabled; textDocument/inlayHint in lsp.rs; not tried against a server here,,2026-12-30
 F-061,Language servers,Semantic highlighting,Done,,Code,editor.semanticHighlighting.enabled; semanticTokens/full in lsp.rs; not tried against a server here,,2026-12-30
-F-062,Language servers,Code Lens,Not started,Low,,,,2026-10-30
+F-062,Language servers,Code Lens,Partial,Low,Tests,editor.codeLens; titles drawn at the end of the line (not above it); not clickable so Run/Debug do nothing; parser unit-tested; not driven against a server,,2026-12-30
 F-063,Source control,"Stage, commit, push, pull, sync, fetch, stash",Done,,App,,,2026-10-30
 F-064,Source control,"Branches, history, blame",Done,,App,,,2026-10-30
 F-065,Source control,AI commit messages (OpenAI / Gemini),Partial,Medium,Tests,Gemini endpoint reachable; a successful generation with a real key was never tested,,2026-10-30
@@ -100,3 +100,4 @@ F-098,Debugging,Watch expressions,Partial,Medium,Tests,Debug: Add Watch Expressi
 F-099,Navigation,Go to Symbol in Workspace (Ctrl+T),Partial,Medium,Tests,workspace/symbol parser unit-tested; picker not driven against a running server,,2026-12-30
 F-100,Workbench,tasks.json runner (Run Task / Run Build Task),Partial,High,Tests,Parsing / variables / dependsOn / shell quoting unit-tested; terminal launch not driven in a window; no problem matchers or input variables,,2026-12-30
 F-101,Editing,files.insertFinalNewline / files.trimFinalNewlines on save,Done,,Tests,Buffer logic unit-tested (LF and CRLF); applied by Save,,2026-12-30
+F-102,Editing,Rulers (editor.rulers),Partial,Low,Tests,Setting parsed and tested; the lines are drawn in each row but not seen in a window,,2026-12-30

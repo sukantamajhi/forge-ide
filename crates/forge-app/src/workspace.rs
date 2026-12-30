@@ -111,6 +111,8 @@ pub(crate) struct Doc {
     pub semantic_skip: std::collections::HashSet<usize>,
     /// The server's inlay hints per line: (char column the hint sits before, text).
     pub hints: std::collections::HashMap<usize, Vec<(usize, String)>>,
+    /// The server's code lens titles per line, drawn after the end of the line.
+    pub lens: std::collections::HashMap<usize, Vec<String>>,
 }
 
 /// Decode file contents, splitting a leading UTF-8 byte-order mark off the text.
@@ -173,6 +175,7 @@ impl Doc {
             semantic: Vec::new(),
             semantic_skip: Default::default(),
             hints: Default::default(),
+            lens: Default::default(),
         }
     }
 
@@ -224,19 +227,21 @@ impl Doc {
     /// An edit makes what the server said about the touched lines out of date. Edits that change the number of
     /// lines move everything below them, so then all of it goes until the server answers again.
     pub fn note_edits(&mut self, edits: &[TextEdit]) {
-        if self.semantic.is_empty() && self.hints.is_empty() {
+        if self.semantic.is_empty() && self.hints.is_empty() && self.lens.is_empty() {
             return;
         }
         if edits.iter().any(|e| e.old_end_point.0 != e.new_end_point.0) {
             self.semantic.clear();
             self.semantic_skip.clear();
             self.hints.clear();
+            self.lens.clear();
             return;
         }
         for e in edits {
             for line in e.start_point.0..=e.new_end_point.0 {
                 self.semantic_skip.insert(line);
                 self.hints.remove(&line);
+                self.lens.remove(&line);
             }
         }
     }
@@ -863,6 +868,8 @@ pub(crate) struct Workspace {
     pub references: Vec<RefEntry>,
     /// What the References panel lists: `REFERENCES`, `DEFINITION`, `INCOMING CALLS`...
     pub references_title: &'static str,
+    /// The line of each lens of the last `textDocument/codeLens` answer (for resolving them one by one).
+    pub lens_lines: Vec<(usize, serde_json::Value)>,
     /// The candidates offered by the Definitions picker.
     pub definitions: Vec<RefEntry>,
     /// The last answer to `workspace/symbol`.
@@ -1154,6 +1161,7 @@ impl Workspace {
             code_actions: Vec::new(),
             references: Vec::new(),
             references_title: "REFERENCES",
+            lens_lines: Vec::new(),
             definitions: Vec::new(),
             reference_selected: 0,
             problem_selected: 0,
@@ -2423,6 +2431,8 @@ impl Workspace {
             }
             RequestTag::SemanticTokens => self.apply_semantic_tokens(result),
             RequestTag::InlayHints => self.apply_inlay_hints(result),
+            RequestTag::CodeLens => self.apply_code_lens(result),
+            RequestTag::CodeLensResolve(i) => self.apply_code_lens_resolved(i as usize, &result),
             RequestTag::WorkspaceSymbols => {
                 self.ws_symbols = forge_lsp::parse_workspace_symbols(&result).into_iter().take(100).collect();
                 self.refresh_overlay();

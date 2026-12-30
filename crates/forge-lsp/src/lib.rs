@@ -178,6 +178,7 @@ pub fn initialize_params(root_uri: Option<&str>) -> Value {
                 "completion": { "completionItem": { "snippetSupport": false } },
                 "definition": {},
                 "references": {},
+                "codeLens": {},
                 "callHierarchy": { "dynamicRegistration": false },
                 "typeHierarchy": { "dynamicRegistration": false },
                 "hover": { "contentFormat": ["plaintext", "markdown"] },

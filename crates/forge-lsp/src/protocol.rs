@@ -442,6 +442,36 @@ pub fn supports_full_semantic_tokens(initialize_result: &Value) -> bool {
     }
 }
 
+/// Whether a server offers `textDocument/codeLens`.
+pub fn supports_code_lens(initialize_result: &Value) -> bool {
+    matches!(initialize_result.get("capabilities").and_then(|c| c.get("codeLensProvider")), Some(Value::Bool(true) | Value::Object(_)))
+}
+
+/// A code lens: the line it sits on and its title, when the server already gave the command (else it must be resolved).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CodeLens {
+    pub line: usize,
+    pub title: Option<String>,
+    /// The lens as the server sent it, for `codeLens/resolve`.
+    pub raw: Value,
+}
+
+pub fn parse_code_lenses(result: &Value) -> Vec<CodeLens> {
+    let Some(items) = result.as_array() else { return Vec::new() };
+    items
+        .iter()
+        .filter_map(|item| {
+            let line = item.get("range")?.get("start")?.get("line")?.as_u64()? as usize;
+            Some(CodeLens { line, title: lens_title(item), raw: item.clone() })
+        })
+        .collect()
+}
+
+/// The title of a (resolved) lens.
+pub fn lens_title(lens: &Value) -> Option<String> {
+    lens.get("command")?.get("title")?.as_str().map(|t| t.trim().to_owned()).filter(|t| !t.is_empty())
+}
+
 pub fn supports_inlay_hints(initialize_result: &Value) -> bool {
     match initialize_result.get("capabilities").and_then(|c| c.get("inlayHintProvider")) {
         Some(Value::Bool(b)) => *b,
@@ -776,6 +806,23 @@ mod tests {
 
 #[cfg(test)]
 mod extras_tests {
+    #[test]
+    fn code_lenses_keep_unresolved_ones_for_resolving() {
+        let r = |l: u64| serde_json::json!({ "start": { "line": l, "character": 0 }, "end": { "line": l, "character": 1 } });
+        let result = serde_json::json!([
+            { "range": r(3), "command": { "title": " 2 references ", "command": "x" } },
+            { "range": r(7), "data": 1 },
+            { "command": { "title": "no range" } }
+        ]);
+        let lenses = parse_code_lenses(&result);
+        assert_eq!(lenses.len(), 2);
+        assert_eq!((lenses[0].line, lenses[0].title.as_deref()), (3, Some("2 references")));
+        assert_eq!((lenses[1].line, lenses[1].title.clone()), (7, None));
+        assert_eq!(lens_title(&serde_json::json!({ "command": { "title": "Run" } })).as_deref(), Some("Run"));
+        assert!(supports_code_lens(&serde_json::json!({ "capabilities": { "codeLensProvider": { "resolveProvider": true } } })));
+        assert!(!supports_code_lens(&serde_json::json!({ "capabilities": {} })));
+    }
+
     #[test]
     fn hierarchy_answers_in_every_shape() {
         let item = |n: &str| serde_json::json!({ "name": n, "kind": 12, "detail": "mod a", "uri": "file:///p/a.rs",

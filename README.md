@@ -451,7 +451,7 @@ run yet**: that is the next step and needs you to choose which ones.
   a second editor group's tabs after a restart, Alt+letter access keys for the menu bar, Share / Open Changes /
   Open on Remote / Timeline / Add to Chat entries in the Explorer menus.
 - **Language features:** an inline Peek widget (Peek Definition lists in the References panel instead), expandable call and type
-  hierarchy trees (they list in the References panel), Code Lens, Linked Editing, a permanent Outline view (only a symbol picker),
+  hierarchy trees (they list in the References panel), clickable Code Lens (lenses are shown after the line's end, not above it, and do nothing when clicked), Linked Editing, a permanent Outline view (only a symbol picker),
   bookmarks, a Search Editor, spell checking.
 - **Not verified against a running server:** Format Selection and Organize Imports (they build and send the requests, but were
   not tried with a language server); mouse-driven checks of some hover tooltips (verified by keyboard replay only); Cut / Copy /
