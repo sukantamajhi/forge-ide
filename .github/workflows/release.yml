@@ -44,7 +44,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: dist/Bracer-Setup-${{ needs.version.outputs.version }}.exe
+          path: dist/Bracer-Setup-${{ needs.version.outputs.version }}.exe*
           if-no-files-found: error
 
   linux:
@@ -87,5 +87,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
         run: |
+          # The app finds the setup, and install.sh the archive, by these names.
+          for f in "Bracer-Setup-$VERSION.exe" "bracer-$VERSION-linux-x86_64.tar.gz" "bracer_${VERSION}_amd64.deb"; do
+            (cd files && sha256sum -c "$f.sha256")
+          done
           gh release create "v$VERSION" files/* --draft --verify-tag \
             --title "Bracer $VERSION" --notes-file "docs/releases/$VERSION.md"

@@ -286,8 +286,8 @@ The release build is a GUI program, so no console window opens.
 
 ### Updating
 
-**Help > Check for Updates...** (also in the Command Palette) asks GitHub for the latest release; nothing is checked unless you ask.
-If there is a newer one, **Download** fetches its setup while you keep working, checks it against the SHA-256 GitHub publishes for it,
+**Help > Check for Updates...** (also in the Command Palette) looks up the latest release on GitHub; nothing is checked unless you ask.
+If there is a newer one, **Download** fetches its setup while you keep working, checks it against the SHA-256 published with it,
 and then offers **Restart and Update**: Bracer closes, updates and opens the same folder again with unsaved edits kept. A copy that the
 setup did not install (built from source, or Linux) gets **Open Download Page** instead.
 

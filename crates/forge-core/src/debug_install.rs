@@ -77,7 +77,7 @@ pub(crate) fn curl(args: &[&str]) -> Result<Vec<u8>, String> {
 }
 
 /// The tag, download URL and SHA-256 of the archive `matches` picks from a GitHub release listing.
-pub(crate) fn pick_asset(release: &Value, prefix: &str, matches: fn(&str) -> bool) -> Result<(String, String, String), String> {
+fn pick_asset(release: &Value, prefix: &str, matches: fn(&str) -> bool) -> Result<(String, String, String), String> {
     let tag = release["tag_name"].as_str().ok_or("the release has no version")?.to_owned();
     let asset = release["assets"].as_array().into_iter().flatten().find(|a| a["name"].as_str().is_some_and(matches)).ok_or("the release has no download for this computer")?;
     let url = asset["browser_download_url"].as_str().ok_or("the archive has no download link")?;

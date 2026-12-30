@@ -33,7 +33,7 @@ nobody is offered the update, until you publish the draft.
 
    | File | For |
    |---|---|
-   | `Bracer-Setup-0.4.0.exe` | Windows, and the in-app updater |
+   | `Bracer-Setup-0.4.0.exe` and `.sha256` | Windows, and the in-app updater, which needs both |
    | `bracer-0.4.0-linux-x86_64.tar.gz` and `.sha256` | `site/install.sh` and installing by hand |
    | `bracer_0.4.0_amd64.deb` and `.sha256` | Ubuntu and Debian |
 
@@ -43,7 +43,7 @@ nobody is offered the update, until you publish the draft.
 7. **Publish:** Edit the draft, leave **Set as the latest release** ticked, and press **Publish release**. From then on
    Check for Updates offers it. Deploy the website after this, not before: its links point at the new files.
 
-Do not rename the files: the updater looks for `-Setup-` in the name, and `install.sh` for `bracer-<version>-linux-x86_64.tar.gz`.
+Do not rename the files: the updater looks for `Bracer-Setup-<version>.exe` and its `.sha256`, and `install.sh` for `bracer-<version>-linux-x86_64.tar.gz`.
 
 ## When something goes wrong
 

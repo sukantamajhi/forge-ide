@@ -109,7 +109,13 @@ impl Workspace {
         match kind {
             OverlayKind::UpdateAvailable(update) => Some((
                 format!("Bracer {} is available", update.version),
-                if can_install(update) { format!("You have {VERSION}. You can keep working while it downloads.") } else { format!("You have {VERSION}. This copy was not installed by the Bracer setup, so download the new version yourself.") },
+                if can_install(update) {
+                    format!("You have {VERSION}. You can keep working while it downloads.")
+                } else if cfg!(windows) && update.setup.is_none() {
+                    format!("You have {VERSION}. This release has no setup that Bracer can verify, so download it from the release page.")
+                } else {
+                    format!("You have {VERSION}. This copy was not installed by the Bracer setup, so download the new version yourself.")
+                },
             )),
             OverlayKind::UpdateReady(update) => {
                 Some((format!("Bracer {} is ready to install", update.version), "Bracer closes, updates and opens again. Unsaved edits are kept. Running terminals and tasks are stopped, in every Bracer window.".to_owned()))

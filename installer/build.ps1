@@ -19,4 +19,8 @@ if (-not $iscc) { throw "Inno Setup 6 not found. Run: winget install JRSoftware.
 
 & $iscc "/DAppVersion=$version" "$PSScriptRoot\bracer.iss"
 if ($LASTEXITCODE -ne 0) { throw "installer build failed" }
-Get-ChildItem "$root\dist\Bracer-Setup-$version.exe" | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}
+# Check for Updates in the app reads this file: upload it to the release beside the setup.
+$setup = "$root\dist\Bracer-Setup-$version.exe"
+$hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+[IO.File]::WriteAllText("$setup.sha256", "$hash  Bracer-Setup-$version.exe`n")
+Get-ChildItem $setup | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}
