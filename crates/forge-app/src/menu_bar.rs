@@ -594,7 +594,6 @@ impl Workspace {
             };
             div()
                 .id(id)
-                .occlude()
                 .w(px(ROUND_BUTTON_W))
                 .h_full()
                 .flex()
@@ -618,7 +617,8 @@ impl Workspace {
                         .child(div().opacity(0.0).group_hover(GROUP, |s| s.opacity(0.6)).child(crate::icons::glyph(icon, 0.6, 0x000000))),
                 )
         });
-        Some(div().group(GROUP).flex().flex_row().flex_none().h_full().children(buttons))
+        // Only the group may cover what lies behind: a button that did would hide the mouse from the group.
+        Some(div().group(GROUP).occlude().flex().flex_row().flex_none().h_full().children(buttons))
     }
 
     /// Strips along the edges that resize the window. Windows does this by itself, and so do Linux desktops that draw
