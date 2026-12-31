@@ -621,8 +621,8 @@ impl Workspace {
         Some(div().group(GROUP).occlude().flex().flex_row().flex_none().h_full().children(buttons))
     }
 
-    /// Strips along the edges that resize the window. Windows does this by itself, and so do Linux desktops that draw
-    /// the frame; where Bracer draws it (GNOME), nothing else would.
+    /// Strips along the edges that resize the window. Windows does this by itself; on Linux, where Bracer draws the
+    /// frame, nothing else would.
     pub(crate) fn resize_edges(&self, window: &Window) -> Vec<gpui::AnyElement> {
         use gpui::{CursorStyle, Decorations, ResizeEdge};
         if !cfg!(target_os = "linux") || window.is_maximized() || window.is_fullscreen() {

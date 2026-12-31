@@ -153,6 +153,9 @@ fn main() {
             // On Linux the dock and taskbar find the icon by this name: it must match bracer.desktop (its file name
             // and StartupWMClass) or the window gets a generic icon.
             app_id: Some("bracer".into()),
+            // Bracer draws the title bar itself. Without this, KDE would add a second one, and GPUI would take it that
+            // GNOME draws a frame, which it does not, so nothing would resize the window.
+            window_decorations: cfg!(target_os = "linux").then_some(gpui::WindowDecorations::Client),
             ..Default::default()
         };
         cx.open_window(options, move |window, cx| {
