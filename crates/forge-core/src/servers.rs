@@ -48,6 +48,16 @@ struct Def {
 
 const LEMMINX_JAR: &str = "https://repo.eclipse.org/content/repositories/lemminx-releases/org/eclipse/lemminx/org.eclipse.lemminx/0.31.2/org.eclipse.lemminx-0.31.2-uber.jar";
 
+const MARKSMAN: Install = if cfg!(windows) {
+    Install::Download { url: "https://github.com/artempyanykh/marksman/releases/latest/download/marksman.exe", file: "marksman.exe" }
+} else if cfg!(target_arch = "aarch64") {
+    Install::Download { url: "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-arm64", file: "marksman" }
+} else {
+    Install::Download { url: "https://github.com/artempyanykh/marksman/releases/latest/download/marksman-linux-x64", file: "marksman" }
+};
+
+const CLANGD: &str = if cfg!(windows) { "install LLVM (winget install LLVM.LLVM) so clangd is on PATH" } else { "install clangd with your package manager (sudo apt install clangd)" };
+
 fn defs() -> Vec<Def> {
     use Language::*;
     vec![
@@ -61,10 +71,10 @@ fn defs() -> Vec<Def> {
         Def { key: "dockerfile", title: "Dockerfile (docker-langserver)", command: "docker-langserver", args: &["--stdio"], install: Install::Npm(&["dockerfile-language-server-nodejs"]), languages: &[Dockerfile] },
         Def { key: "php", title: "PHP (intelephense)", command: "intelephense", args: &["--stdio"], install: Install::Npm(&["intelephense"]), languages: &[Php] },
         Def { key: "xml", title: "XML (LemMinX, needs Java)", command: "java", args: &["-jar", "{managed}/bin/lemminx.jar"], install: Install::Download { url: LEMMINX_JAR, file: "lemminx.jar" }, languages: &[Xml] },
-        Def { key: "markdown", title: "Markdown (marksman)", command: "marksman", args: &["server"], install: Install::Download { url: "https://github.com/artempyanykh/marksman/releases/latest/download/marksman.exe", file: "marksman.exe" }, languages: &[Markdown] },
+        Def { key: "markdown", title: "Markdown (marksman)", command: "marksman", args: &["server"], install: MARKSMAN, languages: &[Markdown] },
         Def { key: "rust", title: "Rust (rust-analyzer)", command: "rust-analyzer", args: &[], install: Install::Manual("rustup component add rust-analyzer"), languages: &[Rust] },
         Def { key: "go", title: "Go (gopls)", command: "gopls", args: &[], install: Install::Manual("go install golang.org/x/tools/gopls@latest"), languages: &[Go] },
-        Def { key: "clangd", title: "C and C++ (clangd)", command: "clangd", args: &[], install: Install::Manual("install LLVM (winget install LLVM.LLVM) so clangd is on PATH"), languages: &[C, Cpp] },
+        Def { key: "clangd", title: "C and C++ (clangd)", command: "clangd", args: &[], install: Install::Manual(CLANGD), languages: &[C, Cpp] },
         Def { key: "java", title: "Java (Eclipse JDT LS)", command: "jdtls", args: &[], install: Install::Manual("install Eclipse JDT LS and put the jdtls launcher on PATH"), languages: &[Java] },
         Def { key: "csharp", title: "C# (csharp-ls)", command: "csharp-ls", args: &[], install: Install::Manual("dotnet tool install --global csharp-ls"), languages: &[CSharp] },
         Def { key: "ruby", title: "Ruby (ruby-lsp)", command: "ruby-lsp", args: &[], install: Install::Manual("gem install ruby-lsp"), languages: &[Ruby] },
@@ -165,6 +175,37 @@ pub fn is_installed(spec: &ServerSpec) -> bool {
     resolve(spec).is_ok()
 }
 
+// ---- offering a missing server ----
+
+/// The servers whose offer the user has closed, one key on each line.
+fn declined_file() -> PathBuf {
+    managed_dir().join("declined.txt")
+}
+
+fn lists(text: &str, key: &str) -> bool {
+    text.lines().any(|line| line.trim() == key)
+}
+
+/// Whether Bracer may offer to install `spec`: one command does it, and the user has not turned it down before.
+pub fn may_offer(spec: &ServerSpec) -> bool {
+    matches!(spec.install, Install::Npm(_)) && !is_installed(spec) && !std::fs::read_to_string(declined_file()).is_ok_and(|text| lists(&text, &spec.key))
+}
+
+/// Do not offer the server `key` again. It can still be installed from the list of servers.
+pub fn decline(key: &str) -> Result<(), String> {
+    let before = std::fs::read_to_string(declined_file()).unwrap_or_default();
+    if lists(&before, key) {
+        return Ok(());
+    }
+    std::fs::create_dir_all(managed_dir()).and_then(|()| std::fs::write(declined_file(), format!("{before}{key}\n"))).map_err(|e| format!("could not remember that: {e}"))
+}
+
+/// What to do where there is no npm.
+pub fn node_needed() -> String {
+    let how = crate::distribution::get().node.as_deref().unwrap_or("Install it from nodejs.org or with your package manager.");
+    format!("Node.js is needed for this. {how}")
+}
+
 /// Arguments with `{managed}` expanded.
 pub fn expanded_args(spec: &ServerSpec) -> Vec<String> {
     let dir = managed_dir().to_string_lossy().into_owned();
@@ -195,7 +236,7 @@ fn quiet(cmd: &mut Command) -> &mut Command {
 
 /// Install packages into Bracer's folder. Blocks; run it on a background thread.
 pub fn install_npm(packages: &[&str]) -> Result<String, String> {
-    let npm = which("npm").ok_or("npm was not found on PATH (install Node.js)")?;
+    let npm = which("npm").ok_or_else(node_needed)?;
     std::fs::create_dir_all(managed_dir()).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(npm);
     cmd.args(["install", "--prefix"]).arg(managed_dir()).args(["--no-audit", "--no-fund", "--loglevel=error"]).args(packages);
@@ -220,6 +261,11 @@ pub fn install_download(url: &str, file: &str) -> Result<String, String> {
         let _ = std::fs::remove_file(&partial);
         let err = String::from_utf8_lossy(&output.stderr);
         return Err(err.lines().next().unwrap_or("download failed").trim().to_owned());
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&partial, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
     }
     // Move into place only once complete, so a failed download never leaves a broken file.
     std::fs::rename(&partial, &dest).map_err(|e| e.to_string())?;
@@ -287,6 +333,26 @@ mod tests {
         // The shared npm package installs three servers.
         let npm: Vec<_> = specs.iter().filter(|s| matches!(&s.install, Install::Npm(p) if p == &["vscode-langservers-extracted"])).collect();
         assert_eq!(npm.len(), 3);
+    }
+
+    #[test]
+    fn only_what_one_command_installs_is_offered_and_a_refusal_names_one_server() {
+        let spec = |l| spec_for(l, &none()).unwrap();
+        for l in [Language::Rust, Language::Xml, Language::Markdown] {
+            assert!(!may_offer(&spec(l)), "{l:?}");
+        }
+        assert!(lists("python\r\ncss\n", "python") && lists("python\ncss", "css"));
+        assert!(!lists("python\n", "py") && !lists("", "python"));
+        assert!(node_needed().starts_with("Node.js is needed"));
+    }
+
+    #[test]
+    fn downloads_are_for_this_system() {
+        for spec in all_specs() {
+            if let Install::Download { url, file } = spec.install {
+                assert!(cfg!(windows) || !(url.ends_with(".exe") || file.ends_with(".exe")), "{url}");
+            }
+        }
     }
 
     #[test]

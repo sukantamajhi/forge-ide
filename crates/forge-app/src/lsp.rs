@@ -151,6 +151,11 @@ impl LspManager {
         servers::spec_for(language, &self.overrides)
     }
 
+    /// The server for `language`, if it is missing and Bracer may offer to install it.
+    pub fn to_offer(&self, language: Language) -> Option<ServerSpec> {
+        self.spec(language).filter(servers::may_offer)
+    }
+
     /// The server key that handles `language`, if any is configured.
     pub fn key_for(&self, language: Language) -> Option<String> {
         self.spec(language).map(|s| s.key)

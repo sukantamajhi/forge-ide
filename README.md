@@ -322,6 +322,8 @@ The release build is a GUI program, so no console window opens.
 If there is a newer one, **Download** fetches its setup while you keep working, checks it against the SHA-256 published with it,
 and then offers **Restart and Update**: Bracer closes, updates and opens the same folder again with unsaved edits kept. A copy that the
 setup did not install (built from source, or Linux) gets **Open Download Page** instead.
+A Linux distribution that ships Bracer can say how it updates it, and how to get Node.js there: see
+[distribution.rs](crates/forge-core/src/distribution.rs).
 
 To publish an update, follow [docs/RELEASING.md](docs/RELEASING.md): pushing a tag such as `v0.4.0` builds the Windows and Linux files on
 GitHub and puts them in a draft release. Versions up to 0.2.0 have no updater, so moving off them is by hand, once

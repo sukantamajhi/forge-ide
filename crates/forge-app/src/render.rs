@@ -3560,6 +3560,7 @@ impl Render for Workspace {
             .children(self.render_notices(cx))
             .children(self.render_overlay(cx))
             .children(self.render_context_menu(window.viewport_size(), cx))
+            .children(self.resize_edges(window))
             .map(|root| {
                 crate::prof::frame(frame_started.elapsed());
                 root

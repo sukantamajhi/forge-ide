@@ -138,6 +138,7 @@ fn main() {
     };
 
     prof::mark("folder chosen");
+    std::thread::spawn(titlebar::left_buttons);
     let application = Application::new().with_assets(ext_tree_view::SvgFiles);
     prof::mark("GPUI created");
     application.run(move |cx: &mut App| {

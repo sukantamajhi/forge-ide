@@ -43,7 +43,9 @@ fn can_install(update: &Update) -> bool {
 
 impl Workspace {
     pub(crate) fn check_for_updates(&mut self) {
-        if let Some((update, _)) = &self.updater.ready {
+        if let Some(how) = &forge_core::distribution::get().updates {
+            self.notices.push(crate::notices::NoticeKind::Info, format!("This is Bracer {VERSION}. {how}"));
+        } else if let Some((update, _)) = &self.updater.ready {
             let kind = OverlayKind::UpdateReady(update.clone());
             self.open_overlay(kind, "");
         } else if self.updater.rx.is_some() {

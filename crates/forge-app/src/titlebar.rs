@@ -1,8 +1,9 @@
 //! Colours the window's title bar to match the theme instead of the Windows accent colour. This needs
 //! Windows 11; earlier versions ignore the request and keep their own title bar.
-//! Also the window's name, which the taskbar and Alt+Tab show.
+//! Also the window's name, which the taskbar and Alt+Tab show, and which side the window buttons are on.
 
 use std::path::Path;
+use std::sync::OnceLock;
 
 use forge_core::theme::Theme;
 
@@ -21,6 +22,45 @@ pub fn project_name(root: &Path) -> String {
 /// What the system calls the window. The project comes first, because the taskbar cuts off the end.
 pub fn window_title(root: &Path) -> String {
     format!("{} - Bracer", project_name(root))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WindowButton {
+    Close,
+    Minimize,
+    Maximize,
+}
+
+/// The buttons that `layout` puts at the left of a title bar, in its order: `close,minimize,maximize:`. Everything
+/// after the colon is at the right. None if Close is not at the left, where Bracer then has nothing.
+fn at_the_left(layout: &str) -> Vec<WindowButton> {
+    let left = layout.trim().trim_matches('\'').split(':').next().unwrap_or_default();
+    let mut buttons = Vec::new();
+    for name in left.split(',') {
+        let button = match name.trim() {
+            "close" => WindowButton::Close,
+            "minimize" => WindowButton::Minimize,
+            "maximize" => WindowButton::Maximize,
+            _ => continue,
+        };
+        if !buttons.contains(&button) {
+            buttons.push(button);
+        }
+    }
+    if buttons.contains(&WindowButton::Close) { buttons } else { Vec::new() }
+}
+
+/// The window buttons this desktop has at the left of its windows. Empty where they are at the right, as on Windows.
+/// The first call asks GNOME, which takes a few milliseconds; `main` makes it while the window is being prepared.
+pub fn left_buttons() -> &'static [WindowButton] {
+    static LEFT: OnceLock<Vec<WindowButton>> = OnceLock::new();
+    LEFT.get_or_init(|| {
+        if !cfg!(target_os = "linux") {
+            return Vec::new();
+        }
+        let asked = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.wm.preferences", "button-layout"]).stdin(std::process::Stdio::null()).output();
+        asked.ok().filter(|o| o.status.success()).map(|o| at_the_left(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default()
+    })
 }
 
 /// The bar's colour, its text and its outline from `theme`. Dark themes also get the dark window buttons.
@@ -64,6 +104,16 @@ mod tests {
     fn the_window_is_named_after_the_project() {
         assert_eq!(window_title(Path::new("/home/me/my-app")), "my-app - Bracer");
         assert_eq!(window_title(Path::new("/")), "/ - Bracer");
+    }
+
+    #[test]
+    fn the_buttons_are_where_the_desktop_has_them() {
+        use WindowButton::*;
+        assert_eq!(at_the_left("'close,minimize,maximize:'\n"), [Close, Minimize, Maximize]);
+        assert_eq!(at_the_left("'close,maximize:menu'"), [Close, Maximize]);
+        for right in ["'appmenu:minimize,maximize,close'", "':close'", "'menu,minimize:close'", "", "''"] {
+            assert_eq!(at_the_left(right), [], "{right}");
+        }
     }
 
     #[test]

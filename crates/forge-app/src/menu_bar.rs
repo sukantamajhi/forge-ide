@@ -5,6 +5,7 @@
 use forge_core::commands::Command;
 use gpui::{div, prelude::*, px, rgb, Context, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, Point, Window, WindowControlArea};
 
+use crate::titlebar::{left_buttons, WindowButton};
 use crate::controls::{Control, Part};
 use crate::context_menu::{ContextMenu, MenuAction, MenuEntry};
 use crate::workspace::Workspace;
@@ -22,8 +23,15 @@ fn title_width(ix: usize) -> f32 {
 const MORE: usize = usize::MAX;
 const ICON_W: f32 = 30.0;
 const ELLIPSIS_W: f32 = 36.0;
-/// The three window buttons.
+/// The three window buttons at the right.
 const WINDOW_BUTTONS_W: f32 = 138.0;
+/// One of the round window buttons at the left.
+const ROUND_BUTTON_W: f32 = 25.0;
+
+/// The room that window buttons take at the left of the bar.
+fn left_buttons_width() -> f32 {
+    left_buttons().len() as f32 * ROUND_BUTTON_W
+}
 
 /// What fits in a title bar of a given width: how many menus (the rest sit behind "..."), the search box
 /// with Go Back / Go Forward, the layout toggles, Settings.
@@ -37,11 +45,16 @@ pub struct TitleLayout {
 
 impl TitleLayout {
     pub fn for_width(width: f32) -> Self {
+        Self::beside(if left_buttons().is_empty() { WINDOW_BUTTONS_W } else { left_buttons_width() }, width)
+    }
+
+    /// The layout of a bar whose window buttons, on either side, are `buttons` wide.
+    fn beside(buttons: f32, width: f32) -> Self {
         let center = width >= 860.0;
         let layout_icons = width >= 700.0;
         let gear = width >= 520.0;
         let tools = if layout_icons { 3.0 * ICON_W } else { 0.0 } + if gear { ICON_W } else { 0.0 } + 8.0;
-        let reserved = 4.0 + LOGO_SLOT + WINDOW_BUTTONS_W + tools + if center { 300.0 } else { 0.0 };
+        let reserved = 4.0 + LOGO_SLOT + buttons + tools + if center { 300.0 } else { 0.0 };
         let space = (width - reserved).max(0.0);
         let total: f32 = (0..TITLES.len()).map(title_width).sum();
         // Narrower than this, no title is worth showing: one hamburger button holds them all.
@@ -67,18 +80,20 @@ mod tests {
 
     #[test]
     fn a_wide_bar_shows_everything_and_a_narrow_one_folds_the_menus() {
-        let wide = TitleLayout::for_width(1600.0);
+        let wide = TitleLayout::beside(WINDOW_BUTTONS_W, 1600.0);
         assert_eq!((wide.menus, wide.center, wide.layout_icons, wide.gear), (TITLES.len(), true, true, true));
-        let medium = TitleLayout::for_width(1000.0);
+        let medium = TitleLayout::beside(WINDOW_BUTTONS_W, 1000.0);
         assert!(medium.menus < TITLES.len() && medium.menus > 0 && medium.center);
-        let narrow = TitleLayout::for_width(480.0);
+        let narrow = TitleLayout::beside(WINDOW_BUTTONS_W, 480.0);
         assert!(!narrow.center && !narrow.layout_icons && !narrow.gear && narrow.menus == 0);
         // The menus that are shown never run into the window buttons.
-        for w in (400..2000).step_by(25) {
-            let l = TitleLayout::for_width(w as f32);
-            let shown: f32 = (0..l.menus).map(title_width).sum::<f32>() + if l.menus < TITLES.len() { ELLIPSIS_W } else { 0.0 };
-            let others = 4.0 + LOGO_SLOT + WINDOW_BUTTONS_W;
-            assert!(shown + others <= w as f32, "{w}: {shown}");
+        for buttons in [WINDOW_BUTTONS_W, 3.0 * ROUND_BUTTON_W] {
+            for w in (400..2000).step_by(25) {
+                let l = TitleLayout::beside(buttons, w as f32);
+                let shown: f32 = (0..l.menus).map(title_width).sum::<f32>() + if l.menus < TITLES.len() { ELLIPSIS_W } else { 0.0 };
+                let others = 4.0 + LOGO_SLOT + buttons;
+                assert!(shown + others <= w as f32, "{w}: {shown}");
+            }
         }
     }
 }
@@ -87,7 +102,7 @@ mod tests {
 const LOGO_SLOT: f32 = 34.0;
 
 fn title_left(ix: usize) -> f32 {
-    4.0 + LOGO_SLOT + (0..ix).map(title_width).sum::<f32>()
+    4.0 + left_buttons_width() + LOGO_SLOT + (0..ix).map(title_width).sum::<f32>()
 }
 
 /// The Bracer mark (lines of code on a dark tile), `size` pixels square. It matches `assets/build_icons.py`.
@@ -430,12 +445,13 @@ impl Workspace {
             .text_size(px(13.0))
             .font_family(self.ui_font.clone())
             .child(self.part_marker(Part::Title))
+            .children(self.round_window_buttons(window, cx))
             .child(div().w(px(LOGO_SLOT)).h_full().flex().flex_none().items_center().justify_center().child(logo_mark(18.0)))
             .children(titles)
             .children(more)
             .child(self.title_centre(&lay, cx))
             .child(self.title_tools(&lay, cx))
-            .child(self.window_buttons(window, cx))
+            .children(left_buttons().is_empty().then(|| self.window_buttons(window, cx)))
     }
 
     /// A square icon button for the title bar. It takes the pointer itself, so the drag area under it does not.
@@ -562,7 +578,88 @@ impl Workspace {
             .children(lay.gear.then(|| self.title_button("tool-settings", crate::codicons::SETTINGS_GEAR, t.dim, "Settings", Command::OpenSettings, cx)))
     }
 
-    /// Minimise, maximise (or restore) and close. Windows handles the clicks itself from the control areas;
+    /// The window buttons where the desktop has them at the left: small coloured discs, grey in a window that is not in
+    /// use, which show their symbols while the pointer is over any of them.
+    fn round_window_buttons(&self, window: &Window, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        if left_buttons().is_empty() {
+            return None;
+        }
+        const GROUP: &str = "window-buttons";
+        let (active, idle, maximized) = (window.is_window_active(), self.theme.border, window.is_maximized());
+        let buttons = left_buttons().iter().map(|button| {
+            let (id, color, icon, on_click): (_, u32, _, fn(&mut Window)) = match button {
+                WindowButton::Close => ("win-close", 0xF0605A, crate::codicons::CHROME_CLOSE, |w| w.remove_window()),
+                WindowButton::Minimize => ("win-min", 0xF2B63C, crate::codicons::CHROME_MINIMIZE, |w| w.minimize_window()),
+                WindowButton::Maximize => ("win-max", 0x4FC15A, if maximized { crate::codicons::CHROME_RESTORE } else { crate::codicons::CHROME_MAXIMIZE }, |w| w.zoom_window()),
+            };
+            div()
+                .id(id)
+                .occlude()
+                .w(px(ROUND_BUTTON_W))
+                .h_full()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .on_mouse_down(MouseButton::Left, |_: &MouseDownEvent, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(move |_, _, window, cx| {
+                    on_click(window);
+                    cx.notify();
+                }))
+                .child(
+                    div()
+                        .size(px(14.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .bg(rgb(if active { color } else { idle }))
+                        .group_hover(GROUP, move |s| s.bg(rgb(color)))
+                        .child(div().opacity(0.0).group_hover(GROUP, |s| s.opacity(0.6)).child(crate::icons::glyph(icon, 0.6, 0x000000))),
+                )
+        });
+        Some(div().group(GROUP).flex().flex_row().flex_none().h_full().children(buttons))
+    }
+
+    /// Strips along the edges that resize the window. Windows does this by itself, and so do Linux desktops that draw
+    /// the frame; where Bracer draws it (GNOME), nothing else would.
+    pub(crate) fn resize_edges(&self, window: &Window) -> Vec<gpui::AnyElement> {
+        use gpui::{CursorStyle, Decorations, ResizeEdge};
+        if !cfg!(target_os = "linux") || window.is_maximized() || window.is_fullscreen() {
+            return Vec::new();
+        }
+        let Decorations::Client { tiling } = window.window_decorations() else { return Vec::new() };
+        const THICK: f32 = 5.0;
+        const CORNER: f32 = 14.0;
+        let (top, right, bottom, left) = (!tiling.top, !tiling.right, !tiling.bottom, !tiling.left);
+        let strip = |edge: ResizeEdge, cursor: CursorStyle| {
+            div().absolute().occlude().cursor(cursor).on_mouse_down(MouseButton::Left, move |_: &MouseDownEvent, window, cx| {
+                cx.stop_propagation();
+                window.start_window_resize(edge);
+            })
+        };
+        let across = |edge| strip(edge, CursorStyle::ResizeUpDown).left_0().w_full().h(px(THICK));
+        let along = |edge| strip(edge, CursorStyle::ResizeLeftRight).top_0().h_full().w(px(THICK));
+        let corner = |edge, cursor| strip(edge, cursor).size(px(CORNER));
+        // The corners last, so that they lie over the ends of the edges. At the top they are as thin as the edge, because
+        // the window buttons are there.
+        [
+            top.then(|| across(ResizeEdge::Top).top_0()),
+            bottom.then(|| across(ResizeEdge::Bottom).bottom_0()),
+            left.then(|| along(ResizeEdge::Left).left_0()),
+            right.then(|| along(ResizeEdge::Right).right_0()),
+            (top && left).then(|| corner(ResizeEdge::TopLeft, CursorStyle::ResizeUpLeftDownRight).top_0().left_0().h(px(THICK))),
+            (top && right).then(|| corner(ResizeEdge::TopRight, CursorStyle::ResizeUpRightDownLeft).top_0().right_0().h(px(THICK))),
+            (bottom && left).then(|| corner(ResizeEdge::BottomLeft, CursorStyle::ResizeUpRightDownLeft).bottom_0().left_0()),
+            (bottom && right).then(|| corner(ResizeEdge::BottomRight, CursorStyle::ResizeUpLeftDownRight).bottom_0().right_0()),
+        ]
+        .into_iter()
+        .flatten()
+        .map(IntoElement::into_any_element)
+        .collect()
+    }
+
+    /// Minimise, maximise (or restore) and close, at the right. Windows handles the clicks itself from the control areas;
     /// elsewhere the control areas do nothing, so the buttons draw Codicons and act on click.
     fn window_buttons(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = &self.theme;

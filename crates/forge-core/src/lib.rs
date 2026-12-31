@@ -2,6 +2,7 @@
 //! text input, fuzzy matching, folding, project search and the terminal session.
 
 pub mod disk_watch;
+pub mod distribution;
 pub mod launch;
 pub mod tasks;
 pub mod testing;

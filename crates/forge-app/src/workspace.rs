@@ -1186,6 +1186,8 @@ pub(crate) struct Workspace {
     pub lsp_retry: Option<(String, RequestTag, Instant)>,
     /// The folder's languages have not been scanned for servers to start yet.
     pub autostart_pending: bool,
+    /// The servers whose installation was offered since Bracer started.
+    pub(crate) offered_servers: std::collections::HashSet<String>,
     pub scm_scroll: UniformListScrollHandle,
     pub branches: Vec<Branch>,
     pub history: Vec<Commit>,
@@ -1465,6 +1467,7 @@ impl Workspace {
             motion: crate::motion::Motion::new(),
             lsp_retry: None,
             autostart_pending: false,
+            offered_servers: Default::default(),
             scm_scroll: UniformListScrollHandle::new(),
             branches: Vec::new(),
             history: Vec::new(),
@@ -2393,7 +2396,8 @@ impl Workspace {
         match self.lsp.start(language) {
             Err(reason) => {
                 eprintln!("[lsp] {}: cannot start a server: {reason}", self.docs[doc_ix].path.display());
-                self.set_status(reason)
+                self.set_status(reason);
+                self.offer_server(language);
             }
             Ok(()) => {
                 let doc = &mut self.docs[doc_ix];

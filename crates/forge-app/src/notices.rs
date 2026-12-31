@@ -19,6 +19,8 @@ pub(crate) struct Notice {
     id: usize,
     kind: NoticeKind,
     text: SharedString,
+    /// The language server it offers to install.
+    offer: Option<SharedString>,
     shown: Instant,
 }
 
@@ -33,18 +35,30 @@ pub(crate) struct Notices {
 
 /// More than this at once is a wall nobody reads: the oldest makes room.
 const MOST: usize = 3;
-/// How long a notification stays. Errors stay until they are closed.
+/// How long a notification stays. Errors and questions stay until they are closed.
 const STAY: Duration = Duration::from_secs(10);
 const SHOWN_LINES: usize = 6;
 const SHOWN_CHARS: usize = 400;
 
 impl Notices {
     pub fn push(&mut self, kind: NoticeKind, text: impl Into<SharedString>) {
-        let text = text.into();
+        self.add(kind, text.into(), None);
+    }
+
+    /// Ask whether to install the language server `key`.
+    pub fn offer(&mut self, text: impl Into<SharedString>, key: impl Into<SharedString>) {
+        self.add(NoticeKind::Info, text.into(), Some(key.into()));
+    }
+
+    pub fn has_offer(&self) -> bool {
+        self.items.iter().any(|n| n.offer.is_some())
+    }
+
+    fn add(&mut self, kind: NoticeKind, text: SharedString, offer: Option<SharedString>) {
         // Said again, it moves to the front instead of piling up.
         self.items.retain(|n| n.text != text);
         self.next += 1;
-        self.items.push(Notice { id: self.next, kind, text, shown: Instant::now() });
+        self.items.push(Notice { id: self.next, kind, text, offer, shown: Instant::now() });
         let extra = self.items.len().saturating_sub(MOST);
         self.items.drain(..extra);
     }
@@ -61,7 +75,7 @@ impl Notices {
     /// Close those that have been up long enough. True if any was.
     pub fn expire(&mut self, now: Instant) -> bool {
         let (before, hovered) = (self.items.len(), self.hovered);
-        self.items.retain(|n| n.kind == NoticeKind::Error || hovered == Some(n.id) || now.duration_since(n.shown) < STAY);
+        self.items.retain(|n| n.kind == NoticeKind::Error || n.offer.is_some() || hovered == Some(n.id) || now.duration_since(n.shown) < STAY);
         self.items.len() != before
     }
 
@@ -131,6 +145,29 @@ impl Workspace {
                 NoticeKind::Warning => (crate::codicons::WARNING, t.warning),
                 NoticeKind::Info => (crate::codicons::INFO, t.info),
             };
+            let body = div().flex_1().min_w_0().py(rems(0.125)).flex().flex_col().gap_2().child(div().text_sm().line_height(rems(1.25)).child(shortened(&notice.text)));
+            let offer = notice.offer.clone();
+            let install = offer.clone().map(|key| {
+                div()
+                    .id(("notice-install", id))
+                    .mb_1()
+                    .px_3()
+                    .py_1()
+                    .flex_none()
+                    .rounded_sm()
+                    .cursor_pointer()
+                    .text_sm()
+                    .bg(rgb(t.button))
+                    .text_color(rgb(t.button_text))
+                    .hover(|s| s.opacity(0.9))
+                    .control(&self.stop())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.notices.close(id);
+                        this.answer_offer(&key, true);
+                        cx.notify();
+                    }))
+                    .child("Install")
+            });
             let card = div()
                 .id(("notice", id))
                 .flex()
@@ -152,7 +189,7 @@ impl Workspace {
                 .on_hover(cx.listener(move |this, over: &bool, _, _| this.notices.hover(id, *over)))
                 // The icon and the first line sit on the buttons' middle.
                 .child(div().h(rems(1.5)).flex().flex_none().items_center().child(crate::icons::glyph(icon, 1.0, color)))
-                .child(div().flex_1().min_w_0().py(rems(0.125)).text_sm().line_height(rems(1.25)).child(shortened(&notice.text)))
+                .child(body.children(install.map(|button| div().flex().flex_row().child(button))))
                 .child(
                     div()
                         .flex()
@@ -163,8 +200,11 @@ impl Workspace {
                             this.set_status("Copied the message");
                             cx.notify();
                         })))
-                        .child(button(("notice-close", id), crate::codicons::CLOSE, "Close").on_click(cx.listener(move |this, _, _, cx| {
+                        .child(button(("notice-close", id), crate::codicons::CLOSE, if offer.is_some() { "Do not offer this again" } else { "Close" }).on_click(cx.listener(move |this, _, _, cx| {
                             this.notices.close(id);
+                            if let Some(key) = &offer {
+                                this.answer_offer(key, false);
+                            }
                             cx.notify();
                         }))),
                 );
@@ -212,6 +252,15 @@ mod tests {
         assert!(notices.close_newest());
         assert_eq!(texts(&notices), ["a", "c"]);
         assert!(!Notices::default().close_newest());
+    }
+
+    #[test]
+    fn a_question_stays_until_it_is_answered() {
+        let mut notices = Notices::default();
+        assert!(!notices.has_offer());
+        notices.offer("Install it?", "python");
+        assert!(!notices.expire(Instant::now() + STAY * 2));
+        assert!(notices.has_offer() && notices.close_newest() && !notices.has_offer());
     }
 
     #[test]

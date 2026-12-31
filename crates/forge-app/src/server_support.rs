@@ -62,6 +62,35 @@ impl Workspace {
         }
     }
 
+    /// A file was opened whose language server is missing: offer to install it. One offer at a time, and no more than one
+    /// for a server while Bracer runs.
+    pub(crate) fn offer_server(&mut self, language: forge_syntax::Language) {
+        if self.install_rx.is_some() || self.notices.has_offer() {
+            return;
+        }
+        let Some(spec) = self.lsp.to_offer(language) else { return };
+        if !self.offered_servers.insert(spec.key.clone()) {
+            return;
+        }
+        let missing = format!("Code help for {} (suggestions, errors, Go to Definition) is not installed.", language.name());
+        if servers::which("npm").is_some() {
+            self.notices.offer(missing, spec.key);
+        } else {
+            self.notices.push(crate::notices::NoticeKind::Info, format!("{missing} {}", servers::node_needed()));
+        }
+    }
+
+    /// The answer to that offer.
+    pub(crate) fn answer_offer(&mut self, key: &str, install: bool) {
+        if !install {
+            if let Err(error) = servers::decline(key) {
+                self.set_status(error);
+            }
+        } else if let Some(spec) = servers::all_specs().into_iter().find(|s| s.key == key) {
+            self.install_servers(vec![spec]);
+        }
+    }
+
     /// Install servers on a background thread. npm packages are installed in one command.
     pub fn install_servers(&mut self, specs: Vec<ServerSpec>) {
         if self.install_rx.is_some() {
